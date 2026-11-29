@@ -17,7 +17,8 @@ const fmtDate = (iso) => iso ? String(iso).slice(0, 10) : '—';
 export default function LeavesPage() {
   const qc = useQueryClient();
   const { can, employee } = useAuthStore();
-  const canApprove = can('leave_requests', 'approve');
+  const { isAdmin } = useIsAdmin();   // من السيرفر مباشرة — ما بيعتمد على صلاحيات قديمة محفوظة بالمتصفح
+  const canApprove = isAdmin || can('leave_requests', 'approve');
 
   const [showRequest, setShowRequest]     = useState(false);
   const [actionModal, setActionModal]     = useState(null);
@@ -104,7 +105,8 @@ export default function LeavesPage() {
 
         <Card title="طلبات الإجازات">
           {isLoading ? <Loading /> : (
-            <Table headers={['رقم الطلب','الموظف','نوع الإجازة','من','إلى','الأيام','السبب','حالة المدير','حالة HR','الحالة النهائية','المحادثة','إجراء']}>
+            {/* عمود الإجراء جنب الموظف — بآخر الجدول كان بيختفي على الشاشات الصغيرة */}
+            <Table headers={['رقم الطلب','الموظف','إجراء','نوع الإجازة','من','إلى','الأيام','السبب','حالة المدير','حالة HR','الحالة النهائية','المحادثة']}>
               {data?.data?.data?.map(req => (
                 <Tr key={req.id}>
                   <Td><span className="font-mono text-xs text-blue-400">{req.request_number}</span></Td>
@@ -116,6 +118,30 @@ export default function LeavesPage() {
                         <p className="text-xs text-gray-500">{req.employee?.employee_number}</p>
                       </div>
                     </div>
+                  </Td>
+                  <Td>
+                    {canApprove && req.final_status === 'قيد المراجعة' && (() => {
+                      const role = req.manager_status !== 'موافق' ? 'manager' : 'hr';
+                      return (
+                        <div className="flex gap-1">
+                          <Btn size="sm" variant="success" title={role === 'manager' ? 'موافقة المدير' : 'اعتماد HR'}
+                            onClick={() => setActionModal({ id: req.id, type: 'approve', role })}>✓</Btn>
+                          <Btn size="sm" variant="danger" title="رفض"
+                            onClick={() => setActionModal({ id: req.id, type: 'reject', role })}>✗</Btn>
+                          <Btn size="sm" variant="outline" title="طلب توضيح من الموظف"
+                            onClick={() => setActionModal({ id: req.id, type: 'inquire', role })}>؟</Btn>
+                        </div>
+                      );
+                    })()}
+                    {req.employee_id === employee?.id && (req.manager_status === 'إرجاع' || req.hr_status === 'إرجاع') && (
+                      <Btn size="sm" variant="outline"
+                        onClick={() => setClarifyModal({ id: req.id, note: req.manager_status === 'إرجاع' ? req.manager_notes : req.hr_notes })}>
+                        💬 الرد على الاستفسار
+                      </Btn>
+                    )}
+                    {!(canApprove && req.final_status === 'قيد المراجعة') && !(req.employee_id === employee?.id && (req.manager_status === 'إرجاع' || req.hr_status === 'إرجاع')) && (
+                      <span className="text-xs text-gray-600">—</span>
+                    )}
                   </Td>
                   <Td>{req.leave_type?.name}</Td>
                   <Td className="text-gray-400 text-xs">{fmtDate(req.from_date)}</Td>
@@ -136,36 +162,6 @@ export default function LeavesPage() {
                       <p className="text-xs text-blue-300 truncate" title={req.clarification}>↩️ رد الموظف: {req.clarification}</p>
                     )}
                     {!req.manager_notes && !req.hr_notes && !req.clarification && '—'}
-                  </Td>
-                  <Td>
-                    {canApprove && req.final_status === 'قيد المراجعة' && (
-                      <div className="flex gap-1">
-                        <Btn size="sm" variant="success"
-                          onClick={() => setActionModal({
-                            id:   req.id,
-                            type: 'approve',
-                            role: req.manager_status !== 'موافق' ? 'manager' : 'hr',
-                          })}>✓</Btn>
-                        <Btn size="sm" variant="danger"
-                          onClick={() => setActionModal({
-                            id:   req.id,
-                            type: 'reject',
-                            role: req.manager_status !== 'موافق' ? 'manager' : 'hr',
-                          })}>✗</Btn>
-                        <Btn size="sm" variant="outline" title="طلب توضيح من الموظف"
-                          onClick={() => setActionModal({
-                            id:   req.id,
-                            type: 'inquire',
-                            role: req.manager_status !== 'موافق' ? 'manager' : 'hr',
-                          })}>؟</Btn>
-                      </div>
-                    )}
-                    {req.employee_id === employee?.id && (req.manager_status === 'إرجاع' || req.hr_status === 'إرجاع') && (
-                      <Btn size="sm" variant="outline"
-                        onClick={() => setClarifyModal({ id: req.id, note: req.manager_status === 'إرجاع' ? req.manager_notes : req.hr_notes })}>
-                        💬 الرد على الاستفسار
-                      </Btn>
-                    )}
                   </Td>
                 </Tr>
               ))}
