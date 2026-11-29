@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { leaveRequestsApi, lookupApi, employeesApi } from '../../api/services';
 import { PageHeader, useIsAdmin } from '../../components/layout/Layout';
+import LeaveBalances from './LeaveBalances';
 import {
   Btn, Badge, StatCard, Table, Tr, Td, Modal,
   Input, Select, Textarea, Card, Loading, Avatar,
@@ -21,6 +22,7 @@ export default function LeavesPage() {
   const canApprove = isAdmin || can('leave_requests', 'approve');
 
   const [showRequest, setShowRequest]     = useState(false);
+  const [view, setView]                   = useState('requests');
   const [actionModal, setActionModal]     = useState(null);
   const [notes, setNotes]                 = useState('');
   const [clarifyModal, setClarifyModal]   = useState(null); // { id, note }
@@ -96,6 +98,18 @@ export default function LeavesPage() {
       />
 
       <div className="p-4 sm:p-6 space-y-6">
+        {canApprove && (
+          <div className="flex bg-gray-800 rounded-lg p-1 w-full sm:w-fit">
+            {[['requests', 'طلبات الإجازات'], ['balances', 'رصيد الإجازات']].map(([k, label]) => (
+              <button key={k} onClick={() => setView(k)}
+                className={`flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition-all ${view === k ? 'bg-gray-700 text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {canApprove && view === 'balances' ? <LeaveBalances /> : (<>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard label="إجمالي الطلبات" value={stats.total}    icon={<Calendar size={18}/>}    color="blue" />
           <StatCard label="قيد المراجعة"   value={stats.pending}  icon={<Clock size={18}/>}       color="amber" />
@@ -168,6 +182,7 @@ export default function LeavesPage() {
             </Table>
           )}
         </Card>
+        </>)}
       </div>
 
       {/* طلب إجازة جديدة */}

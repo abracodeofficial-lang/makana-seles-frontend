@@ -155,6 +155,7 @@ export const punchApi = {
 // ── LEAVE REQUESTS
 export const leaveRequestsApi = {
   list:           (params)   => client.get('/leave-requests', { params }),
+  balances:       (year)     => client.get('/leave-requests/balances', { params: { year } }),
   create:         (formData) => client.post('/leave-requests', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),

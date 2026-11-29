@@ -586,11 +586,18 @@ function TabLeaveTypes() {
       <SectionHeader label="أنواع الإجازات" onAdd={() => { setEditItem(null); setShowForm(true); }} addLabel="إضافة نوع" />
 
       {isLoading ? <Loading /> : items.length === 0 ? <EmptyState msg="لا توجد أنواع إجازات" /> : (
-        <Table headers={['النوع', 'الرصيد (يوم)', 'مرفق', 'الحالة', 'إجراءات']}>
+        <Table headers={['النوع', 'الرصيد (يوم)', 'طريقة الاحتساب', 'مرفق', 'الحالة', 'إجراءات']}>
           {items.map(item => (
             <Tr key={item.id}>
               <Td className="font-semibold text-gray-200">{item.name}</Td>
-              <Td className="font-mono text-center text-blue-400">{item.total_days}</Td>
+              <Td className="font-mono text-center text-blue-400">{item.total_days >= 999 ? '∞' : item.total_days}</Td>
+              <Td className="text-xs">
+                {item.deduct_from_type_id
+                  ? <span className="text-amber-400">بينخصم من رصيد: {items.find(t => t.id === item.deduct_from_type_id)?.name || '—'}</span>
+                  : item.prorate
+                    ? <span className="text-green-400">بالتناسب لأول سنة</span>
+                    : <span className="text-gray-500">رصيد ثابت</span>}
+              </Td>
               <Td>
                 <Badge
                   label={item.requires_attachment ? 'مطلوب' : 'اختياري'}
@@ -614,6 +621,7 @@ function TabLeaveTypes() {
       {showForm && (
         <LeaveTypeFormModal
           item={editItem}
+          allTypes={items}
           onClose={close}
           onSaved={() => { qc.invalidateQueries({ queryKey: ['leave-types'] }); close(); }}
         />
@@ -622,11 +630,13 @@ function TabLeaveTypes() {
   );
 }
 
-function LeaveTypeFormModal({ item, onClose, onSaved }) {
+function LeaveTypeFormModal({ item, allTypes = [], onClose, onSaved }) {
   const isEdit = !!item;
   const [form, setForm] = useState({
     name:                item?.name                || '',
     total_days:          item?.total_days          ?? 30,
+    prorate:             item?.prorate             ?? false,
+    deduct_from_type_id: item?.deduct_from_type_id ?? null,
     requires_attachment: item?.requires_attachment ?? false,
     is_active:           item?.is_active           ?? true,
   });
@@ -661,6 +671,31 @@ function LeaveTypeFormModal({ item, onClose, onSaved }) {
           value={form.total_days}
           onChange={e => set('total_days', Number(e.target.value))}
         />
+        <p className="text-xs text-gray-500 -mt-2">999 = بدون حد (مثل الإجازة بدون أجر)</p>
+
+        <Select label="الرصيد" clearable={false}
+          value={form.deduct_from_type_id ? String(form.deduct_from_type_id) : ''}
+          onChange={e => set('deduct_from_type_id', e.target.value ? Number(e.target.value) : null)}
+          options={[
+            { value: '', label: 'رصيد مستقل لهالنوع' },
+            ...allTypes
+              .filter(t => t.id !== item?.id && !t.deduct_from_type_id && t.total_days < 999)
+              .map(t => ({ value: String(t.id), label: `بينخصم من رصيد: ${t.name}` })),
+          ]} />
+        {form.deduct_from_type_id && (
+          <p className="text-xs text-amber-400 -mt-2">أيام هالنوع بتنحسب من رصيد النوع المختار (والرصيد المكتوب فوق ما بينستخدم).</p>
+        )}
+
+        {!form.deduct_from_type_id && form.total_days < 999 && (
+          <div className="rounded-xl border border-gray-700 p-3 space-y-1">
+            <CheckboxField label="احتساب بالتناسب للموظف الجديد (أول سنة)"
+              checked={form.prorate} onChange={v => set('prorate', v)} />
+            <p className="text-xs text-gray-500">
+              للي تعاقد خلال السنة: (31/12 − تاريخ التعاقد) × ({form.total_days || 0} ÷ 365)، مقرّب لأقرب نص يوم.
+            </p>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <CheckboxField
             label="تستلزم مرفقاً"

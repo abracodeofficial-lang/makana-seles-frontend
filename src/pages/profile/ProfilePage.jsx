@@ -403,6 +403,19 @@ function TabLeaves({ balances, emp }) {
                     <span>مستخدم: {used} يوم</span>
                     <span>{pct}%</span>
                   </div>
+                  {b.explain && <p className="text-[11px] text-blue-300 mt-2">🧮 {b.explain}</p>}
+                  {b.days?.length > 0 && (
+                    <details className="mt-2">
+                      <summary className="text-xs text-blue-400 cursor-pointer">الأيام المسجلة ({b.days.length})</summary>
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                        {b.days.map((d, j) => (
+                          <span key={j} className="text-[11px] text-gray-300 bg-gray-800 rounded-md px-2 py-1">
+                            {d.weekday} <span className="font-mono text-gray-500" dir="ltr">{d.date.split('-').reverse().join('/')}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
               );
             })}
