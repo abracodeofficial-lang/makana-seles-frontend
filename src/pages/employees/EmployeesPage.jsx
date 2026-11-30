@@ -292,7 +292,7 @@ function EmployeeWizard({ hrLookup, onClose, onSaved }) {
           <div><Input  label="المسمى الوظيفي" value={form.job_title}        onChange={e => set('job_title', e.target.value)} /><ErrMsg field="job_title"/></div>
           <div><Select label="نوع التعاقد"    value={form.contract_type_id} onChange={e => set('contract_type_id', e.target.value)} options={contracts} /><ErrMsg field="contract_type_id"/></div>
           <div><Select label="الشفت"          value={form.shift_id}         onChange={e => set('shift_id', e.target.value)} options={shifts} /><ErrMsg field="shift_id"/></div>
-          <div><Input  label="تاريخ التعيين"  value={form.hire_date}        onChange={e => set('hire_date', e.target.value)} type="date" /><ErrMsg field="hire_date"/></div>
+          <div><Input  label="تاريخ الالتحاق"  value={form.hire_date}        onChange={e => set('hire_date', e.target.value)} type="date" /><ErrMsg field="hire_date"/></div>
         </div>
       )}
 
@@ -529,7 +529,7 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
                   <InfoRow label="المسمى"       value={emp.job_title} />
                   <InfoRow label="نوع التعاقد"  value={emp.contractType?.name} />
                   <InfoRow label="الشفت"        value={emp.shift?.name} />
-                  <InfoRow label="تاريخ التعيين" value={emp.hire_date} />
+                  <InfoRow label="تاريخ الالتحاق" value={emp.hire_date} />
                   <InfoRow label="رقم الموظف"   value={emp.employee_number} />
                 </div>
               </div>

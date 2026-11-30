@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
-import { AlertTriangle, CalendarDays, Download, Users, TrendingDown, Info } from 'lucide-react';
-import { leaveRequestsApi } from '../../api/services';
+import { AlertTriangle, CalendarDays, Download, Users, TrendingDown, Info, Pencil, Check, X } from 'lucide-react';
+import { employeesApi, leaveRequestsApi } from '../../api/services';
 import { Avatar, Badge, Btn, Card, Loading, Modal, SearchBox, StatCard } from '../../components/ui';
 
 const fmt = (n) => (n === '∞' || n == null) ? '∞' : (Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(1));
@@ -51,7 +51,7 @@ export default function LeaveBalances() {
   const exportExcel = () => {
     if (!all.length) return;
     const summary = all.map(e => {
-      const row = { 'الموظف': e.full_name, 'الرقم الوظيفي': e.employee_number, 'القسم': e.department || '—', 'تاريخ التعاقد': e.hire_date ? dmy(e.hire_date) : 'غير مسجل' };
+      const row = { 'الموظف': e.full_name, 'الرقم الوظيفي': e.employee_number, 'القسم': e.department || '—', 'تاريخ الالتحاق': e.hire_date ? dmy(e.hire_date) : 'غير مسجل' };
       e.balances.forEach(b => {
         row[`${b.type} - الرصيد`]  = b.total_days;
         row[`${b.type} - المسجلة`] = b.used_days;
@@ -104,16 +104,16 @@ export default function LeaveBalances() {
         <button onClick={() => setFilter('all')} className="text-start"><StatCard label="الموظفين" value={all.length} icon={<Users size={18} />} color="blue" /></button>
         <div><StatCard label={`أيام مسجلة (${types.find(t => t.id === mainTypeId)?.name || ''})`} value={totalUsed} icon={<CalendarDays size={18} />} color="green" /></div>
         <button onClick={() => setFilter(filter === 'low' ? 'all' : 'low')} className="text-start"><StatCard label="رصيدهم قرّب يخلص (70%+)" value={lowCount} icon={<TrendingDown size={18} />} color="amber" /></button>
-        <button onClick={() => setFilter(filter === 'missing' ? 'all' : 'missing')} className="text-start"><StatCard label="تاريخ التعاقد ناقص" value={missingHire} icon={<AlertTriangle size={18} />} color="red" /></button>
+        <button onClick={() => setFilter(filter === 'missing' ? 'all' : 'missing')} className="text-start"><StatCard label="تاريخ الالتحاق ناقص" value={missingHire} icon={<AlertTriangle size={18} />} color="red" /></button>
       </div>
       {filter !== 'all' && (
         <p className="text-xs text-blue-400">
-          فلتر: {{ low: 'رصيدهم قرّب يخلص', over: 'تجاوزوا الرصيد', missing: 'تاريخ التعاقد ناقص' }[filter]} — <button className="underline" onClick={() => setFilter('all')}>عرض الكل</button>
+          فلتر: {{ low: 'رصيدهم قرّب يخلص', over: 'تجاوزوا الرصيد', missing: 'تاريخ الالتحاق ناقص' }[filter]} — <button className="underline" onClick={() => setFilter('all')}>عرض الكل</button>
         </p>
       )}
       {missingHire > 0 && filter !== 'missing' && (
         <p className="text-xs text-amber-400 flex items-center gap-1">
-          <Info size={12} /> {missingHire} موظف بدون تاريخ تعاقد — رصيدهم محسوب كامل. ضيف التاريخ من صفحة الموظفين حتى ينحسب بالتناسب.
+          <Info size={12} /> {missingHire} موظف بدون تاريخ تعاقد — رصيدهم محسوب كامل. افتح بطاقة الموظف وضيف التاريخ حتى ينحسب بالتناسب.
         </p>
       )}
 
@@ -126,7 +126,7 @@ export default function LeaveBalances() {
             const m = mainOf(e);
             const others = e.balances.filter(b => b.leave_type_id !== mainTypeId);
             return (
-              <button key={e.id} onClick={() => setOpen(e)}
+              <button key={e.id} onClick={() => setOpen(e.id)}
                 className="text-start bg-gray-800 border border-gray-700 hover:border-blue-500/50 rounded-xl p-4 transition-colors">
                 <div className="flex items-center gap-3">
                   <Avatar name={e.full_name} />
@@ -163,7 +163,7 @@ export default function LeaveBalances() {
                       {b.type}: {b.used_days}{b.unlimited ? '' : `/${fmt(b.total_days)}`}
                     </span>
                   ))}
-                  {!e.hire_date && <span className="text-[11px] px-2 py-0.5 rounded-full border border-amber-500/50 text-amber-300">تاريخ التعاقد ناقص</span>}
+                  {!e.hire_date && <span className="text-[11px] px-2 py-0.5 rounded-full border border-amber-500/50 text-amber-300">تاريخ الالتحاق ناقص</span>}
                 </div>
               </button>
             );
@@ -171,13 +171,13 @@ export default function LeaveBalances() {
         </div>
       )}
 
-      {open && <EmployeeLeaveSheet emp={open} year={year} initialTypeId={mainTypeId} onClose={() => setOpen(null)} />}
+      {open && all.find(x => x.id === open) && <EmployeeLeaveSheet emp={all.find(x => x.id === open)} canEditHire year={year} initialTypeId={mainTypeId} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
 /** سجل إجازات موظف لسنة — نفس فكرة شيت الإكسل */
-export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose }) {
+export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose, canEditHire = false }) {
   const [typeId, setTypeId] = useState(initialTypeId);
   const b = emp.balances.find(x => x.leave_type_id === typeId) || emp.balances[0];
   if (!b) return null;
@@ -207,9 +207,11 @@ export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose }) {
           ))}
         </div>
 
+        <HireDateRow emp={emp} canEdit={canEditHire} />
+
         {b.explain && <p className="text-xs text-blue-300 bg-blue-500/10 border border-blue-500/20 rounded-lg px-3 py-2">🧮 {b.explain}</p>}
         {!emp.hire_date && b.prorated === false && !b.unlimited && (
-          <p className="text-xs text-amber-400">تاريخ التعاقد مش مسجل، فالرصيد محسوب كامل.</p>
+          <p className="text-xs text-amber-400">تاريخ الالتحاق مش مسجل، فالرصيد محسوب كامل.</p>
         )}
         {b.includes?.length > 0 && <p className="text-xs text-gray-500">بيشمل كمان: {b.includes.join('، ')}</p>}
         {b.over_by > 0 && <Badge label={`تجاوز الرصيد بـ ${fmt(b.over_by)} يوم`} color="red" />}
@@ -239,5 +241,48 @@ export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose }) {
         <p className="text-[11px] text-gray-500">الأيام المحسوبة أيام عمل بس — العطلة الأسبوعية ما بتنخصم. المصدر: طلبات الإجازة المعتمدة بالنظام.</p>
       </div>
     </Modal>
+  );
+}
+
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+/** تاريخ الالتحاق — عليه بينبني حساب الرصيد بالتناسب */
+function HireDateRow({ emp, canEdit }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState(emp.hire_date || '');
+  const save = useMutation({
+    mutationFn: (v) => employeesApi.updateHireDate(emp.id, v || null),
+    onSuccess: (r) => {
+      toast.success(r.data?.message || 'تم الحفظ');
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ['leave-balances'] });
+      qc.invalidateQueries({ queryKey: ['employee-leave-balances'] });
+    },
+    onError: (e) => toast.error(e.response?.data?.errors?.hire_date?.[0] || e.response?.data?.message || 'تعذّر الحفظ'),
+  });
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap rounded-lg bg-gray-800/60 border border-gray-700 px-3 py-2 text-sm">
+      <CalendarDays size={14} className="text-gray-400" />
+      <span className="text-gray-400">تاريخ الالتحاق:</span>
+      {editing ? (
+        <>
+          <input type="date" value={val} min="1990-01-01" max={todayISO()} onChange={(e) => setVal(e.target.value)}
+            className="bg-gray-900 border border-gray-600 rounded-md px-2 py-1 text-gray-100 text-sm" />
+          <button disabled={save.isPending} onClick={() => save.mutate(val)} className="p-1.5 rounded-md bg-green-600 hover:bg-green-500 text-white disabled:opacity-50" title="حفظ"><Check size={14} /></button>
+          <button onClick={() => { setEditing(false); setVal(emp.hire_date || ''); }} className="p-1.5 rounded-md bg-gray-700 hover:bg-gray-600 text-gray-200" title="إلغاء"><X size={14} /></button>
+        </>
+      ) : (
+        <>
+          <span className={emp.hire_date ? 'font-mono text-gray-100' : 'text-amber-400'} dir="ltr">{emp.hire_date ? dmy(emp.hire_date) : 'غير مسجل'}</span>
+          {canEdit && (
+            <button onClick={() => setEditing(true)} className="ms-auto flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300">
+              <Pencil size={12} /> {emp.hire_date ? 'تعديل' : 'إضافة'}
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }

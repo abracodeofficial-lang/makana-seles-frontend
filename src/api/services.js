@@ -107,6 +107,7 @@ export const employeesApi = {
   }),
   deleteDoc:     (id, docId)    => client.delete(`/employees/${id}/documents/${docId}`),
   leaveBalances: (id)           => client.get(`/employees/${id}/leave-balances`),
+  updateHireDate:(id, hire_date)=> client.patch(`/employees/${id}/hire-date`, { hire_date }),
   updateGroup:   (id, data)     => client.patch(`/employees/${id}/permission-group`, data),
   getPermissions:(id)           => client.get(`/employees/${id}/permissions`),
   updatePermissions: (id, data) => client.put(`/employees/${id}/permissions`, data),

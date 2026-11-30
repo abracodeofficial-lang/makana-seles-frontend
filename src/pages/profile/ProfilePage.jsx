@@ -139,7 +139,7 @@ export default function ProfilePage() {
               {emp.hire_date && (
                 <span className="flex items-center gap-1">
                   <Calendar size={11}/>
-                  تعيين: {dateFmt(emp.hire_date)}
+                  التحاق: {dateFmt(emp.hire_date)}
                 </span>
               )}
             </div>
@@ -243,7 +243,7 @@ function TabInfo({ emp }) {
         <InfoRow label="المسمى الوظيفي"   value={emp.job_title}           />
         <InfoRow label="نوع التعاقد"      value={emp.contract_type?.name} />
         <InfoRow label="الشفت المخصص"     value={emp.shift?.name}         />
-        <InfoRow label="تاريخ التعيين"    value={dateFmt(emp.hire_date)}  />
+        <InfoRow label="تاريخ الالتحاق"    value={dateFmt(emp.hire_date)}  />
       </div>
     </div>
   );
