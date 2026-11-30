@@ -264,14 +264,14 @@ function NewLeaveRequest({ open, onClose }) {
   const { can, employee: me } = useAuthStore();
   const { isAdmin } = useIsAdmin();
   const canOnBehalf = isAdmin || can('leave_requests', 'approve');
-  const [form, setForm]       = useState({ employee_id: '', leave_type_id: '', from_date: '', to_date: '', reason: '' });
+  const [form, setForm]       = useState({ employee_id: 'me', leave_type_id: '', from_date: '', to_date: '', reason: '', archive: false });
   const { data: empData } = useQuery({
     queryKey: ['employees-all'],
     queryFn:  () => employeesApi.list({ per_page: 200, status: 'نشط' }).then(r => r.data),
     enabled:  open && canOnBehalf,
   });
   const employeeOptions = [
-    { value: '', label: 'أنا' },
+    { value: 'me', label: 'أنا' },
     ...(empData?.data?.data || []).filter(e => e.id !== me?.id).map(e => ({ value: String(e.id), label: e.full_name })),
   ];
   const [attachment, setAttachment] = useState(null);
@@ -301,7 +301,10 @@ function NewLeaveRequest({ open, onClose }) {
     const from = new Date(form.from_date);
     const to   = new Date(form.to_date);
     if (to < from) return 0;
-    return Math.round((to - from) / (1000 * 60 * 60 * 24)) + 1;
+    // أيام عمل بس (الجمعة والسبت عطلة) — نفس حساب السيرفر
+    let n = 0;
+    for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) if (![5, 6].includes(d.getDay())) n++;
+    return Math.max(1, n);
   }, [form.from_date, form.to_date]);
 
   const handleSend = async () => {
@@ -313,18 +316,20 @@ function NewLeaveRequest({ open, onClose }) {
     setLoading(true);
     try {
       const fd = new FormData();
-      if (form.employee_id) fd.append('employee_id', form.employee_id);
+      if (form.employee_id && form.employee_id !== 'me') fd.append('employee_id', form.employee_id);
+      if (isAdmin && form.archive) fd.append('archive', '1');
       fd.append('leave_type_id', form.leave_type_id);
       fd.append('from_date',     form.from_date);
       fd.append('to_date',       form.to_date);
       fd.append('reason',        form.reason);
       if (attachment) fd.append('attachment', attachment);
 
-      await leaveRequestsApi.create(fd);
-      toast.success('تم إرسال طلب الإجازة');
-      qc.invalidateQueries(['leave-requests']);
+      const res = await leaveRequestsApi.create(fd);
+      toast.success(res.data?.message || 'تم إرسال طلب الإجازة');
+      qc.invalidateQueries({ queryKey: ['leave-requests'] });
+      qc.invalidateQueries({ queryKey: ['leave-balances'] });
       onClose();
-      setForm({ employee_id: '', leave_type_id: '', from_date: '', to_date: '', reason: '' });
+      setForm({ employee_id: 'me', leave_type_id: '', from_date: '', to_date: '', reason: '', archive: false });
       setAttachment(null);
     } catch (err) {
       const errors = err.response?.data?.errors;
@@ -337,7 +342,7 @@ function NewLeaveRequest({ open, onClose }) {
     <Modal open={open} onClose={onClose} title="طلب إجازة جديدة"
       footer={
         <>
-          <Btn onClick={handleSend} loading={loading}>إرسال الطلب</Btn>
+          <Btn onClick={handleSend} loading={loading}>{isAdmin && form.archive ? 'تسجيل كمعتمدة' : 'إرسال الطلب'}</Btn>
           <Btn variant="outline" onClick={onClose}>إلغاء</Btn>
         </>
       }>
@@ -361,6 +366,19 @@ function NewLeaveRequest({ open, onClose }) {
           <Input label="من تاريخ *"  type="date" value={form.from_date} onChange={e => set('from_date', e.target.value)} />
           <Input label="إلى تاريخ *" type="date" value={form.to_date}   onChange={e => set('to_date',   e.target.value)} />
         </div>
+
+        {/* أرشفة — للأدمن بس */}
+        {isAdmin && (
+          <label className="flex items-start gap-2 p-3 rounded-xl border border-gray-700 cursor-pointer">
+            <input type="checkbox" className="mt-1" checked={form.archive} onChange={e => set('archive', e.target.checked)} />
+            <span className="text-sm text-gray-200">
+              أرشفة: سجّلها كإجازة <b>معتمدة مباشرة</b>
+              <span className="block text-xs text-gray-500 mt-0.5">
+                لتسجيل إجازات قديمة صارت فعلاً — بدون مرور على موافقة المدير والـ HR، وبتنخصم من الرصيد وبتتسجل بالحضور. (الأدمن بيقدر يختار أي تاريخ قديم حتى بدون أرشفة.)
+              </span>
+            </span>
+          </label>
+        )}
 
         {/* عداد الأيام */}
         {daysCount > 0 && (

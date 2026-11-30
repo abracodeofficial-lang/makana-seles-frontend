@@ -305,7 +305,7 @@ function TabPropertyTypes() {
             <Tr key={item.id}>
               <Td className="font-semibold text-gray-200">{item.name}</Td>
               <Td>
-                <Badge label={item.is_active ? 'نشط' : 'غير نشط'} color={item.is_active ? 'green' : 'red'} />
+                <StatusToggle item={item} url={`/lookups/property-types/${item.id}`} payload={{ name: item.name }} queryKey={['property-types']} />
               </Td>
               <Td>
                 <RowActions
@@ -605,7 +605,8 @@ function TabLeaveTypes() {
                 />
               </Td>
               <Td>
-                <Badge label={item.is_active ? 'نشط' : 'غير نشط'} color={item.is_active ? 'green' : 'red'} />
+                <StatusToggle item={item} url={`/lookups/leave-types/${item.id}`} queryKey={['leave-types']}
+                  payload={{ name: item.name, total_days: item.total_days, prorate: !!item.prorate, deduct_from_type_id: item.deduct_from_type_id ?? null, requires_attachment: !!item.requires_attachment }} />
               </Td>
               <Td>
                 <RowActions
@@ -938,4 +939,25 @@ function handleFormError(err) {
   const errors = err.response?.data?.errors;
   if (errors) Object.values(errors).flat().forEach(e => toast.error(e));
   // client interceptor already shows generic messages
+}
+
+// ── مفتاح تشغيل/إيقاف للحالة (نشط / غير نشط) مباشرة من الجدول ──
+function StatusToggle({ item, url, payload, queryKey }) {
+  const qc = useQueryClient();
+  const mut = useMutation({
+    mutationFn: () => client.put(url, { ...payload, is_active: !item.is_active }),
+    onSuccess:  () => { toast.success(item.is_active ? 'صار غير نشط' : 'صار نشط'); qc.invalidateQueries({ queryKey }); },
+    onError:    (err) => toast.error(err.response?.data?.message || 'فشل تغيير الحالة'),
+  });
+  const on = !!item.is_active;
+  return (
+    <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+      title={on ? 'اضغط للإيقاف' : 'اضغط للتفعيل'}
+      className={`inline-flex items-center gap-2 text-xs font-semibold disabled:opacity-50 ${on ? 'text-green-500' : 'text-gray-500'}`}>
+      <span dir="ltr" className={`relative inline-block w-9 h-5 rounded-full transition-colors ${on ? 'bg-green-500' : 'bg-gray-600'}`}>
+        <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+      {on ? 'نشط' : 'غير نشط'}
+    </button>
+  );
 }
