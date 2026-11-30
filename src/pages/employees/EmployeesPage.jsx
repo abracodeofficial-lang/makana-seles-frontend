@@ -507,6 +507,11 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
                 <Input  label="المسمى الوظيفي"    value={editForm.job_title || ''}   onChange={e => set('job_title', e.target.value)} />
                 <Select label="نوع التعاقد"        value={String(editForm.contract_type_id || '')} onChange={e => set('contract_type_id', e.target.value)} options={contracts} />
                 <Select label="الشفت"              value={String(editForm.shift_id || '')} onChange={e => set('shift_id', e.target.value)} options={shifts} />
+                <div>
+                  <Input label="تاريخ الالتحاق" type="date" min="1950-01-01" max={new Date().toISOString().slice(0, 10)}
+                    value={(editForm.hire_date || '').slice(0, 10)} onChange={e => set('hire_date', e.target.value)} />
+                  <p className="text-[11px] text-gray-500 mt-1">عليه بينحسب رصيد الإجازة السنوية بالتناسب</p>
+                </div>
                 <div className="sm:col-span-2">
                   <Input label="العنوان *" value={editForm.address || ''} onChange={e => set('address', e.target.value)} />
                 </div>
@@ -529,7 +534,7 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
                   <InfoRow label="المسمى"       value={emp.job_title} />
                   <InfoRow label="نوع التعاقد"  value={emp.contractType?.name} />
                   <InfoRow label="الشفت"        value={emp.shift?.name} />
-                  <InfoRow label="تاريخ الالتحاق" value={emp.hire_date} />
+                  <InfoRow label="تاريخ الالتحاق" value={emp.hire_date ? emp.hire_date.slice(0, 10).split('-').reverse().join('/') : null} />
                   <InfoRow label="رقم الموظف"   value={emp.employee_number} />
                 </div>
               </div>
