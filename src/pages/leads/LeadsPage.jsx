@@ -94,7 +94,7 @@ export default function LeadsPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'phone', 'seriousness_level', 'property_type_id', 'direction', 'price_category', 'request_status'];
+  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'phone', 'property_type_id', 'direction', 'price_category', 'request_status', 'follow_up_status'];
   const activeFilters = FILTER_KEYS.filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
@@ -123,6 +123,8 @@ export default function LeadsPage() {
   const byType       = data?.by_type       || [];
   const byOperation  = data?.by_operation  || [];
   const bySpecialist = data?.by_specialist || [];
+  const byApplicant  = data?.by_applicant  || APPLICANT_TYPES.map(label => ({ label, count: 0 }));
+  const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
 
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
@@ -227,6 +229,21 @@ export default function LeadsPage() {
             </BoxSection>
           </div>
 
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <BoxSection icon={<Calendar size={13}/>} title="حسب حالة المتابعة" cols="sm:grid-cols-3" fixed>
+              {byFollowUp.map(s => (
+                <CountBox key={s.label} label={s.label} count={s.count}
+                  active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
+              ))}
+            </BoxSection>
+            <BoxSection icon={<UserCheck size={13}/>} title="حسب صفة المتقدم" cols="sm:grid-cols-3" fixed>
+              {byApplicant.map(a => (
+                <CountBox key={a.label} label={a.label} count={a.count}
+                  active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
+              ))}
+            </BoxSection>
+          </div>
+
           <BoxSection icon={<Home size={13}/>} title="حسب النوع" cols="lg:grid-cols-6">
             {byType.map(t => (
               <CountBox key={t.id} label={t.label} count={t.count}
@@ -266,20 +283,14 @@ export default function LeadsPage() {
               options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
-            <Select label="الصفة" value={filters.applicant_type || ''} onChange={e => setF('applicant_type', e.target.value)}
-              options={APPLICANT_TYPES.map(v => ({ value: v, label: v }))} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
-            <Select label="درجة الاهتمام" value={filters.seriousness_level || ''} onChange={e => setF('seriousness_level', e.target.value)}
-              options={['1', '2', '3', '4'].map(v => ({ value: v, label: `${v}/4` }))} />
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
               options={DIRECTIONS.map(v => ({ value: v, label: v }))} />
             <Select label="السعر" value={filters.price_category || ''} onChange={e => setF('price_category', e.target.value)}
               options={byBudget.map(b => ({ value: b.label, label: b.label }))} />
-            <Select label="حالة الطلب" value={filters.request_status || ''} onChange={e => setF('request_status', e.target.value)}
-              options={byStatus.map(s => ({ value: s.label, label: s.label }))} />
           </div>
         </FilterPanel>
 
@@ -297,12 +308,13 @@ export default function LeadsPage() {
         {tab === 'leads' && (
           <Card title="قائمة المهتمين">
             {isLoading ? <Loading /> : (
-              <Table headers={['الأوبريشن','صفة المتقدم','رقم التواصل','فئة العقار','فئة السعر','التصنيف','حالة الطلب','تاريخ المتابعة','حالة المتابعة','حالة التحديث','تاريخ التحديث','تحديث حالة الطلب','']}>
+              <Table headers={['اسم المهتم','الأوبريشن','صفة المتقدم','رقم التواصل','فئة العقار','فئة السعر','التصنيف','حالة الطلب','تاريخ المتابعة','حالة المتابعة','حالة التحديث','تاريخ التحديث','تحديث حالة الطلب','']}>
                 {data?.data?.data?.map(lead => {
                   const closed = lead.request_status === 'مغلق';
                   const dash = <span className="text-gray-600 text-xs">—</span>;
                   return (
                   <Tr key={lead.id} onClick={() => setShowDetail(lead.id)}>
+                    <Td className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>
                     <Td className="text-xs">{lead.operation_employee?.full_name || dash}</Td>
                     <Td className="text-xs">{lead.applicant_type || dash}</Td>
                     <Td className="text-gray-400"><PhoneText value={lead.phone} /></Td>
