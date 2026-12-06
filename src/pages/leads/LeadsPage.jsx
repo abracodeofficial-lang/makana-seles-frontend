@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
 import * as XLSX from 'xlsx';
-import { leadsApi, visitsApi, employeesApi, lookupApi, operationAssignmentsApi } from '../../api/services';
+import { leadsApi, visitsApi, employeesApi, lookupApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
@@ -759,6 +759,9 @@ function LeadDetail({ id, onClose }) {
       {showAssignForm && (
         <AssignSpecialistModal
           leadId={id}
+          propertyTypeId={l.property_type_id}
+          propertyTypeName={l.property_type?.name}
+          currentId={l.broker_employee_id}
           onClose={() => setShowAssignForm(false)}
           onAssigned={() => { invalidate(); setShowAssignForm(false); }}
         />
@@ -798,14 +801,29 @@ function SpecialistStepper({ current, onSelect }) {
   );
 }
 
-function AssignSpecialistModal({ leadId, onClose, onAssigned }) {
-  const [specialistId, setSpecialistId] = useState('');
+function AssignSpecialistModal({ leadId, propertyTypeId, propertyTypeName, currentId, onClose, onAssigned }) {
+  const [picked, setPicked] = useState(null);
 
   const { data: employeesData, isLoading } = useQuery({
     queryKey: ['employees-all'],
     queryFn:  () => employeesApi.list({ per_page: 200, status: 'نشط' }).then(r => r.data),
   });
   const employees = employeesData?.data?.data || [];
+
+  // الأخصائيين المسؤولين عن نوع عقار المهتم (من الإعدادات ← تخصيص الأخصائيين)
+  const { data: specAssign } = useQuery({
+    queryKey: ['specialist-assignments'],
+    queryFn:  () => specialistAssignmentsApi.list().then(r => r.data?.data || []),
+  });
+  const responsible = (specAssign || []).filter(a => propertyTypeId && String(a.property_type_id) === String(propertyTypeId));
+  const responsibleIds = [...new Set(responsible.map(a => String(a.employee_id)))];
+  // اقتراح تلقائي: إذا في أخصائي واحد مسؤول عن النوع
+  const specialistId = picked ?? (responsibleIds.length === 1 && String(currentId) !== responsibleIds[0] ? responsibleIds[0] : '');
+  const setSpecialistId = setPicked;
+  const options = [
+    ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${e.full_name} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
+    ...employees.filter(e => !responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: e.full_name })),
+  ];
 
   const mut = useMutation({
     mutationFn: () => leadsApi.assignSpecialist(leadId, { broker_employee_id: specialistId }),
@@ -827,8 +845,19 @@ function AssignSpecialistModal({ leadId, onClose, onAssigned }) {
         </>
       }>
       {isLoading ? <Loading /> : (
-        <Select label="اختر الأخصائي *" value={specialistId} onChange={e => setSpecialistId(e.target.value)}
-          options={employees.map(e => ({ value: String(e.id), label: e.full_name }))} />
+        <div className="space-y-3">
+          <Select label="اختر الأخصائي *" value={specialistId} onChange={e => setSpecialistId(e.target.value)} options={options} />
+          {responsibleIds.length > 0 ? (
+            <p className="text-xs text-blue-400">
+              ⭐ {responsibleIds.length === 1 ? 'الأخصائي المسؤول' : 'الأخصائيين المسؤولين'} عن {propertyTypeName || 'هالنوع'} حسب الإعدادات
+              {responsibleIds.length === 1 ? ' — انختار تلقائياً، وفيك تغيّره.' : ' — اختار واحد منهم.'}
+            </p>
+          ) : (
+            <p className="text-xs text-amber-400">
+              {propertyTypeId ? `ما في أخصائي مخصص لـ ${propertyTypeName || 'هالنوع'}` : 'المهتم ما إله نوع عقار'} — اختار يدوياً، أو خصّص من الإعدادات ← تخصيص الأخصائيين.
+            </p>
+          )}
+        </div>
       )}
     </Modal>
   );

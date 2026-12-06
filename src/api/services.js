@@ -190,6 +190,12 @@ export const lookupApi = {
 };
 
 // ── تخصيص موظفي الأوبريشن لأنواع العقارات
+export const specialistAssignmentsApi = {
+  list:   ()       => client.get('/lookups/specialist-assignments'),
+  create: (data)   => client.post('/lookups/specialist-assignments', data),
+  delete: (id)     => client.delete(`/lookups/specialist-assignments/${id}`),
+};
+
 export const operationAssignmentsApi = {
   list:   ()       => client.get('/lookups/operation-assignments'),
   create: (data)   => client.post('/lookups/operation-assignments', data),

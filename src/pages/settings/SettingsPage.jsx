@@ -11,6 +11,7 @@ const TABS = [
   { id: 'cities',          label: 'المدن والأحياء',   icon: MapPin      },
   { id: 'prop-types',      label: 'أنواع العقارات',   icon: Building2   },
   { id: 'operation-assign', label: 'تخصيص الأوبريشن', icon: Users       },
+  { id: 'specialist-assign', label: 'تخصيص الأخصائيين', icon: Users      },
   { id: 'shifts',          label: 'الشفتات',           icon: Clock       },
   { id: 'leave-types',     label: 'أنواع الإجازات',   icon: Calendar    },
   { id: 'perm-durations',  label: 'مدد الإذونات',     icon: Timer       },
@@ -51,6 +52,7 @@ export default function SettingsPage() {
             {tab === 'cities'         && <TabCities />}
             {tab === 'prop-types'     && <TabPropertyTypes />}
             {tab === 'operation-assign' && <TabOperationAssignments />}
+            {tab === 'specialist-assign' && <TabOperationAssignments kind="specialist" />}
             {tab === 'shifts'         && <TabShifts />}
             {tab === 'leave-types'    && <TabLeaveTypes />}
             {tab === 'perm-durations' && <TabPermissionDurations />}
@@ -364,31 +366,42 @@ function PropertyTypeFormModal({ item, onClose, onSaved }) {
 // ══════════════════════════════════════════════════════════════
 // تبويب: تخصيص الأوبريشن (نوع العقار ↔ موظف الأوبريشن)
 // ══════════════════════════════════════════════════════════════
-function TabOperationAssignments() {
+// نفس الجدول لتخصيص الأوبريشن والأخصائيين — الفرق بالـ endpoint والتسميات
+const ASSIGN_KINDS = {
+  operation: {
+    key: 'operation-assignments', role: 'موظف الأوبريشن', title: 'تخصيص موظفي الأوبريشن لأنواع العقارات',
+    hint: 'يحدد هذا الجدول مين من موظفي الأوبريشن مسؤول عن كل نوع عقار — قابل للتعديل بالكامل هنا، ويمكن لنفس الموظف أن يُسند إليه أكثر من نوع.',
+  },
+  specialist: {
+    key: 'specialist-assignments', role: 'الأخصائي', title: 'تخصيص الأخصائيين لأنواع العقارات',
+    hint: 'وقت تحويل مهتم لأخصائي، النظام بيقترح تلقائياً الأخصائي المسؤول عن نوع عقار المهتم. فيك تحط أكتر من أخصائي لنفس النوع، وأخصائي واحد لأكتر من نوع.',
+  },
+};
+
+function TabOperationAssignments({ kind = 'operation' }) {
+  const cfg = ASSIGN_KINDS[kind];
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['operation-assignments'],
-    queryFn:  () => client.get('/lookups/operation-assignments').then(r => r.data),
+    queryKey: [cfg.key],
+    queryFn:  () => client.get(`/lookups/${cfg.key}`).then(r => r.data),
   });
   const items = data?.data || [];
 
   const deleteMut = useMutation({
-    mutationFn: (id) => client.delete(`/lookups/operation-assignments/${id}`),
-    onSuccess:  () => { toast.success('تم الحذف'); qc.invalidateQueries({ queryKey: ['operation-assignments'] }); },
+    mutationFn: (id) => client.delete(`/lookups/${cfg.key}/${id}`),
+    onSuccess:  () => { toast.success('تم الحذف'); qc.invalidateQueries({ queryKey: [cfg.key] }); },
     onError:    () => toast.error('فشل الحذف'),
   });
 
   return (
     <div>
-      <SectionHeader label="تخصيص موظفي الأوبريشن لأنواع العقارات" onAdd={() => setShowForm(true)} addLabel="إضافة تخصيص" />
-      <p className="text-xs text-gray-500 mb-4">
-        يحدد هذا الجدول مين من موظفي الأوبريشن مسؤول عن كل نوع عقار — قابل للتعديل بالكامل هنا، ويمكن لنفس الموظف أن يُسند إليه أكثر من نوع.
-      </p>
+      <SectionHeader label={cfg.title} onAdd={() => setShowForm(true)} addLabel="إضافة تخصيص" />
+      <p className="text-xs text-gray-500 mb-4">{cfg.hint}</p>
 
       {isLoading ? <Loading /> : items.length === 0 ? <EmptyState msg="لا توجد تخصيصات مضافة بعد" /> : (
-        <Table headers={['نوع العقار', 'موظف الأوبريشن', 'إجراءات']}>
+        <Table headers={['نوع العقار', cfg.role, 'إجراءات']}>
           {items.map(item => (
             <Tr key={item.id}>
               <Td className="font-semibold text-gray-200">{item.property_type?.name || '—'}</Td>
@@ -406,15 +419,16 @@ function TabOperationAssignments() {
 
       {showForm && (
         <OperationAssignmentFormModal
+          cfg={cfg}
           onClose={() => setShowForm(false)}
-          onSaved={() => { qc.invalidateQueries({ queryKey: ['operation-assignments'] }); setShowForm(false); }}
+          onSaved={() => { qc.invalidateQueries({ queryKey: [cfg.key] }); setShowForm(false); }}
         />
       )}
     </div>
   );
 }
 
-function OperationAssignmentFormModal({ onClose, onSaved }) {
+function OperationAssignmentFormModal({ cfg = ASSIGN_KINDS.operation, onClose, onSaved }) {
   const [form, setForm] = useState({ employee_id: '', property_type_id: '' });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -431,21 +445,21 @@ function OperationAssignmentFormModal({ onClose, onSaved }) {
   const propertyTypes = typesData?.data || [];
 
   const mut = useMutation({
-    mutationFn: (d) => client.post('/lookups/operation-assignments', d),
+    mutationFn: (d) => client.post(`/lookups/${cfg.key}`, d),
     onSuccess: () => { toast.success('تمت إضافة التخصيص'); onSaved(); },
     onError:   (err) => handleFormError(err),
   });
 
   return (
-    <Modal open onClose={onClose} title="إضافة تخصيص أوبريشن"
+    <Modal open onClose={onClose} title={`إضافة تخصيص — ${cfg.role}`}
       footer={<FormFooter onSave={() => {
-        if (!form.employee_id)      { toast.error('اختر موظف الأوبريشن'); return; }
+        if (!form.employee_id)      { toast.error(`اختر ${cfg.role}`); return; }
         if (!form.property_type_id) { toast.error('اختر نوع العقار'); return; }
         mut.mutate(form);
       }} loading={mut.isPending} onClose={onClose} />}
     >
       <div className="space-y-4">
-        <Select label="موظف الأوبريشن *" value={form.employee_id} onChange={e => set('employee_id', e.target.value)}
+        <Select label={`${cfg.role} *`} value={form.employee_id} onChange={e => set('employee_id', e.target.value)}
           options={employees.map(e => ({ value: String(e.id), label: e.full_name }))} />
         <Select label="نوع العقار *" value={form.property_type_id} onChange={e => set('property_type_id', e.target.value)}
           options={propertyTypes.map(t => ({ value: String(t.id), label: t.name }))} />
