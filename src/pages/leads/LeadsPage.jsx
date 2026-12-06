@@ -285,10 +285,6 @@ export default function LeadsPage() {
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
-            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
-              options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
-            <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
-              options={DIRECTIONS.map(v => ({ value: v, label: v }))} />
             <Select label="السعر" value={filters.price_category || ''} onChange={e => setF('price_category', e.target.value)}
               options={byBudget.map(b => ({ value: b.label, label: b.label }))} />
           </div>
