@@ -94,7 +94,7 @@ export default function LeadsPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'phone', 'property_type_id', 'direction', 'price_category', 'request_status', 'follow_up_status'];
+  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'name', 'phone', 'property_type_id', 'direction', 'price_category', 'request_status', 'follow_up_status'];
   const activeFilters = FILTER_KEYS.filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
@@ -283,6 +283,8 @@ export default function LeadsPage() {
               options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
+            <Input label="بحث باسم المهتم" placeholder="اكتب الاسم..." value={filters.name || ''}
+              onChange={e => setF('name', e.target.value)} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
             <Select label="السعر" value={filters.price_category || ''} onChange={e => setF('price_category', e.target.value)}
