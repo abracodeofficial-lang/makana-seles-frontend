@@ -45,3 +45,10 @@ body { font-family: 'Cairo', sans-serif; @apply bg-gray-950 text-gray-200; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgb(var(--c-gray-700)); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: rgb(var(--c-gray-600)); }
+/* تنقل بين السجلات داخل البوب أب — انزلاق ناعم حسب الاتجاه */
+@keyframes navInFromLeft  { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes navInFromRight { from { opacity: 0; transform: translateX(28px); }  to { opacity: 1; transform: none; } }
+@keyframes navBar { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+.nav-in-left  { animation: navInFromLeft  .28s cubic-bezier(.22,.8,.3,1); }
+.nav-in-right { animation: navInFromRight .28s cubic-bezier(.22,.8,.3,1); }
+.nav-loading-bar { animation: navBar 1s ease-in-out infinite; }

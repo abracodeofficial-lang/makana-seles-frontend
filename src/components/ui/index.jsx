@@ -238,7 +238,7 @@ export function Textarea({ label, error, className = '', ...props }) {
 }
 
 // Modal — centered on desktop, bottom-sheet on mobile
-export function Modal({ open, onClose, title, children, footer, width = 'max-w-lg' }) {
+export function Modal({ open, onClose, title, children, footer, width = 'max-w-lg', headerExtra, topBar }) {
   if (!open) return null;
   return (
     <div
@@ -253,14 +253,18 @@ export function Modal({ open, onClose, title, children, footer, width = 'max-w-l
         flex flex-col shadow-2xl
         animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200
       `}>
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-gray-800">
+        <div className="relative flex items-center justify-between gap-3 p-4 sm:p-5 border-b border-gray-800">
           {/* drag handle on mobile */}
           <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-gray-700 rounded-full sm:hidden" />
           <h3 className="text-base font-bold text-gray-100">{title}</h3>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-400 transition-colors"
-          >✕</button>
+          <div className="flex items-center gap-2">
+            {headerExtra}
+            <button
+              onClick={onClose}
+              className="w-7 h-7 flex items-center justify-center rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-400 transition-colors"
+            >✕</button>
+          </div>
+          {topBar}
         </div>
         <div className="p-4 sm:p-5 overflow-y-auto flex-1">{children}</div>
         {footer && (
