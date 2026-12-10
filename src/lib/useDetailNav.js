@@ -53,6 +53,7 @@ export function useNavKeys(nav, disabled = false) {
     const onKey = (e) => {
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelectorAll('.fixed.inset-0').length > 1) return; // في نافذة فرعية مفتوحة فوق البوب أب
       if (e.key === 'ArrowRight' && nav.hasPrev) { e.preventDefault(); nav.onPrev(); }
       if (e.key === 'ArrowLeft'  && nav.hasNext) { e.preventDefault(); nav.onNext(); }
     };

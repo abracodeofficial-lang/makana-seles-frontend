@@ -85,6 +85,18 @@ export const leadsApi = {
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
 };
 
+// ── LEAD REQUESTS (مهتم × عقار) وسجل تحديثاتها
+export const leadRequestsApi = {
+  create:            (leadId, data) => client.post(`/leads/${leadId}/requests`, data),
+  addUpdate:         (id, data)     => client.post(`/lead-requests/${id}/updates`, data),
+  editUpdate:        (updateId, data) => client.put(`/lead-request-updates/${updateId}`, data),
+  handover:          (id, data)     => client.patch(`/lead-requests/${id}/handover`, data),
+  stage:             (id, data)     => client.patch(`/lead-requests/${id}/stage`, data),
+  operationStatus:   (id, data)     => client.patch(`/lead-requests/${id}/operation-status`, data),
+  operationEmployee: (id, data)     => client.patch(`/lead-requests/${id}/operation-employee`, data),
+  status:            (id, data)     => client.patch(`/lead-requests/${id}/status`, data),
+};
+
 // ── VISITS
 export const visitsApi = {
   list:    (params)   => client.get('/visits', { params }),
