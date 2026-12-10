@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
+import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
+import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import useAuthStore from '../../store/authStore';
 import * as XLSX from 'xlsx';
 import { propertiesApi, ownersApi, lookupApi } from '../../api/services';
@@ -89,6 +91,7 @@ export default function PropertiesPage() {
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
+  const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
 
   // أي تغيير بالفلاتر بيرجّع لأول صفحة
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
@@ -329,7 +332,7 @@ export default function PropertiesPage() {
                     {prop.marketing_type?.name && <><span className="mx-1">·</span><span>{prop.marketing_type.name}</span></>}
                   </div>
                   <div className="flex gap-1 flex-wrap justify-end">
-                    <Btn size="sm" onClick={() => setShowDetail(prop.id)}>
+                    <Btn size="sm" onClick={() => detail.open(prop.id)}>
                       <Eye size={12}/> عرض
                     </Btn>
                     {canWrite && (
@@ -387,7 +390,7 @@ export default function PropertiesPage() {
         onSaveDraft={(f, o) => { setDraftForm(f); setDraftOwner(o); }}
         onClearDraft={() => { setDraftForm(null); setDraftOwner(null); }}
       />
-      {showDetail && <PropertyDetail id={showDetail} onClose={() => setShowDetail(null)} />}
+      {showDetail && <PropertyDetail id={showDetail} onClose={detail.close} nav={detail.nav} />}
 
     </div>
   );
@@ -1160,13 +1163,15 @@ function ProjectFiles({ propertyId, pending, onPendingChange }) {
   );
 }
 
-function PropertyDetail({ id, onClose }) {
-  const { data, isLoading } = useQuery({
+function PropertyDetail({ id, onClose, nav }) {
+  const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['property', id],
     queryFn: () => propertiesApi.show(id).then(r => r.data.data),
+    placeholderData: keepPreviousData,
   });
+  useNavKeys(nav);
 
-  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل العقار"><Loading /></Modal>;
+  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل العقار" headerExtra={<DetailNav nav={nav} noun="العقار" />}><Loading /></Modal>;
   const p = data;
   if (!p) return null;
 
@@ -1175,6 +1180,8 @@ function PropertyDetail({ id, onClose }) {
 
   return (
     <Modal open onClose={onClose} title="تفاصيل العقار" width="max-w-3xl"
+      headerExtra={<DetailNav nav={nav} noun="العقار" />}
+      topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <div className="flex items-center gap-2">
           {ownerWa && (
@@ -1190,6 +1197,7 @@ function PropertyDetail({ id, onClose }) {
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </div>
       }>
+      <div key={p.id} className={navSlideClass(nav, isPlaceholderData)}>
 
       {/* ─── Header ─── */}
       <div className="bg-gradient-to-l from-blue-600/20 to-purple-600/20 rounded-xl p-4 mb-4">
@@ -1374,6 +1382,7 @@ function PropertyDetail({ id, onClose }) {
           </div>
         </div>
       ))}
+      </div>
     </Modal>
   );
 }

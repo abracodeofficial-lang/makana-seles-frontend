@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
+import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
+import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
 import { leadsApi, visitsApi, employeesApi, lookupApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
@@ -9,7 +11,7 @@ import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection,
 } from '../../components/ui';
-import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown } from 'lucide-react';
 
 const formatDate = (str) => {
   if (!str) return '—';
@@ -90,42 +92,7 @@ export default function LeadsPage() {
     placeholderData: keepPreviousData,
   });
 
-  // ── التنقل بين المهتمين من داخل البوب أب (يمشي على ترتيب الجدول ويعبر الصفحات) ──
-  const [pendingNav, setPendingNav] = useState(null); // { page, edge: 'first'|'last' }
-  const [navDir, setNavDir] = useState(null);          // 'next' | 'prev' — لاتجاه الانزلاق
-  const pageInfo = data?.data;
-  const pageRows = pageInfo?.data || [];
-  const curPage  = pageInfo?.current_page || 1;
-  const lastPage = pageInfo?.last_page || 1;
-  const detailIdx = pageRows.findIndex(l => l.id === showDetail);
-
-  useEffect(() => {
-    if (!pendingNav || pageInfo?.current_page !== pendingNav.page || !pageRows.length) return;
-    setShowDetail(pendingNav.edge === 'first' ? pageRows[0].id : pageRows[pageRows.length - 1].id);
-    setPendingNav(null);
-  }, [pageInfo, pendingNav]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const goDetail = (dir) => {
-    if (detailIdx < 0 || pendingNav) return;
-    setNavDir(dir);
-    const j = detailIdx + (dir === 'next' ? 1 : -1);
-    if (j >= 0 && j < pageRows.length) return setShowDetail(pageRows[j].id);
-    const p = curPage + (dir === 'next' ? 1 : -1);
-    if (p < 1 || p > lastPage) return;
-    setPendingNav({ page: p, edge: dir === 'next' ? 'first' : 'last' });
-    setFilters(f => ({ ...f, page: p }));
-  };
-
-  const detailNav = detailIdx < 0 && !pendingNav ? null : {
-    hasPrev: pendingNav ? false : (detailIdx > 0 || curPage > 1),
-    hasNext: pendingNav ? false : (detailIdx < pageRows.length - 1 || curPage < lastPage),
-    pos:     detailIdx < 0 ? null : (curPage - 1) * (pageInfo?.per_page || pageRows.length) + detailIdx + 1,
-    total:   pageInfo?.total || pageRows.length,
-    busy:    !!pendingNav,
-    dir:     navDir,
-    onPrev:  () => goDetail('prev'),
-    onNext:  () => goDetail('next'),
-  };
+  const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
 
   // أي تغيير بالفلاتر بيرجّع لأول صفحة
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
@@ -348,7 +315,7 @@ export default function LeadsPage() {
                   const closed = lead.request_status === 'مغلق';
                   const dash = <span className="text-gray-600 text-xs">—</span>;
                   return (
-                  <Tr key={lead.id} onClick={() => { setNavDir(null); setShowDetail(lead.id); }}>
+                  <Tr key={lead.id} onClick={() => detail.open(lead.id)}>
                     <Td className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>
                     <Td className="text-xs">{lead.operation_employee?.full_name || dash}</Td>
                     <Td className="text-xs">{lead.applicant_type || dash}</Td>
@@ -425,7 +392,7 @@ export default function LeadsPage() {
       </div>
 
       <LeadForm open={showForm} onClose={() => setShowForm(false)} editing={editing} />
-      {showDetail && <LeadDetail id={showDetail} onClose={() => { setShowDetail(null); setPendingNav(null); }} nav={detailNav} />}
+      {showDetail && <LeadDetail id={showDetail} onClose={detail.close} nav={detail.nav} />}
 
     </div>
   );
@@ -645,29 +612,6 @@ function LeadForm({ open, onClose, editing }) {
   );
 }
 
-// أزرار التنقل بين المهتمين بهيدر البوب أب — يمين = السابق، يسار = التالي (اتجاه عربي)
-function DetailNav({ nav }) {
-  if (!nav) return null;
-  const btn = 'w-8 h-8 flex items-center justify-center rounded-lg transition-all duration-150 '
-    + 'enabled:hover:bg-blue-600 enabled:hover:text-white enabled:active:scale-90 '
-    + 'disabled:opacity-30 disabled:cursor-not-allowed text-gray-300';
-  return (
-    <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-gray-800 border border-gray-700 shadow-inner select-none">
-      <button type="button" className={btn} disabled={!nav.hasPrev} onClick={nav.onPrev}
-        title="المهتم السابق (→)" aria-label="المهتم السابق">
-        <ChevronRight size={17} strokeWidth={2.5} />
-      </button>
-      <span className="min-w-[64px] text-center text-[11px] font-mono text-gray-400 tabular-nums" dir="ltr">
-        {nav.busy ? '…' : nav.pos ? <><b className="text-gray-100">{nav.pos}</b> / {nav.total}</> : '—'}
-      </span>
-      <button type="button" className={btn} disabled={!nav.hasNext} onClick={nav.onNext}
-        title="المهتم التالي (←)" aria-label="المهتم التالي">
-        <ChevronLeft size={17} strokeWidth={2.5} />
-      </button>
-    </div>
-  );
-}
-
 function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const [showVisitForm, setShowVisitForm]   = useState(false);
@@ -684,19 +628,8 @@ function LeadDetail({ id, onClose, nav }) {
   // مع كل انتقال: سكّر النوافذ الفرعية
   useEffect(() => { setShowVisitForm(false); setShowAssignForm(false); setShowAmountModal(false); }, [id]);
 
-  // أسهم الكيبورد: → السابق، ← التالي (إلا إذا المستخدم بيكتب أو في نافذة فرعية مفتوحة)
   const subOpen = showVisitForm || showAssignForm || showAmountModal;
-  useEffect(() => {
-    if (!nav || subOpen) return;
-    const onKey = (e) => {
-      const t = e.target;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (e.key === 'ArrowRight' && nav.hasPrev) { e.preventDefault(); nav.onPrev(); }
-      if (e.key === 'ArrowLeft'  && nav.hasNext) { e.preventDefault(); nav.onNext(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [nav, subOpen]);
+  useNavKeys(nav, subOpen);
 
   const invalidate = () => { qc.invalidateQueries(['lead', id]); qc.invalidateQueries(['leads']); };
 
@@ -723,15 +656,13 @@ function LeadDetail({ id, onClose, nav }) {
     },
   });
 
-  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المهتم" headerExtra={<DetailNav nav={nav} />}><Loading /></Modal>;
+  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المهتم" headerExtra={<DetailNav nav={nav} noun="المهتم" />}><Loading /></Modal>;
   const l = data;
 
   return (
     <Modal open onClose={onClose} title="تفاصيل المهتم" width="max-w-xl"
-      headerExtra={<DetailNav nav={nav} />}
-      topBar={(isPlaceholderData || nav?.busy) && (
-        <div className="absolute bottom-0 inset-x-0 h-0.5 overflow-hidden"><div className="h-full w-1/3 bg-blue-500 nav-loading-bar" /></div>
-      )}
+      headerExtra={<DetailNav nav={nav} noun="المهتم" />}
+      topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
           <Btn onClick={() => setShowVisitForm(true)}><Calendar size={14}/> حجز زيارة</Btn>
@@ -741,7 +672,7 @@ function LeadDetail({ id, onClose, nav }) {
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </>
       }>
-      <div key={l.id} className={`${nav?.dir === 'next' ? 'nav-in-left' : nav?.dir === 'prev' ? 'nav-in-right' : ''} ${isPlaceholderData ? 'opacity-60 pointer-events-none' : ''} transition-opacity`}>
+      <div key={l.id} className={navSlideClass(nav, isPlaceholderData)}>
       <div className="flex items-center gap-4 mb-5 pb-4 border-b border-gray-800">
         <Avatar name={l.name} size="lg" />
         <div>

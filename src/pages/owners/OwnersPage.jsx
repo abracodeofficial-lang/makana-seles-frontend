@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
+import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
+import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
 import { ownersApi, operationAssignmentsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
@@ -36,6 +38,7 @@ export default function OwnersPage() {
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
+  const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
 
   // موظفو الأوبريشن فقط = المخصصين لأنواع العقارات من الإعدادات
   const { data: assignments = [] } = useQuery({
@@ -208,7 +211,7 @@ export default function OwnersPage() {
         <Card title="قائمة الملاك">
           <Table headers={['الكود','اسم المالك','الصفة','الهاتف','العقارات','حصري','المجموعة','إجراءات']}>
             {data?.data?.data?.map(owner => (
-              <Tr key={owner.id} onClick={() => setShowDetail(owner.id)}>
+              <Tr key={owner.id} onClick={() => detail.open(owner.id)}>
                 <Td><span className="text-blue-400 font-mono text-xs">{owner.owner_code}</span></Td>
                 <Td>
                   <div className="flex items-center gap-2">
@@ -265,7 +268,7 @@ export default function OwnersPage() {
       </div>
 
       <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} />
-      {showDetail && <OwnerDetail id={showDetail} onClose={() => setShowDetail(null)} />}
+      {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} />}
       {showProps  && <OwnerProperties id={showProps} onClose={() => setShowProps(null)} />}
 
     </div>
@@ -371,18 +374,23 @@ function OwnerForm({ open, onClose, editing }) {
   );
 }
 
-function OwnerDetail({ id, onClose }) {
-  const { data, isLoading } = useQuery({
+function OwnerDetail({ id, onClose, nav }) {
+  const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['owner', id],
     queryFn: () => ownersApi.show(id).then(r => r.data.data),
+    placeholderData: keepPreviousData,
   });
+  useNavKeys(nav);
 
-  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المالك"><Loading /></Modal>;
+  if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المالك" headerExtra={<DetailNav nav={nav} noun="المالك" />}><Loading /></Modal>;
   const o = data;
 
   return (
     <Modal open onClose={onClose} title="تفاصيل المالك" width="max-w-xl"
+      headerExtra={<DetailNav nav={nav} noun="المالك" />}
+      topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={<Btn variant="outline" onClick={onClose}>إغلاق</Btn>}>
+      <div key={o.id} className={navSlideClass(nav, isPlaceholderData)}>
       <div className="flex items-center gap-4 mb-5 pb-4 border-b border-gray-800">
         <Avatar name={o.name} size="lg" />
         <div>
@@ -411,6 +419,7 @@ function OwnerDetail({ id, onClose }) {
       <InfoRow label="المجموعة"        value={o.group ? `المجموعة ${o.group}` : null} />
       <InfoRow label="انتهاء الاتفاق" value={o.agreement_end_date} />
       <InfoRow label="ملاحظات"        value={o.notes} />
+      </div>
     </Modal>
   );
 }
