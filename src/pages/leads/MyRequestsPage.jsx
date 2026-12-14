@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { StatCard, Loading, Badge, Modal, Btn, Select, Input } from '../../components/ui';
-import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight } from 'lucide-react';
+import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X } from 'lucide-react';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal } from './LeadsPage';
 
 // شاشة "طلباتي" — لوحة مراحل (كانبان) للأخصائي وللأوبريشن + متابعاتي اليوم
@@ -24,6 +24,17 @@ const ago = (str) => {
 };
 const fmtDay = (s) => s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' }) : '';
 const itemLabel = (it) => it.property ? (it.property.name || it.property.property_code) : 'طلب عام';
+// بحث وحدة بكل شي: اسم المهتم، كوده، جواله، كود العقار أو اسمه
+const norm = (s = '') => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const digits = (s = '') => String(s).replace(/\D/g, '').replace(/^(966|0)/, '');
+const matches = (it, q) => {
+  if (!q) return true;
+  const t = norm(q);
+  const hay = norm([it.lead?.name, it.lead?.lead_code, it.property?.property_code, it.property?.name].join(' '));
+  if (hay.includes(t)) return true;
+  const d = digits(q);
+  return d.length >= 4 && digits(it.lead?.phone).includes(d);
+};
 const columnOf = (it, role) => role === 'specialist'
   ? it.specialist_stage || 'تواصل'
   : it.handed_over ? 'سُلّمت للأخصائي' : (it.operation_status || 'بدون حالة');
@@ -139,6 +150,7 @@ export default function MyRequestsPage() {
   const [handover, setHandover]   = useState(null); // item
   const [booking, setBooking]     = useState(null); // item
   const [transfer, setTransfer]   = useState(false);
+  const [search, setSearch]       = useState('');
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['lead-board', role, employeeId],
@@ -146,7 +158,8 @@ export default function MyRequestsPage() {
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
-  const items   = data?.data || [];
+  const allItems = data?.data || [];
+  const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const stats   = data?.stats || {};
   const manager = data?.manager;
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
@@ -216,6 +229,24 @@ export default function MyRequestsPage() {
               <StatCard label="متأخرة" value={stats.overdue ?? 0} icon={<AlertTriangle size={18} />} color="red" />
               <StatCard label={role === 'specialist' ? 'حجوزات هالشهر' : 'سلّمتها للأخصائي هالشهر'} value={stats.month ?? 0}
                 icon={role === 'specialist' ? <Trophy size={18} /> : <Send size={18} />} color="green" />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[240px] max-w-xl">
+                <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
+                <input value={search} onChange={e => setSearch(e.target.value)}
+                  placeholder="ابحث باسم المهتم أو كود العقار أو رقم الجوال..."
+                  className="w-full pr-9 pl-9 py-2.5 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-100 outline-none focus:border-blue-500 placeholder:text-gray-500" />
+                {search && (
+                  <button type="button" onClick={() => setSearch('')} title="مسح البحث"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-red-400"><X size={15} /></button>
+                )}
+              </div>
+              {search && (
+                <span className="text-xs text-gray-400">
+                  {items.length ? `${items.length} طلب` : `ما في نتيجة هون — جرّب تبويب ${role === 'specialist' ? 'الأوبريشن' : 'الأخصائي'}${manager && employeeId ? ' أو "الكل"' : ''}`}
+                </span>
+              )}
             </div>
 
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
