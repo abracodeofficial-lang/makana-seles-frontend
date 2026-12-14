@@ -4,8 +4,22 @@ import toast from 'react-hot-toast';
 import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { StatCard, Loading, Badge, Modal, Btn, Select, Input } from '../../components/ui';
-import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X } from 'lucide-react';
+import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle } from 'lucide-react';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal } from './LeadsPage';
+import { Tour, useTour } from '../../components/ui/Tour';
+
+// الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
+const TOUR_STEPS = [
+  { title: 'أهلاً بشاشة طلباتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
+  { target: 'roles', title: 'أخصائي ولا أوبريشن؟', body: 'إذا إنت أوبريشن افتح تبويب "الأوبريشن"، وإذا أخصائي افتح "الأخصائي".\nإذا ما لقيت طلب، غالباً هو بالتبويب التاني.' },
+  { target: 'stats', title: 'أرقامك', body: 'كم طلب مفتوح عندك، كم متابعة لازم تعملها اليوم، وكم متأخر.\nالهدف: "متأخرة" تضل صفر.' },
+  { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
+  { target: 'followups', title: 'متابعاتي اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واختار الرد الجاهز (ما رد، بعتله التفاصيل، بدو يفكر...).\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
+  { target: 'board', title: 'لوحة المراحل', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
+  { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.' },
+  { target: 'transfer', title: 'للمدير: نقل جماعي', body: 'إذا موظف استقال أو بدك توزّع الشغل، انقل كل طلباته لموظف تاني بكبسة وحدة.' },
+  { target: 'tour-btn', title: 'خلصنا ✅', body: 'إذا نسيت شي، اكبس "جولة" هون بأي وقت وبتعيدها.' },
+];
 
 // شاشة "طلباتي" — لوحة مراحل (كانبان) للأخصائي وللأوبريشن + متابعاتي اليوم
 const SPECIALIST_STAGES  = ['تواصل', 'معلومات واستفسارات', 'زيارة', 'إقناع', 'تفاوض', 'تفاهم', 'حجز'];
@@ -75,7 +89,7 @@ function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
         <p className="mt-1.5 text-[11px] font-semibold text-green-300">{Number(it.agreed_amount).toLocaleString('en-US')} ريال</p>
       )}
       {onMove && !locked && targets.length > 0 && (
-        <div className="mt-2 relative" onClick={e => e.stopPropagation()}>
+        <div className="mt-2 relative" data-tour="move" onClick={e => e.stopPropagation()}>
           <select value="" onChange={e => { if (e.target.value) onMove(it.id, e.target.value); }}
             className="w-full appearance-none text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-blue-300 text-center cursor-pointer hover:border-blue-500">
             <option value="">نقل لـ… ⇠</option>
@@ -175,6 +189,7 @@ export default function MyRequestsPage() {
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const stats   = data?.stats || {};
   const manager = data?.manager;
+  const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
   const move = useMutation({
@@ -209,8 +224,12 @@ export default function MyRequestsPage() {
       <PageHeader title="طلباتي" subtitle={role === 'specialist' ? 'الطلبات المسلّمة إلك حسب المرحلة — اسحب الكرت لتغيّر مرحلته' : 'طلباتك عند الأوبريشن — اسحب الكرت لتغيّر حالته أو لتسلّمه للأخصائي'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" data-tour="tour-btn" onClick={tour.start} title="جولة تعريفية بالشاشة"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-500">
+              <HelpCircle size={14} /> جولة
+            </button>
             {manager && (
-              <button type="button" onClick={() => setTransfer(true)}
+              <button type="button" data-tour="transfer" onClick={() => setTransfer(true)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200 hover:border-blue-500">
                 <ArrowLeftRight size={14} /> نقل جماعي
               </button>
@@ -222,7 +241,7 @@ export default function MyRequestsPage() {
                 {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
               </select>
             )}
-            <div className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
+            <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
               {[['specialist', 'الأخصائي'], ['operation', 'الأوبريشن']].map(([k, label]) => (
                 <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); }}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${role === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
@@ -236,7 +255,7 @@ export default function MyRequestsPage() {
       <div className="p-4 sm:p-6 space-y-5">
         {isLoading ? <Loading /> : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div data-tour="stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <StatCard label="طلبات مفتوحة" value={stats.open ?? 0} icon={<ClipboardList size={18} />} color="blue" />
               <StatCard label="متابعات اليوم" value={stats.today ?? 0} icon={<CalendarClock size={18} />} color="amber" />
               <StatCard label="متأخرة" value={stats.overdue ?? 0} icon={<AlertTriangle size={18} />} color="red" />
@@ -245,7 +264,7 @@ export default function MyRequestsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative flex-1 min-w-[240px] max-w-xl">
+              <div data-tour="search" className="relative flex-1 min-w-[240px] max-w-xl">
                 <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input value={search} onChange={e => setSearch(e.target.value)}
                   placeholder="ابحث باسم المهتم أو كود العقار أو رقم الجوال..."
@@ -262,12 +281,12 @@ export default function MyRequestsPage() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+            <div data-tour="followups" className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
               <p className="text-sm font-bold text-gray-100 mb-1 flex items-center gap-2"><CalendarClock size={16} className="text-amber-400" /> متابعاتي اليوم ({mineForFollow.length})</p>
               <FollowUps items={mineForFollow} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
             </div>
 
-            <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
+            <div data-tour="board" className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {columns.map(col => (
                 <Column key={col} title={col} role={role} onDrop={onDrop} showOwner={showOwner} columns={columns}
                   accent={col === 'حجز' ? 'text-green-300' : col === 'سُلّمت للأخصائي' ? 'text-purple-300' : undefined}
@@ -285,6 +304,7 @@ export default function MyRequestsPage() {
           propertyTypeName={handover.property?.property_type?.name} currentId={null}
           onClose={() => setHandover(null)} onAssigned={() => { setHandover(null); refresh(); }} />
       )}
+      <Tour steps={TOUR_STEPS} open={tour.open} onClose={tour.close} />
       {transfer && (
         <BulkTransferModal defaultFrom={employeeId} defaultRole={role}
           onClose={() => setTransfer(false)} onDone={() => { setTransfer(false); refresh(); }} />
