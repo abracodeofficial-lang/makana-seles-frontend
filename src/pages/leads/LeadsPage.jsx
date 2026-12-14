@@ -670,20 +670,46 @@ function ChannelPicker({ value, onChange }) {
 }
 
 // تحديث جديد — التاريخ والوقت والكاتب بينحفظوا تلقائي
+// ردود جاهزة: كبسة وحدة بتعبّي النص والقناة وموعد المتابعة (والموظف بيقدر يعدّل قبل الحفظ)
+const QUICK_NOTES = [
+  { label: 'ما رد',          body: 'اتصلت وما رد',                       channel: 'اتصال',  d: 1 },
+  { label: 'بعتله التفاصيل', body: 'بعتله تفاصيل العقار وبستنى رده',    channel: 'واتساب', d: 2 },
+  { label: 'بدو يفكر',       body: 'طلب وقت يفكر ويرجعلنا',              channel: 'اتصال',  d: 3 },
+  { label: 'حجزنا زيارة',    body: 'اتفقنا على زيارة للعقار',            channel: 'اتصال',  d: 1 },
+  { label: 'بدو عقار تاني',  body: 'مش مناسب إله، بدو عقار تاني: ',      channel: 'اتصال',  d: 3 },
+  { label: 'مش مهتم',        body: 'مش مهتم حالياً',                     channel: 'اتصال',  d: null },
+];
+
 export function AddUpdateForm({ requestId, onSaved }) {
   const [body, setBody]       = useState('');
   const [channel, setChannel] = useState('واتساب');
   const [follow, setFollow]   = useState(daysFromNow(2));
+  const [quick, setQuick]     = useState(null);
+  const pickQuick = (q) => {
+    setQuick(q.label);
+    setBody(q.body);
+    setChannel(q.channel);
+    setFollow(q.d ? daysFromNow(q.d) : '');
+  };
   const mut = useMutation({
     mutationFn: () => leadRequestsApi.addUpdate(requestId, { body, channel, next_follow_up_date: follow || null }),
-    onSuccess: () => { toast.success('تم حفظ التحديث'); setBody(''); setFollow(daysFromNow(2)); onSaved(); },
+    onSuccess: () => { toast.success('تم حفظ التحديث'); setBody(''); setQuick(null); setFollow(daysFromNow(2)); onSaved(); },
     onError: showErrors,
   });
   return (
     <div className="p-3 rounded-xl border border-dashed border-gray-600 space-y-2.5">
       <p className="text-xs font-semibold text-gray-300">+ تحديث جديد <span className="font-normal text-gray-500">— التاريخ والوقت واسمك بينحفظوا تلقائي</span></p>
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_NOTES.map(q => (
+          <button key={q.label} type="button" onClick={() => pickQuick(q)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors
+              ${quick === q.label ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300' : 'border-gray-600 text-gray-300 hover:border-gray-500'}`}>
+            {q.label}
+          </button>
+        ))}
+      </div>
       <ChannelPicker value={channel} onChange={setChannel} />
-      <Textarea rows={3} placeholder="شو صار مع العميل؟ شو طلب؟ شو الخطوة الجاية؟" value={body} onChange={e => setBody(e.target.value)} />
+      <Textarea rows={3} placeholder="اختار رد جاهز فوق، أو اكتب شو صار مع العميل" value={body} onChange={e => { setBody(e.target.value); if (!e.target.value) setQuick(null); }} />
       <FollowUpPicker value={follow} onChange={setFollow} />
       <div className="flex justify-end">
         <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } mut.mutate(); }}>

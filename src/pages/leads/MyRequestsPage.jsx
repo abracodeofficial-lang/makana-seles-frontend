@@ -39,8 +39,12 @@ const columnOf = (it, role) => role === 'specialist'
   ? it.specialist_stage || 'تواصل'
   : it.handed_over ? 'سُلّمت للأخصائي' : (it.operation_status || 'بدون حالة');
 
-function RequestCard({ it, role, onOpen, showOwner }) {
+function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
   const late = it.follow_up_state === 'متأخر';
+  const current = columnOf(it, role);
+  // بدل السحب (صعب عالجوال): قائمة "نقل لـ…" بكل كرت
+  const targets = (columns || []).filter(c => c !== current && c !== 'بدون حالة');
+  const locked = role === 'operation' && it.handed_over;
   return (
     <div draggable onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => onOpen(it)}
@@ -70,16 +74,25 @@ function RequestCard({ it, role, onOpen, showOwner }) {
       {role === 'specialist' && it.specialist_stage === 'حجز' && it.agreed_amount && (
         <p className="mt-1.5 text-[11px] font-semibold text-green-300">{Number(it.agreed_amount).toLocaleString('en-US')} ريال</p>
       )}
+      {onMove && !locked && targets.length > 0 && (
+        <div className="mt-2 relative" onClick={e => e.stopPropagation()}>
+          <select value="" onChange={e => { if (e.target.value) onMove(it.id, e.target.value); }}
+            className="w-full appearance-none text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-blue-300 text-center cursor-pointer hover:border-blue-500">
+            <option value="">نقل لـ… ⇠</option>
+            {targets.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+      )}
     </div>
   );
 }
 
-function Column({ title, items, role, onDrop, onOpen, showOwner, accent }) {
+function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns }) {
   const [over, setOver] = useState(false);
   return (
     <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); const id = Number(e.dataTransfer.getData('text/plain')); if (id) onDrop(id, title); }}
-      className={`w-64 shrink-0 flex flex-col rounded-2xl border transition-colors max-h-[70vh]
+      className={`w-[78vw] sm:w-64 snap-start shrink-0 flex flex-col rounded-2xl border transition-colors max-h-[70vh]
         ${over ? 'border-blue-500 bg-blue-500/5' : 'border-gray-800 bg-gray-800/40'}`}>
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-800">
         <p className={`text-xs font-bold ${accent || 'text-gray-200'}`}>{title}</p>
@@ -88,7 +101,7 @@ function Column({ title, items, role, onDrop, onOpen, showOwner, accent }) {
       <div className="p-2 space-y-2 overflow-y-auto flex-1">
         {items.length === 0
           ? <p className="text-[11px] text-gray-600 text-center py-6">اسحب طلب لهون</p>
-          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} />)}
+          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} columns={columns} onMove={onDrop} />)}
       </div>
     </div>
   );
@@ -254,9 +267,9 @@ export default function MyRequestsPage() {
               <FollowUps items={mineForFollow} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
             </div>
 
-            <div className={`flex gap-3 overflow-x-auto pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
+            <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {columns.map(col => (
-                <Column key={col} title={col} role={role} onDrop={onDrop} showOwner={showOwner}
+                <Column key={col} title={col} role={role} onDrop={onDrop} showOwner={showOwner} columns={columns}
                   accent={col === 'حجز' ? 'text-green-300' : col === 'سُلّمت للأخصائي' ? 'text-purple-300' : undefined}
                   items={items.filter(it => columnOf(it, role) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
