@@ -948,6 +948,18 @@ function LeadRequests({ lead, onChanged }) {
   const [adding, setAdding]     = useState(false);
   const [code, setCode]         = useState('');
   const active = requests.find(r => r.id === activeId) || firstOpen;
+  const [cancelling, setCancelling] = useState(null); // الطلب اللي رح ينلغى
+  const [reason, setReason]         = useState('');
+
+  const cancelMut = useMutation({
+    mutationFn: () => leadRequestsApi.cancel(cancelling.id, { reason: reason.trim() || null }),
+    onSuccess: (res) => {
+      toast.success(res.data?.message || 'تم إلغاء الطلب');
+      if (activeId === cancelling.id) setActiveId(requests.find(r => r.id !== cancelling.id)?.id);
+      setCancelling(null); setReason(''); onChanged();
+    },
+    onError: (err) => { showErrors(err); if (!err.response?.data?.errors) toast.error(err.response?.data?.message || 'ما انلغى الطلب'); },
+  });
 
   const createMut = useMutation({
     mutationFn: async () => {
@@ -967,14 +979,22 @@ function LeadRequests({ lead, onChanged }) {
           const on = active?.id === r.id;
           const stageText = r.broker_employee_id ? `عند الأخصائي · ${r.specialist_stage || 'تواصل'}` : 'عند الأوبريشن';
           return (
-            <button key={r.id} type="button" onClick={() => setActiveId(r.id)}
-              className={`text-right px-3 py-2 rounded-xl border transition-colors min-w-[140px]
-                ${on ? 'border-blue-500 bg-blue-500/10' : 'border-gray-700 hover:border-gray-600 bg-gray-800/50'}`}>
-              <p className={`text-xs font-bold ${on ? 'text-gray-100' : 'text-gray-300'}`}>{requestLabel(r)}</p>
-              <p className="text-[11px] text-gray-500 mt-0.5">
-                {r.request_status === 'مغلق' ? 'مغلق' : stageText} · {(r.updates || []).length} تحديث
-              </p>
-            </button>
+            <div key={r.id} className="relative group">
+              <button type="button" onClick={() => setActiveId(r.id)}
+                className={`text-right px-3 py-2 rounded-xl border transition-colors min-w-[140px] ${requests.length > 1 ? 'pl-8' : ''}
+                  ${on ? 'border-blue-500 bg-blue-500/10' : 'border-gray-700 hover:border-gray-600 bg-gray-800/50'}`}>
+                <p className={`text-xs font-bold ${on ? 'text-gray-100' : 'text-gray-300'}`}>{requestLabel(r)}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  {r.request_status === 'مغلق' ? 'مغلق' : stageText} · {(r.updates || []).length} تحديث
+                </p>
+              </button>
+              {requests.length > 1 && (
+                <button type="button" title="إلغاء هاد الطلب" onClick={() => setCancelling(r)}
+                  className="absolute left-1.5 top-1.5 w-6 h-6 flex items-center justify-center rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10">
+                  <X size={13} />
+                </button>
+              )}
+            </div>
           );
         })}
         {!adding ? (
@@ -994,6 +1014,23 @@ function LeadRequests({ lead, onChanged }) {
       </div>
       {active ? <RequestPanel lead={lead} r={active} onChanged={onChanged} />
         : <p className="text-xs text-gray-500">ما في طلبات</p>}
+
+      <Modal open={!!cancelling} onClose={() => { setCancelling(null); setReason(''); }} title="إلغاء الطلب"
+        footer={<>
+          <Btn variant="danger" loading={cancelMut.isPending} onClick={() => cancelMut.mutate()}>إلغاء الطلب</Btn>
+          <Btn variant="ghost" onClick={() => { setCancelling(null); setReason(''); }}>رجوع</Btn>
+        </>}>
+        {cancelling && (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-200">
+              رح ينشال طلب <b>{requestLabel(cancelling)}</b> من ملف المهتم، والعقار بينفك عنه.
+              الطلبات التانية ما بتتأثر.
+            </p>
+            <p className="text-xs text-gray-500">إذا العميل لسا مهتم بس خلص الموضوع، الأفضل "إغلاق" الطلب بدل إلغاؤه. الإلغاء للطلب اللي انضاف غلط أو ما عاد إله لزوم.</p>
+            <Textarea rows={2} placeholder="السبب (اختياري) — مثلاً: انضاف عقار غلط" value={reason} onChange={e => setReason(e.target.value)} />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
