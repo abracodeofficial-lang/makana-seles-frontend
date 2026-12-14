@@ -86,12 +86,14 @@ function Column({ title, items, role, onDrop, onOpen, showOwner, accent }) {
 // متابعاتي اليوم: المستحقة اليوم والمتأخرة — واتساب مباشر + تحديث سريع بدون فتح الملف
 function FollowUps({ items, onOpen, onSaved }) {
   const [quick, setQuick] = useState(null);
+  const [all, setAll]     = useState(false);
+  const LIMIT = 5;
   if (!items.length) {
     return <p className="text-sm text-gray-500 py-4 text-center">ما في متابعات مستحقة اليوم 👌</p>;
   }
   return (
     <div className="divide-y divide-gray-800">
-      {items.map(it => (
+      {(all ? items : items.slice(0, LIMIT)).map(it => (
         <div key={it.id} className="py-3">
           <div className="flex flex-wrap items-center gap-3">
             <Badge label={it.follow_up_state === 'متأخر' ? `متأخر · ${fmtDay(it.follow_up_date)}` : 'اليوم'} color={FOLLOW_COLOR[it.follow_up_state]} />
@@ -120,6 +122,11 @@ function FollowUps({ items, onOpen, onSaved }) {
           )}
         </div>
       ))}
+      {items.length > LIMIT && (
+        <button type="button" onClick={() => setAll(a => !a)} className="w-full pt-3 text-xs font-semibold text-blue-300 hover:text-blue-200">
+          {all ? 'عرض أقل' : `عرض الكل (${items.length})`}
+        </button>
+      )}
     </div>
   );
 }
