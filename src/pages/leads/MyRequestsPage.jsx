@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import toast from 'react-hot-toast';
 import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
-import { StatCard, Loading, Badge } from '../../components/ui';
-import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical } from 'lucide-react';
+import { StatCard, Loading, Badge, Modal, Btn, Select, Input } from '../../components/ui';
+import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight } from 'lucide-react';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal } from './LeadsPage';
 
 // شاشة "طلباتي" — لوحة مراحل (كانبان) للأخصائي وللأوبريشن + متابعاتي اليوم
@@ -138,6 +138,7 @@ export default function MyRequestsPage() {
   const [openLead, setOpenLead]   = useState(null);
   const [handover, setHandover]   = useState(null); // item
   const [booking, setBooking]     = useState(null); // item
+  const [transfer, setTransfer]   = useState(false);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['lead-board', role, employeeId],
@@ -182,6 +183,12 @@ export default function MyRequestsPage() {
       <PageHeader title="طلباتي" subtitle={role === 'specialist' ? 'الطلبات المسلّمة إلك حسب المرحلة — اسحب الكرت لتغيّر مرحلته' : 'طلباتك عند الأوبريشن — اسحب الكرت لتغيّر حالته أو لتسلّمه للأخصائي'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {manager && (
+              <button type="button" onClick={() => setTransfer(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200 hover:border-blue-500">
+                <ArrowLeftRight size={14} /> نقل جماعي
+              </button>
+            )}
             {manager && (
               <select value={employeeId} onChange={e => setEmployee(e.target.value)}
                 className="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200">
@@ -234,11 +241,91 @@ export default function MyRequestsPage() {
           propertyTypeName={handover.property?.property_type?.name} currentId={null}
           onClose={() => setHandover(null)} onAssigned={() => { setHandover(null); refresh(); }} />
       )}
+      {transfer && (
+        <BulkTransferModal defaultFrom={employeeId} defaultRole={role}
+          onClose={() => setTransfer(false)} onDone={() => { setTransfer(false); refresh(); }} />
+      )}
       {booking && (
         <AgreedAmountModal defaultValue={booking.agreed_amount} loading={move.isPending} onClose={() => setBooking(null)}
           onConfirm={(amount) => move.mutate({ fn: leadRequestsApi.stage, id: booking.id, payload: { specialist_stage: 'حجز', agreed_amount: amount } },
             { onSuccess: () => setBooking(null) })} />
       )}
     </div>
+  );
+}
+
+// نقل جماعي: كل الطلبات المفتوحة لموظف (كأوبريشن و/أو أخصائي) لموظف تاني — مثلاً لما حدا يستقيل
+function BulkTransferModal({ defaultFrom, defaultRole, onClose, onDone }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['transfer-options'],
+    queryFn:  () => leadRequestsApi.transferOptions().then(r => r.data.data),
+  });
+  const [from, setFrom]   = useState(defaultFrom ? String(defaultFrom) : '');
+  const [to, setTo]       = useState('');
+  const [roles, setRoles] = useState([defaultRole]);
+  const [followUp, setFollowUp] = useState('');
+
+  const src = (data?.sources || []).find(s => String(s.id) === from);
+  const count = src ? roles.reduce((n, r) => n + (src[r]?.total || 0), 0) : 0;
+  const overdue = src ? roles.reduce((n, r) => n + (src[r]?.overdue || 0), 0) : 0;
+  const toggle = (r) => setRoles(rs => rs.includes(r) ? rs.filter(x => x !== r) : [...rs, r]);
+
+  const run = useMutation({
+    mutationFn: () => leadRequestsApi.bulkTransfer({
+      from_employee_id: Number(from), to_employee_id: Number(to), roles, follow_up_date: followUp || null,
+    }),
+    onSuccess: (res) => { toast.success(res.data?.message || 'تم النقل'); onDone(); },
+    onError: (err) => {
+      const errors = err.response?.data?.errors;
+      if (errors) Object.values(errors).flat().forEach(e => toast.error(e));
+      else toast.error(err.response?.data?.message || 'فشل النقل');
+    },
+  });
+
+  const toName = data?.targets?.find(t => String(t.id) === to)?.full_name;
+  const canRun = from && to && from !== to && roles.length && count > 0;
+
+  return (
+    <Modal open onClose={onClose} title="نقل جماعي للطلبات"
+      footer={<>
+        <Btn onClick={() => run.mutate()} loading={run.isPending} disabled={!canRun}>
+          <ArrowLeftRight size={13} /> نقل {count || ''} طلب{toName ? ` إلى ${toName}` : ''}
+        </Btn>
+        <Btn variant="ghost" onClick={onClose}>إلغاء</Btn>
+      </>}>
+      {isLoading ? <Loading /> : (
+        <div className="space-y-4">
+          <p className="text-xs text-gray-400 leading-relaxed">
+            بينقل كل الطلبات <b>المفتوحة</b> من موظف لموظف تاني مع سجلاتها. كل طلب بينكتب بسجله إنه انتقل، والمستلم بيوصله إشعار واحد بالعدد.
+          </p>
+
+          <Select label="من الموظف" value={from} onChange={e => setFrom(e.target.value)} clearable={false}
+            options={(data?.sources || []).map(s => ({
+              value: String(s.id),
+              label: `${s.full_name}${s.active ? '' : ' (غير نشط)'} — أوبريشن ${s.operation.total} · أخصائي ${s.specialist.total}`,
+            }))} />
+
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-gray-400">الطلبات اللي هو فيها</div>
+            <div className="grid grid-cols-2 gap-2">
+              {[['operation', 'كأوبريشن'], ['specialist', 'كأخصائي']].map(([k, label]) => (
+                <label key={k} className={`flex items-center gap-2 rounded-lg border p-2.5 cursor-pointer text-sm ${roles.includes(k) ? 'border-blue-500 bg-blue-500/10 text-gray-100' : 'border-gray-700 text-gray-400'}`}>
+                  <input type="checkbox" checked={roles.includes(k)} onChange={() => toggle(k)} />
+                  <span>{label}</span>
+                  {src && <span className="mr-auto text-xs">{src[k].total}{src[k].overdue ? <span className="text-red-400"> ({src[k].overdue} متأخر)</span> : ''}</span>}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <Select label="إلى الموظف" value={to} onChange={e => setTo(e.target.value)} clearable={false}
+            options={(data?.targets || []).filter(t => String(t.id) !== from).map(t => ({ value: String(t.id), label: t.full_name }))} />
+
+          <Input label={`تاريخ متابعة جديد للمتأخرة (اختياري${overdue ? ` — ${overdue} طلب` : ''})`} type="date"
+            value={followUp} onChange={e => setFollowUp(e.target.value)} />
+          <p className="text-xs text-gray-500 -mt-2">إذا تركته فاضي، الطلبات المتأخرة بتضل متأخرة عند الموظف الجديد.</p>
+        </div>
+      )}
+    </Modal>
   );
 }
