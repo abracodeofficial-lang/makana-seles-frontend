@@ -87,6 +87,7 @@ export const leadsApi = {
 
 // ── LEAD REQUESTS (مهتم × عقار) وسجل تحديثاتها
 export const leadRequestsApi = {
+  board:             (params)       => client.get('/lead-requests/board', { params }),
   create:            (leadId, data) => client.post(`/leads/${leadId}/requests`, data),
   addUpdate:         (id, data)     => client.post(`/lead-requests/${id}/updates`, data),
   editUpdate:        (updateId, data) => client.put(`/lead-request-updates/${updateId}`, data),

@@ -670,7 +670,7 @@ function ChannelPicker({ value, onChange }) {
 }
 
 // تحديث جديد — التاريخ والوقت والكاتب بينحفظوا تلقائي
-function AddUpdateForm({ requestId, onSaved }) {
+export function AddUpdateForm({ requestId, onSaved }) {
   const [body, setBody]       = useState('');
   const [channel, setChannel] = useState('واتساب');
   const [follow, setFollow]   = useState(daysFromNow(2));
@@ -972,7 +972,7 @@ function LeadRequests({ lead, onChanged }) {
   );
 }
 
-function LeadDetail({ id, onClose, nav }) {
+export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const [showVisitForm, setShowVisitForm]   = useState(false);
   const [visitForm, setVisitForm]         = useState({ location: '', visit_date: '', visit_time: '', notes: '' });
@@ -1084,7 +1084,7 @@ function SpecialistStepper({ current, onSelect }) {
   );
 }
 
-function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeName, currentId, onClose, onAssigned }) {
+export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeName, currentId, onClose, onAssigned }) {
   const [picked, setPicked] = useState(null);
 
   const { data: employeesData, isLoading } = useQuery({
@@ -1147,7 +1147,7 @@ function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeName, cu
   );
 }
 
-function AgreedAmountModal({ defaultValue, onClose, onConfirm, loading }) {
+export function AgreedAmountModal({ defaultValue, onClose, onConfirm, loading }) {
   const [amount, setAmount] = useState(defaultValue || '');
 
   return (

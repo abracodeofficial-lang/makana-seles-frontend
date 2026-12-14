@@ -9,6 +9,7 @@ import { Loading } from './components/ui';
 
 const OwnersPage       = lazy(() => import('./pages/owners/OwnersPage'));
 const LeadsPage        = lazy(() => import('./pages/leads/LeadsPage'));
+const MyRequestsPage   = lazy(() => import('./pages/leads/MyRequestsPage'));
 const LeavesPage       = lazy(() => import('./pages/leaves/LeavesPage'));
 const PropertiesPage   = lazy(() => import('./pages/properties/PropertiesPage'));
 const EmployeesPage    = lazy(() => import('./pages/employees/EmployeesPage'));
@@ -119,6 +120,14 @@ export default function App() {
               <ProtectedRoute page="leads">
                 <Suspense fallback={<Loading />}>
                   <LeadsPage />
+                </Suspense>
+              </ProtectedRoute>
+            } />
+
+            <Route path="/my-requests" element={
+              <ProtectedRoute page="leads">
+                <Suspense fallback={<Loading />}>
+                  <MyRequestsPage />
                 </Suspense>
               </ProtectedRoute>
             } />
