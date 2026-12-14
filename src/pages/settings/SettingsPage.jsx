@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import client from '../../api/client';
 import { PageHeader } from '../../components/layout/Layout';
 import { Btn, Badge, Card, Modal, Input, Select, ClearableSelect, Table, Tr, Td, Loading } from '../../components/ui';
-import { Plus, Pencil, Trash2, MapPin, Building2, Clock, Calendar, Settings, Timer, Users } from 'lucide-react';
+import { Plus, Pencil, Trash2, MapPin, Building2, Clock, Calendar, Settings, Timer, Users, Bell, Send } from 'lucide-react';
 
 // ── التبويبات ─────────────────────────────────────────────────
 const TABS = [
@@ -16,6 +16,7 @@ const TABS = [
   { id: 'leave-types',     label: 'أنواع الإجازات',   icon: Calendar    },
   { id: 'perm-durations',  label: 'مدد الإذونات',     icon: Timer       },
   { id: 'attendance',      label: 'إعدادات الدوام',   icon: Settings    },
+  { id: 'followup',        label: 'أتمتة المتابعة',   icon: Bell        },
 ];
 
 // ── الصفحة الرئيسية ──────────────────────────────────────────
@@ -57,6 +58,7 @@ export default function SettingsPage() {
             {tab === 'leave-types'    && <TabLeaveTypes />}
             {tab === 'perm-durations' && <TabPermissionDurations />}
             {tab === 'attendance'     && <TabAttendanceSettings />}
+            {tab === 'followup'       && <TabFollowupAutomation />}
           </div>
         </div>
       </div>
@@ -885,6 +887,117 @@ function TabAttendanceSettings() {
       <Btn onClick={() => mut.mutate(form)} loading={mut.isPending}>
         💾 حفظ الإعدادات
       </Btn>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+// تبويب: أتمتة المتابعة (ملخص صباحي لكل موظف + تنبيه المدير بالمتأخر)
+// ══════════════════════════════════════════════════════════════
+function TabFollowupAutomation() {
+  const qc = useQueryClient();
+  const [form, setForm] = useState(null);
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['lead-followup'],
+    queryFn:  () => client.get('/lead-followup').then(r => r.data.data),
+  });
+
+  useEffect(() => {
+    if (!data) return;
+    const s = data.settings;
+    setForm({
+      digest_enabled: !!s.digest_enabled,
+      alert_enabled:  !!s.alert_enabled,
+      send_time:      s.send_time || '09:00',
+      overdue_days:   s.overdue_days ?? 3,
+    });
+  }, [data]);
+
+  const save = useMutation({
+    mutationFn: (d) => client.put('/lead-followup', d),
+    onSuccess:  () => { toast.success('تم حفظ الإعدادات'); qc.invalidateQueries({ queryKey: ['lead-followup'] }); },
+    onError:    (e) => toast.error(e?.response?.data?.message || 'فشل الحفظ'),
+  });
+  const test = useMutation({
+    mutationFn: () => client.post('/lead-followup/test'),
+    onSuccess:  (r) => toast.success(r.data.message),
+    onError:    (e) => toast.error(e?.response?.data?.message || 'فشل الإرسال'),
+  });
+
+  if (isLoading || !form) return <Loading />;
+  const p = data.preview;
+  const dirty = form.overdue_days !== data.settings.overdue_days;
+
+  return (
+    <div className="space-y-6">
+      <div className="max-w-xl space-y-4">
+        <h3 className="text-sm font-bold text-gray-200">أتمتة المتابعة</h3>
+        <p className="text-xs text-gray-400 leading-relaxed">
+          كل يوم عمل (مش الجمعة والسبت) بوقت الإرسال: كل موظف بيوصله إشعار بعدد متابعاته المستحقة اليوم والمتأخرة،
+          والمدراء (مدير النظام ومين عنده اعتماد المهتمين) بيوصلهم ملخص بالطلبات المتأخرة. الإشعار بيروح كمان عالواتساب إذا مفعّل.
+        </p>
+
+        <label className="flex items-start gap-3 bg-gray-900/40 border border-gray-700 rounded-lg p-3 cursor-pointer">
+          <input type="checkbox" className="mt-1" checked={form.digest_enabled} onChange={e => set('digest_enabled', e.target.checked)} />
+          <span>
+            <span className="block text-sm text-gray-200 font-semibold">ملخص صباحي لكل موظف</span>
+            <span className="block text-xs text-gray-500">"متابعاتك اليوم: مستحقة 3 — متأخرة 2" مع رابط لصفحة طلباتي</span>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-3 bg-gray-900/40 border border-gray-700 rounded-lg p-3 cursor-pointer">
+          <input type="checkbox" className="mt-1" checked={form.alert_enabled} onChange={e => set('alert_enabled', e.target.checked)} />
+          <span>
+            <span className="block text-sm text-gray-200 font-semibold">تنبيه المدير بالطلبات المتأخرة</span>
+            <span className="block text-xs text-gray-500">عدد الطلبات اللي متابعتها متأخرة أكتر من الأيام المحددة، وعند مين</span>
+          </span>
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="وقت الإرسال" type="time" value={form.send_time} onChange={e => set('send_time', e.target.value)} />
+          <Input label="متأخر أكتر من (يوم)" type="number" min="1" max="60" value={form.overdue_days}
+                 onChange={e => set('overdue_days', Number(e.target.value))} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Btn onClick={() => save.mutate(form)} loading={save.isPending}>💾 حفظ الإعدادات</Btn>
+          <Btn variant="ghost" onClick={() => test.mutate()} loading={test.isPending} title="بيبعت الملخص والتنبيه إلك إنت بس">
+            <Send size={13}/> جرّب عليّ
+          </Btn>
+        </div>
+        {(data.settings.last_digest_on || data.settings.last_alert_on) && (
+          <p className="text-xs text-gray-500">
+            آخر ملخص: {data.settings.last_digest_on || '—'} · آخر تنبيه: {data.settings.last_alert_on || '—'}
+          </p>
+        )}
+      </div>
+
+      {/* معاينة: شو رح ينبعت لو الإرسال صار هلق */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-bold text-gray-200">معاينة اليوم {dirty && <span className="text-xs text-amber-400 font-normal">(احفظ لتتحدّث المعاينة)</span>}</h3>
+
+        <div className="bg-gray-900/40 border border-gray-700 rounded-lg p-3 text-sm">
+          <div className="text-gray-400 text-xs mb-1">تنبيه المدراء ({p.managers.map(m => m.name).join('، ') || 'ما في'})</div>
+          <div className="text-gray-200">{p.alert.text || `ما في طلبات متأخرة أكتر من ${p.alert.overdue_days} أيام`}</div>
+        </div>
+
+        {p.employees.length === 0 ? (
+          <p className="text-xs text-gray-500">ما في موظف عنده متابعات مستحقة اليوم.</p>
+        ) : (
+          <Table headers={['الموظف', 'مستحقة اليوم', 'متأخرة', 'نص الإشعار']}>
+            {p.employees.map(e => (
+              <Tr key={e.employee_id}>
+                <Td label="الموظف" className="font-semibold">{e.name}</Td>
+                <Td label="مستحقة اليوم">{e.due_today}</Td>
+                <Td label="متأخرة"><span className={e.overdue ? 'text-red-400' : ''}>{e.overdue}</span></Td>
+                <Td label="نص الإشعار" className="text-xs text-gray-400">{e.text}</Td>
+              </Tr>
+            ))}
+          </Table>
+        )}
+      </div>
     </div>
   );
 }
