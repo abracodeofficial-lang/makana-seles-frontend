@@ -17,12 +17,17 @@ const isoParts = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
   return m ? { y: +m[1], m: +m[2] - 1, d: +m[3] } : null;
 };
-const display = (iso) => { const p = isoParts(iso); return p ? `${pad(p.d)}/${pad(p.m + 1)}/${p.y}` : ''; };
+// التاريخ بينقرا من اليمين: اليوم يمين ← الشهر ← السنة يسار.
+// علامة RLM (مخفية) بعد كل سلاش بتخلي المتصفح يرتّب الأجزاء من اليمين لليسار، وبتنشال قبل أي قراءة للنص.
+const RLM = '‏';
+const strip = (s) => (s || '').replace(/‏/g, '');
+const fmt = (s) => s.replace(/\//g, '/' + RLM);
+const display = (iso) => { const p = isoParts(iso); return p ? fmt(`${pad(p.d)}/${pad(p.m + 1)}/${p.y}`) : ''; };
 const validDay = (y, m, d) => m >= 0 && m < 12 && d >= 1 && d <= new Date(y, m + 1, 0).getDate();
 
 // نص مكتوب باليد ← YYYY-MM-DD (أو null إذا مش تاريخ كامل)
 function parseTyped(text) {
-  const t = (text || '').trim().replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+  const t = strip(text).trim().replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);          // 2026-12-15
   if (m) return validDay(+m[1], +m[2] - 1, +m[3]) ? toISO(+m[1], +m[2] - 1, +m[3]) : null;
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(t);          // 15/12/2026 أو 15/12/26
@@ -33,7 +38,13 @@ function parseTyped(text) {
 }
 
 // أثناء الكتابة: الأرقام بس ← 15/12/2026
-function maskTyped(next, prev) {
+function maskTyped(nextRaw, prevRaw) {
+  let next = strip(nextRaw); const prev = strip(prevRaw);
+  // الحذف مسح العلامة المخفية بس ← احذف الحرف اللي قبلها
+  if (nextRaw.length < prevRaw.length && next === prev) next = next.slice(0, -1);
+  return fmt(maskPlain(next, prev));
+}
+function maskPlain(next, prev) {
   const t = next.replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
   if (/[^\d/\-.]/.test(t)) return prev;
   if (/^\d{4}-/.test(t)) return t.slice(0, 10);                       // بيكتب بصيغة 2026-12-15
@@ -196,7 +207,7 @@ export function DateField({ label, error, className = '', value, onChange, min, 
 
   const field = (
     <div ref={wrapRef} className="relative" onClick={() => { inputRef.current?.focus(); openCal(); }}>
-      <input ref={inputRef} id={id} name={name} type="text" dir="ltr" inputMode="numeric" autoComplete="off" autoFocus={autoFocus}
+      <input ref={inputRef} id={id} name={name} type="text" dir="rtl" inputMode="numeric" autoComplete="off" autoFocus={autoFocus}
         value={text} onChange={onType} onFocus={openCal} onBlur={onBlurInput} onKeyDown={onKey} disabled={disabled}
         placeholder={placeholder || 'يوم/شهر/سنة'}
         className={`w-full bg-gray-800 border ${error ? 'border-red-500' : open ? 'border-blue-500' : 'border-gray-700'} rounded-lg pr-3 pl-9 py-0 ${compact ? 'h-[30px] text-xs' : 'h-[42px] text-sm'} text-gray-100 text-right outline-none focus:border-blue-500 transition-colors placeholder:text-gray-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${className}`} />
