@@ -278,11 +278,11 @@ export default function AttendancePage() {
             </div>
             <div>
               <label className="block text-[10px] text-gray-500 mb-1">من تاريخ</label>
-              <Input type="date" value={dateFrom} onChange={e => { const v = e.target.value; setDateFrom(v); if (v && v > dateTo) setDateTo(v); }} className="text-xs py-1.5 w-full" />
+              <Input type="date" value={dateFrom} onChange={e => { const v = e.target.value; setDateFrom(v); if (v && v > dateTo) setDateTo(v); }} className="text-xs w-full" />
             </div>
             <div>
               <label className="block text-[10px] text-gray-500 mb-1">إلى تاريخ</label>
-              <Input type="date" value={dateTo} onChange={e => { const v = e.target.value; setDateTo(v); if (v && v < dateFrom) setDateFrom(v); }} className="text-xs py-1.5 w-full" />
+              <Input type="date" value={dateTo} onChange={e => { const v = e.target.value; setDateTo(v); if (v && v < dateFrom) setDateFrom(v); }} className="text-xs w-full" />
             </div>
             <div>
               <label className="block text-[10px] text-gray-500 mb-1">القسم</label>

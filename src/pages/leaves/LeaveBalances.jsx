@@ -268,7 +268,7 @@ function HireDateRow({ emp, canEdit }) {
       <span className="text-gray-400">تاريخ الالتحاق:</span>
       {editing ? (
         <>
-          <div className="w-40"><DateField value={val} min="1950-01-01" max={todayISO()} onChange={(e) => setVal(e.target.value)} className="h-[32px] text-sm" /></div>
+          <div className="w-40"><DateField value={val} min="1950-01-01" max={todayISO()} onChange={(e) => setVal(e.target.value)} compact /></div>
           <button disabled={save.isPending} onClick={() => save.mutate(val)} className="p-1.5 rounded-md bg-green-600 hover:bg-green-500 text-white disabled:opacity-50" title="حفظ"><Check size={14} /></button>
           <button onClick={() => { setEditing(false); setVal(emp.hire_date || ''); }} className="p-1.5 rounded-md bg-gray-700 hover:bg-gray-600 text-gray-200" title="إلغاء"><X size={14} /></button>
         </>

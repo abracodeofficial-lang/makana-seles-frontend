@@ -47,7 +47,7 @@ function maskTyped(next, prev) {
   return out;
 }
 
-export function DateField({ label, error, className = '', value, onChange, min, max, disabled, placeholder, required, name, id, autoFocus }) {
+export function DateField({ label, error, className = '', value, onChange, min, max, disabled, placeholder, required, name, id, autoFocus, compact }) {
   const [open, setOpen]   = useState(false);
   const [text, setText]   = useState(display(value));
   const [view, setView]   = useState(() => { const p = isoParts(value) || isoParts(todayISO()); return { y: p.y, m: p.m }; });
@@ -199,7 +199,7 @@ export function DateField({ label, error, className = '', value, onChange, min, 
       <input ref={inputRef} id={id} name={name} type="text" dir="ltr" inputMode="numeric" autoComplete="off" autoFocus={autoFocus}
         value={text} onChange={onType} onFocus={openCal} onBlur={onBlurInput} onKeyDown={onKey} disabled={disabled}
         placeholder={placeholder || 'يوم/شهر/سنة'}
-        className={`w-full bg-gray-800 border ${error ? 'border-red-500' : open ? 'border-blue-500' : 'border-gray-700'} rounded-lg pr-3 pl-9 py-0 h-[42px] text-sm text-gray-100 text-right outline-none focus:border-blue-500 transition-colors placeholder:text-gray-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${className}`} />
+        className={`w-full bg-gray-800 border ${error ? 'border-red-500' : open ? 'border-blue-500' : 'border-gray-700'} rounded-lg pr-3 pl-9 py-0 ${compact ? 'h-[30px] text-xs' : 'h-[42px] text-sm'} text-gray-100 text-right outline-none focus:border-blue-500 transition-colors placeholder:text-gray-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${className}`} />
       {value && !required && !disabled ? (
         <button type="button" title="مسح التاريخ" tabIndex={-1}
           onClick={e => { e.stopPropagation(); emit(''); setText(''); setOpen(false); }}
