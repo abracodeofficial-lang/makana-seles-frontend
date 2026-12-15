@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { AlertTriangle, CalendarDays, Download, Users, TrendingDown, Info, Pencil, Check, X } from 'lucide-react';
 import { employeesApi, leaveRequestsApi } from '../../api/services';
-import { Avatar, Badge, Btn, Card, Loading, Modal, SearchBox, StatCard } from '../../components/ui';
+import { Avatar, Badge, Btn, Card, Loading, Modal, SearchBox, StatCard, DateField } from '../../components/ui';
 
 const fmt = (n) => (n === '∞' || n == null) ? '∞' : (Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(1));
 const dmy = (iso) => iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—';
@@ -268,8 +268,7 @@ function HireDateRow({ emp, canEdit }) {
       <span className="text-gray-400">تاريخ الالتحاق:</span>
       {editing ? (
         <>
-          <input type="date" value={val} min="1950-01-01" max={todayISO()} onChange={(e) => setVal(e.target.value)}
-            className="bg-gray-900 border border-gray-600 rounded-md px-2 py-1 text-gray-100 text-sm" />
+          <div className="w-40"><DateField value={val} min="1950-01-01" max={todayISO()} onChange={(e) => setVal(e.target.value)} className="h-[32px] text-sm" /></div>
           <button disabled={save.isPending} onClick={() => save.mutate(val)} className="p-1.5 rounded-md bg-green-600 hover:bg-green-500 text-white disabled:opacity-50" title="حفظ"><Check size={14} /></button>
           <button onClick={() => { setEditing(false); setVal(emp.hire_date || ''); }} className="p-1.5 rounded-md bg-gray-700 hover:bg-gray-600 text-gray-200" title="إلغاء"><X size={14} /></button>
         </>

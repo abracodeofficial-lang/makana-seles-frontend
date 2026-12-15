@@ -1,5 +1,7 @@
 import { Children, cloneElement, isValidElement, useState, useRef, useLayoutEffect } from 'react';
 import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { DateField } from './DateField';
+export { DateField };
 
 export function Btn({ children, variant = 'primary', size = 'md', loading, className = '', ...props }) {
   const base  = 'inline-flex items-center gap-1.5 font-semibold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed font-[Cairo] whitespace-nowrap';
@@ -67,6 +69,8 @@ export function Input({ label, error, className = '', type, ...props }) {
   // خانات كلمة المرور فيها زر عين لإظهار/إخفاء اللي انكتب
   const [shown, setShown] = useState(false);
   const isPassword = type === 'password';
+  // كل حقول التاريخ بالنظام: تقويم النظام + كتابة باليد بدل تقويم المتصفح
+  if (type === 'date') return <DateField label={label} error={error} className={className} {...props} />;
 
   return (
     <div className="space-y-1">

@@ -9,7 +9,7 @@ import { leadsApi, leadRequestsApi, visitsApi, employeesApi, lookupApi, operatio
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, DateField,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
@@ -701,8 +701,8 @@ function FollowUpPicker({ value, onChange }) {
             </button>
           );
         })}
-        <input type="date" value={value || ''} min={localISO(new Date())} onChange={e => onChange(e.target.value)}
-          className="px-2 py-1 rounded-lg text-xs bg-gray-800 border border-gray-700 text-gray-200" />
+        <div className="w-36"><DateField value={value || ''} min={localISO(new Date())} onChange={e => onChange(e.target.value)}
+          className="h-[30px] text-xs" placeholder="تاريخ تاني" /></div>
         <button type="button" onClick={() => onChange('')}
           className={`px-2.5 py-1 rounded-lg text-xs border transition-colors ${!value ? 'bg-gray-700 border-gray-600 text-gray-200' : 'border-gray-700 text-gray-500 hover:border-gray-600'}`}>
           بدون متابعة

@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { punchApi, permissionsApi, leaveRequestsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
-  Btn, Badge, Card, Modal, Textarea, Select, Table, Tr, Td, Loading, Avatar,
+  Btn, Badge, Card, Modal, Textarea, Select, Table, Tr, Td, Loading, Avatar, DateField,
 } from '../../components/ui';
 import {
   LogIn, LogOut, Coffee, StopCircle, FileText, Palmtree,
@@ -559,18 +559,8 @@ function QuickLeaveModal({ onClose, onSaved }) {
         <Select label="نوع الإجازة" value={form.leave_type_id}
           onChange={e => set('leave_type_id', e.target.value)} options={leaveTypeOptions}/>
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs text-gray-400 mb-1">من تاريخ</label>
-            <input type="date" value={form.from_date}
-              onChange={e => set('from_date', e.target.value)}
-              className="w-full bg-gray-700 border border-gray-600 rounded-xl px-3 py-2.5 text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"/>
-          </div>
-          <div>
-            <label className="block text-xs text-gray-400 mb-1">إلى تاريخ</label>
-            <input type="date" value={form.to_date}
-              onChange={e => set('to_date', e.target.value)}
-              className="w-full bg-gray-700 border border-gray-600 rounded-xl px-3 py-2.5 text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"/>
-          </div>
+          <DateField label="من تاريخ" value={form.from_date} onChange={e => set('from_date', e.target.value)} />
+          <DateField label="إلى تاريخ" value={form.to_date} min={form.from_date || undefined} onChange={e => set('to_date', e.target.value)} />
         </div>
         <Textarea label="سبب الإجازة *" value={form.reason}
           onChange={e => set('reason', e.target.value)}
