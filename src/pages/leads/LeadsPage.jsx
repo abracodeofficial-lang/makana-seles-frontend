@@ -805,12 +805,26 @@ function RequestPanel({ lead, r, onChanged }) {
   const [changingOp, setChangingOp]     = useState(false);
   const closed = r.request_status === 'مغلق';
 
-  const { data: employeesData } = useQuery({
-    queryKey: ['employees-all'],
-    queryFn:  () => employeesApi.list({ per_page: 200, status: 'نشط' }).then(res => res.data),
+  // نقل الطلب لأوبريشن تاني: بس موظفين الأوبريشن المحددين بالإعدادات ← تخصيص الأوبريشن
+  // (المسؤول عن نوع عقار الطلب أول القائمة ⭐)
+  const { data: opAssignData } = useQuery({
+    queryKey: ['operation-assignments'],
+    queryFn:  () => operationAssignmentsApi.list().then(res => res.data),
     enabled:  changingOp,
   });
-  const employees = employeesData?.data?.data || [];
+  const opTypeId = r.property?.property_type_id ?? lead.property_type_id;
+  const opEmployees = (() => {
+    const byId = new Map();
+    (opAssignData?.data || []).forEach(a => {
+      if (!a.employee || a.employee.status && a.employee.status !== 'نشط') return;
+      const cur = byId.get(a.employee_id) || { id: a.employee_id, full_name: a.employee.full_name, forType: false };
+      if (String(a.property_type_id) === String(opTypeId)) cur.forType = true;
+      byId.set(a.employee_id, cur);
+    });
+    return [...byId.values()]
+      .filter(e => e.id !== r.operation_employee_id)
+      .sort((a, b) => (b.forType - a.forType) || a.full_name.localeCompare(b.full_name, 'ar'));
+  })();
 
   const run = useMutation({
     mutationFn: ({ fn, data }) => fn(r.id, data),
@@ -843,8 +857,8 @@ function RequestPanel({ lead, r, onChanged }) {
             <select autoFocus className="w-full bg-gray-900 border border-gray-700 rounded-md text-xs py-1" defaultValue=""
               onChange={e => { if (e.target.value) { run.mutate({ fn: leadRequestsApi.operationEmployee, data: { operation_employee_id: e.target.value } }); setChangingOp(false); } }}
               onBlur={() => setChangingOp(false)}>
-              <option value="">اختار…</option>
-              {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+              <option value="">{opAssignData && !opEmployees.length ? 'ما في أوبريشن تاني بالإعدادات' : 'اختار…'}</option>
+              {opEmployees.map(e => <option key={e.id} value={e.id}>{e.forType ? '⭐ ' : ''}{e.full_name}</option>)}
             </select>
           ) : (
             <p className="text-gray-100 font-semibold flex items-center gap-1">
