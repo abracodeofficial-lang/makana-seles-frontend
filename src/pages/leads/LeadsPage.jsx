@@ -431,6 +431,57 @@ function PropertyChip({ p, onRemove }) {
   );
 }
 
+// اقتراحات كود العقار أثناء الكتابة: بتلف أي حقل كود، وبتعرض العقارات المطابقة تحته (أسهم + Enter أو كبسة)
+function PropertySuggest({ q, onPick, excludeIds = [], children }) {
+  const [focused, setFocused] = useState(false);
+  const [debounced, setDebounced] = useState('');
+  const [hi, setHi] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 200); return () => clearTimeout(t); }, [q]);
+  useEffect(() => setHi(0), [debounced]);
+
+  const { data, isFetching } = useQuery({
+    queryKey: ['property-suggest', debounced],
+    queryFn:  () => leadsApi.propertySuggest(debounced).then(r => r.data.data || []),
+    enabled:  focused && debounced.length > 0,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+  const items = (data || []).filter(p => !excludeIds.includes(p.id));
+  const show = focused && debounced.length > 0 && (items.length > 0 || !isFetching);
+
+  const pick = (p) => { onPick(p); setFocused(false); };
+  // بيرجع true إذا الكبسة انمسكت هون (حتى الحقل ما يعمل Enter تبعه)
+  const onKeyDown = (e) => {
+    if (!show || !items.length) return false;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => (h + 1) % items.length); return true; }
+    if (e.key === 'ArrowUp')   { e.preventDefault(); setHi(h => (h - 1 + items.length) % items.length); return true; }
+    if (e.key === 'Enter')     { e.preventDefault(); pick(items[hi]); return true; }
+    if (e.key === 'Escape')    { setFocused(false); return true; }
+    return false;
+  };
+
+  return (
+    <div className="relative" onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)}>
+      {children(onKeyDown)}
+      {show && (
+        <div className="absolute z-50 top-full mt-1 inset-x-0 min-w-[240px] max-h-64 overflow-y-auto rounded-xl border border-gray-700 bg-gray-900 shadow-xl text-xs">
+          {items.length === 0 ? (
+            <p className="px-3 py-2 text-gray-500">ما في عقار بيطابق "{debounced}"</p>
+          ) : items.map((p, i) => (
+            <button key={p.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(p)} onMouseEnter={() => setHi(i)}
+              className={`w-full text-right px-3 py-2 flex items-center gap-2 border-b border-gray-800 last:border-0 ${i === hi ? 'bg-blue-500/15' : ''}`}>
+              <span className="font-mono font-bold text-gray-100" dir="ltr">{p.trial_property_code || p.property_code}</span>
+              {p.trial_property_code && <span className="font-mono text-gray-500" dir="ltr">{p.property_code}</span>}
+              <span className="text-gray-400 truncate flex-1">{[p.property_type?.name, p.neighborhood?.name].filter(Boolean).join(' · ')}</span>
+              {p.listed_price ? <span className="text-blue-300 shrink-0">{formatMoney(p.listed_price)}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // العقارات اللي المهتم مهتم فيها — بيكتب الكود وبتنجاب بيانات العقار تلقائياً
 function InterestedProperties({ value = [], onChange }) {
   const [code, setCode]       = useState('');
@@ -453,9 +504,14 @@ function InterestedProperties({ value = [], onChange }) {
     <div className="space-y-2">
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <Input dir="ltr" label="كود العقار المهتم فيه (الكود أو الكود التجريبي)" value={code} placeholder="RE-2026-001 أو الكود التجريبي"
-            onChange={e => setCode(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+          <PropertySuggest q={code} excludeIds={value.map(x => x.id)}
+            onPick={p => { onChange([...value, p]); setCode(''); }}>
+            {(suggestKey) => (
+              <Input dir="ltr" label="كود العقار المهتم فيه (الكود أو الكود التجريبي)" value={code} placeholder="اكتب أول الكود… مثلاً 7" autoComplete="off"
+                onChange={e => setCode(e.target.value)}
+                onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            )}
+          </PropertySuggest>
         </div>
         <Btn variant="outline" onClick={add} loading={looking}><Plus size={14} /> إضافة</Btn>
       </div>
@@ -976,8 +1032,8 @@ function LeadRequests({ lead, onChanged }) {
   });
 
   const createMut = useMutation({
-    mutationFn: async () => {
-      const c = code.trim();
+    mutationFn: async (picked) => {
+      const c = (typeof picked === 'string' ? picked : code).trim();
       const property_id = c ? (await leadsApi.propertyLookup(c)).data.data.id : null;
       return leadRequestsApi.create(lead.id, { property_id });
     },
@@ -1018,9 +1074,14 @@ function LeadRequests({ lead, onChanged }) {
           </button>
         ) : (
           <div className="flex items-center gap-2 p-1.5 rounded-xl border border-gray-600">
-            <input autoFocus dir="ltr" value={code} onChange={e => setCode(e.target.value)} placeholder="كود العقار"
-              onKeyDown={e => { if (e.key === 'Enter') createMut.mutate(); if (e.key === 'Escape') setAdding(false); }}
-              className="w-32 px-2 py-1 rounded-lg text-xs bg-gray-800 border border-gray-700 text-gray-100" />
+            <PropertySuggest q={code} excludeIds={requests.map(r => r.property_id).filter(Boolean)}
+              onPick={p => { setCode(p.trial_property_code || p.property_code); createMut.mutate(p.property_code); }}>
+              {(suggestKey) => (
+                <input autoFocus dir="ltr" value={code} onChange={e => setCode(e.target.value)} placeholder="كود العقار" autoComplete="off"
+                  onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') createMut.mutate(); if (e.key === 'Escape') setAdding(false); }}
+                  className="w-32 px-2 py-1 rounded-lg text-xs bg-gray-800 border border-gray-700 text-gray-100" />
+              )}
+            </PropertySuggest>
             <Btn size="sm" loading={createMut.isPending} onClick={() => createMut.mutate()}>فتح</Btn>
             <button type="button" className="text-gray-500 hover:text-gray-200" onClick={() => setAdding(false)}><X size={14} /></button>
           </div>

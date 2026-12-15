@@ -83,6 +83,7 @@ export const leadsApi = {
   operationDashboard:    ()         => client.get('/leads/operation-dashboard'),
   export:                (params)   => client.get('/leads/export', { params }),
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
+  propertySuggest:       (q)        => client.get('/leads/property-suggest', { params: { q } }),
 };
 
 // ── LEAD REQUESTS (مهتم × عقار) وسجل تحديثاتها
