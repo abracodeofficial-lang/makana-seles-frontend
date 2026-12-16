@@ -282,7 +282,7 @@ export default function LeadsPage() {
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Select label="الأوبريشن" value={filters.employee_id || ''} onChange={e => setF('employee_id', e.target.value)}
               options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
@@ -291,8 +291,10 @@ export default function LeadsPage() {
               onChange={e => setF('name', e.target.value)} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
-            <Select label="السعر" value={filters.price_category || ''} onChange={e => setF('price_category', e.target.value)}
-              options={byBudget.map(b => ({ value: b.label, label: b.label }))} />
+            <Select label="حالة المتابعة" value={filters.follow_up_status || ''} onChange={e => setF('follow_up_status', e.target.value)}
+              options={['اليوم','قادم','متأخر'].map(v => ({ value: v, label: v }))} />
+            <Select label="حالة الطلب" value={filters.request_status || ''} onChange={e => setF('request_status', e.target.value)}
+              options={[{ value: 'مفتوح', label: 'طلب مفتوح' }, { value: 'مغلق', label: 'طلب مغلق' }]} />
           </div>
         </FilterPanel>
 
