@@ -5,7 +5,7 @@ import { useOpenParam } from '../../lib/useOpenParam';
 import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
-import { leadsApi, leadRequestsApi, visitsApi, employeesApi, lookupApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
+import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
@@ -64,7 +64,6 @@ function FollowUpBadge({ date }) {
   return s ? <Badge label={s} color={FOLLOW_COLOR[s]} /> : null;
 }
 const SOURCES = ['حراج','عقار','بيوت','ديل','موقع مكانة','مباشر','اتصال','تيك توك','سناب','تويتر','انستجرام','برودكاست','لوحة','يوتيوب','مجتمع','إعادة استهداف','سيتي سكيب','أخرى'];
-const DIRECTIONS = ['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية','وسطى'];
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const OPERATION_STATUSES = ['يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي'];
@@ -528,13 +527,6 @@ function LeadForm({ open, onClose, editing }) {
   const [loading, setLoading] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const { data: typesData } = useQuery({
-    queryKey: ['property-types'],
-    queryFn:  () => lookupApi.propertyTypes().then(r => r.data),
-    enabled:  open,
-  });
-  const propertyTypes = typesData?.data || [];
-
   const { data: assignData } = useQuery({
     queryKey: ['operation-assignments'],
     queryFn:  () => operationAssignmentsApi.list().then(r => r.data),
@@ -620,29 +612,24 @@ function LeadForm({ open, onClose, editing }) {
         <Input  label="الاسم الكامل"  value={form.name}  onChange={e => set('name', e.target.value)} />
         <Input dir="ltr"  label="رقم التواصل *"   value={form.phone} onChange={e => set('phone', e.target.value)} />
         <div className="sm:col-span-2">
-          <InterestedProperties value={form.properties} onChange={v => set('properties', v)} />
+          <InterestedProperties value={form.properties} onChange={v => {
+            set('properties', v);
+            const t = v[0]?.property_type_id;
+            if (t != null && String(t) !== String(form.property_type_id)) handlePropertyTypeChange(String(t));
+          }} />
         </div>
         <Select label="صفة المتقدم"     value={form.applicant_type}    onChange={e => set('applicant_type', e.target.value)}
           options={['مهتم','مشتري','مستأجر','وسيط','وكيل','مطور'].map(v => ({ value: v, label: v }))} />
         <Select label="مصدر الطلب"      value={form.source}            onChange={e => set('source', e.target.value)}
           options={SOURCES.map(v => ({ value: v, label: v }))} />
-        <Select label="نوع العقار"       value={form.property_type_id} onChange={e => handlePropertyTypeChange(e.target.value)}
-          options={propertyTypes.map(t => ({ value: String(t.id), label: t.name }))} />
-        <Select label="الاتجاه"          value={form.direction || ''} onChange={e => set('direction', e.target.value)}
-          options={DIRECTIONS.map(v => ({ value: v, label: v }))} />
-        <Input  label="تاريخ الإضافة التجريبي" type="date" min="2000-01-01" max={todayISO()}
+        <Input label="تاريخ الإضافة التجريبي" type="date" min="2000-01-01" max={todayISO()}
           value={form.trial_added_date || ''} onChange={e => set('trial_added_date', e.target.value)} />
         {!editing && (
           <Select label="موظف الأوبريشن"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
         )}
-        <MoneyInput  label="الميزانية (ريال)" value={form.budget || ''}     onChange={e => set('budget', e.target.value)} />
-        <Select label="فئة السعر"        value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
-          options={['أقل من 4M','بين 4-10M','أعلى من 10M'].map(v => ({ value: v, label: v }))} />
         <Select label="التصنيف"          value={form.classification}   onChange={e => set('classification', e.target.value)}
           options={['جاد','استفسار','بحث'].map(v => ({ value: v, label: v }))} />
-        <Select label="نسبة الجدية"      value={form.seriousness_level} onChange={e => set('seriousness_level', e.target.value)}
-          options={['1','2','3','4'].map(v => ({ value: v, label: `${v}/4` }))} />
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
         <Select label="حالة التحديث"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
