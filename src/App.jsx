@@ -28,8 +28,22 @@ const PublishDetailPage = lazy(() => import('./pages/publishing/PublishDetailPag
 const AuditLogPage     = lazy(() => import('./pages/audit/AuditLogPage'));
 const ImageCompressorPage = lazy(() => import('./pages/marketing/ImageCompressorPage'));
 
+const TeamDashboard    = lazy(() => import('./pages/dashboard/TeamDashboard'));
+
 function Dashboard() {
-  const { employee } = useAuthStore();
+  const { employee, isAdmin, can } = useAuthStore();
+  // المدير (أو اللي عنده صلاحية اعتماد المهتمين) بيشوف أداء الفريق
+  if (isAdmin() || can('leads', 'approve')) {
+    return (
+      <div className="p-4 sm:p-6 font-[Cairo] space-y-5" dir="rtl">
+        <div>
+          <h1 className="text-2xl font-black text-gray-100">أهلاً، {employee?.full_name} 👋</h1>
+          <p className="text-gray-500 text-sm mt-1">ملخص شغل الأوبريشن والأخصائيين</p>
+        </div>
+        <Suspense fallback={<Loading />}><TeamDashboard /></Suspense>
+      </div>
+    );
+  }
   return (
     <div className="p-4 sm:p-6 font-[Cairo]" dir="rtl">
       <div className="mb-8">
