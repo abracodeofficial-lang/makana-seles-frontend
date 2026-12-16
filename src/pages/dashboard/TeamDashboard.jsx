@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { teamDashboardApi } from '../../api/services';
 import { Avatar, DateField, Loading, ErrorMsg, Table, Tr, Td } from '../../components/ui';
@@ -78,9 +79,10 @@ function Kpi({ icon, label, value, sub, tone = 'blue' }) {
 }
 
 // رقم كبير بخانة صغيرة جوّا الكرت
-function Cell({ label, value, tone, hint }) {
+function Cell({ label, value, tone, hint, onClick }) {
   return (
-    <div className="rounded-lg bg-gray-900/60 px-2 py-1.5 text-center min-w-0" title={hint}>
+    <div onClick={onClick ? (ev) => { ev.stopPropagation(); onClick(); } : undefined}
+      className={`rounded-lg bg-gray-900/60 px-2 py-1.5 text-center min-w-0 ${onClick && value ? 'cursor-pointer hover:ring-1 hover:ring-gray-500' : ''}`} title={hint}>
       <p className={`text-lg font-black leading-tight ${value ? (TONE_TEXT[tone] || 'text-gray-100') : 'text-gray-600'}`}>{fmt(value)}</p>
       <p className="text-[10px] text-gray-500 leading-tight truncate">{label}</p>
     </div>
@@ -119,14 +121,14 @@ function PersonHead({ e }) {
   );
 }
 
-function OperationCard({ e }) {
+function OperationCard({ e, go }) {
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-gray-600 transition-colors">
+    <div onClick={() => go()} title="افتح طلباته" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
       <PersonHead e={e} />
       <div className="grid grid-cols-4 gap-1.5">
         <Cell label="عنده" value={e.open} hint="طلبات مفتوحة لسا عند الأوبريشن" />
-        <Cell label="اليوم" value={e.today} tone="amber" />
-        <Cell label="متأخر" value={e.overdue} tone="red" />
+        <Cell label="اليوم" value={e.today} tone="amber" onClick={() => go({ follow_up_status: 'اليوم' })} />
+        <Cell label="متأخر" value={e.overdue} tone="red" onClick={() => go({ follow_up_status: 'متأخر' })} />
         <Cell label="بلا متابعة" value={e.no_followup} tone="amber" hint="طلبات مفتوحة بدون تاريخ متابعة" />
       </div>
       <div className="flex items-center justify-between gap-2 text-xs rounded-lg border border-dashed border-gray-700 px-3 py-2">
@@ -169,14 +171,14 @@ function StageBar({ stages = {} }) {
   );
 }
 
-function SpecialistCard({ e }) {
+function SpecialistCard({ e, go }) {
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-gray-600 transition-colors">
+    <div onClick={() => go()} title="افتح طلباته" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
       <PersonHead e={e} />
       <div className="grid grid-cols-4 gap-1.5">
         <Cell label="عنده" value={e.open} />
-        <Cell label="اليوم" value={e.today} tone="amber" />
-        <Cell label="متأخر" value={e.overdue} tone="red" />
+        <Cell label="اليوم" value={e.today} tone="amber" onClick={() => go({ follow_up_status: 'اليوم' })} />
+        <Cell label="متأخر" value={e.overdue} tone="red" onClick={() => go({ follow_up_status: 'متأخر' })} />
         <Cell label="بلا متابعة" value={e.no_followup} tone="amber" hint="طلبات مفتوحة بدون تاريخ متابعة" />
       </div>
       <StageBar stages={e.stages} />
@@ -204,7 +206,7 @@ const SORTS = {
   commit:   { label: 'الأقل التزام',  fn: (a, b) => (commitment(a) ?? 101) - (commitment(b) ?? 101) },
 };
 
-function TeamTable({ rows, role }) {
+function TeamTable({ rows, role, go }) {
   const op = role === 'operation';
   const headers = op
     ? ['الموظف', 'الالتزام', 'عنده', 'اليوم', 'متأخر', 'بلا متابعة', 'جديد', 'سلّم', 'سكّر', 'تحديثات', 'آخر تحديث']
@@ -214,7 +216,7 @@ function TeamTable({ rows, role }) {
       {rows.map(e => {
         const p = commitment(e); const seen = lastSeen(e.last_activity);
         return (
-          <Tr key={e.id} headers={headers}>
+          <Tr key={e.id} headers={headers} onClick={() => go(e)}>
             <Td label="الموظف"><span className="flex items-center gap-2 font-semibold text-gray-100"><Avatar name={e.full_name} size="sm" />{e.full_name}</span></Td>
             <Td label="الالتزام"><span className={`font-black ${TONE_TEXT[commitTone(p)]}`}>{p == null ? '—' : `${p}%`}</span></Td>
             <Td label="عنده"><b>{fmt(e.open)}</b></Td>
@@ -246,6 +248,11 @@ export default function TeamDashboard() {
   const [role, setRole] = useState('operation');
   const [view, setView] = useState('cards');
   const [sort, setSort] = useState('open');
+  const navigate = useNavigate();
+  // الضغط على الموظف بيفتح طلباته المفتوحة بصفحة المهتمين (ومع اليوم/متأخر بس هدول)
+  const go = (e, extra = {}) => navigate('/leads?' + new URLSearchParams({
+    [role === 'operation' ? 'employee_id' : 'specialist_id']: e.id, request_status: 'مفتوح', ...extra,
+  }));
 
   const [from, to] = period === 'custom' ? custom : PERIODS.find(p => p.key === period).range();
   const { data, isLoading, isError, isFetching } = useQuery({
@@ -329,10 +336,10 @@ export default function TeamDashboard() {
         </div>
       ) : view === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
-          {rows.map(e => <Card key={e.id} e={e} />)}
+          {rows.map(e => <Card key={e.id} e={e} go={(extra) => go(e, extra)} />)}
         </div>
       ) : (
-        <TeamTable rows={rows} role={role} />
+        <TeamTable rows={rows} role={role} go={go} />
       )}
 
       <p className="text-[11px] text-gray-500 leading-relaxed">

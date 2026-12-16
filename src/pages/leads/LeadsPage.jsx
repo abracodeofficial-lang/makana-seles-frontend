@@ -78,7 +78,12 @@ export default function LeadsPage() {
   const qc = useQueryClient();
   const [tab, setTab]               = useState('leads');
   const [search, setSearch]         = useState('');
-  const [filters, setFilters]       = useState({});
+  // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
+  const [filters, setFilters]       = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return Object.fromEntries(['employee_id', 'specialist_id', 'follow_up_status', 'request_status']
+      .filter(k => q.get(k)).map(k => [k, q.get(k)]));
+  });
   const [showForm, setShowForm]     = useState(false);
   const [showDetail, setShowDetail] = useState(null);
   useOpenParam(setShowDetail);
