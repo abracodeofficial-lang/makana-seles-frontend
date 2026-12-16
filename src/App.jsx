@@ -29,6 +29,7 @@ const AuditLogPage     = lazy(() => import('./pages/audit/AuditLogPage'));
 const ImageCompressorPage = lazy(() => import('./pages/marketing/ImageCompressorPage'));
 
 const TeamDashboard    = lazy(() => import('./pages/dashboard/TeamDashboard'));
+const EmployeePage     = lazy(() => import('./pages/dashboard/EmployeePage'));
 
 function Dashboard() {
   const { employee, isAdmin, can } = useAuthStore();
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="/login" element={token ? <Navigate to="/" /> : <Login />} />
           <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/team/:id" element={<Suspense fallback={<Loading />}><EmployeePage /></Suspense>} />
 
             <Route path="/properties" element={
               <ProtectedRoute page="properties">

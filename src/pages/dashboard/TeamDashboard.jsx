@@ -10,7 +10,7 @@ import {
 
 // ── التواريخ والفترات
 const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const PERIODS = [
+export const PERIODS = [
   { key: 'today', label: 'اليوم',        range: () => { const t = new Date(); return [iso(t), iso(t)]; } },
   { key: 'week',  label: 'آخر 7 أيام',   range: () => { const t = new Date(); const f = new Date(); f.setDate(t.getDate() - 6); return [iso(f), iso(t)]; } },
   { key: 'month', label: 'هالشهر',       range: () => { const t = new Date(); return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), iso(t)]; } },
@@ -18,8 +18,8 @@ const PERIODS = [
   { key: 'custom', label: 'فترة محددة' },
 ];
 
-const fmt = (n) => Number(n || 0).toLocaleString('en-US');
-const money = (n) => {
+export const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+export const money = (n) => {
   const v = Number(n || 0);
   if (v >= 1e6) return `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`;
   if (v >= 1e3) return `${Math.round(v / 1e3)}K`;
@@ -27,24 +27,24 @@ const money = (n) => {
 };
 
 // آخر نشاط: نص نسبي + لون (أخضر خلال يوم، أصفر خلال 3 أيام، أحمر أكتر)
-function lastSeen(at) {
+export function lastSeen(at) {
   if (!at) return { text: 'ما كتب أي تحديث', tone: 'red' };
   const mins = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
   const text = mins < 60 ? `قبل ${mins || 1} د` : mins < 1440 ? `قبل ${Math.round(mins / 60)} س` : `قبل ${Math.round(mins / 1440)} يوم`;
   return { text, tone: mins < 1440 ? 'green' : mins < 4320 ? 'amber' : 'red' };
 }
-const DOT = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' };
+export const DOT = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400' };
 
 // الالتزام = نسبة الطلبات المفتوحة اللي متابعتها مش متأخرة ومش فاضية
-const commitment = (e) => (e.open ? Math.round(((e.open - e.overdue - e.no_followup) * 100) / e.open) : null);
-const commitTone = (p) => (p == null ? 'gray' : p >= 80 ? 'green' : p >= 50 ? 'amber' : 'red');
-const TONE_TEXT = { green: 'text-green-400', amber: 'text-amber-400', red: 'text-red-400', gray: 'text-gray-500', blue: 'text-blue-400', purple: 'text-purple-400', teal: 'text-teal-400' };
+export const commitment = (e) => (e.open ? Math.round(((e.open - e.overdue - e.no_followup) * 100) / e.open) : null);
+export const commitTone = (p) => (p == null ? 'gray' : p >= 80 ? 'green' : p >= 50 ? 'amber' : 'red');
+export const TONE_TEXT = { green: 'text-green-400', amber: 'text-amber-400', red: 'text-red-400', gray: 'text-gray-500', blue: 'text-blue-400', purple: 'text-purple-400', teal: 'text-teal-400' };
 const TONE_RING = { green: '#4ade80', amber: '#fbbf24', red: '#f87171', gray: '#6b7280' };
 
-const CHANNEL_ICONS = { 'اتصال': Phone, 'واتساب': MessageCircle, 'زيارة': MapPin, 'ملاحظة داخلية': StickyNote };
-const STAGE_COLORS = ['#60a5fa', '#a78bfa', '#2dd4bf', '#fbbf24', '#fb923c', '#f472b6', '#4ade80'];
+export const CHANNEL_ICONS = { 'اتصال': Phone, 'واتساب': MessageCircle, 'زيارة': MapPin, 'ملاحظة داخلية': StickyNote };
+export const STAGE_COLORS = ['#60a5fa', '#a78bfa', '#2dd4bf', '#fbbf24', '#fb923c', '#f472b6', '#4ade80'];
 
-function Ring({ value }) {
+export function Ring({ value }) {
   const tone = commitTone(value);
   const p = value ?? 0;
   const r = 20, c = 2 * Math.PI * r;
@@ -64,7 +64,7 @@ function Ring({ value }) {
   );
 }
 
-function Kpi({ icon, label, value, sub, tone = 'blue' }) {
+export function Kpi({ icon, label, value, sub, tone = 'blue' }) {
   const bg = { blue: 'bg-blue-500/10', green: 'bg-green-500/10', amber: 'bg-amber-500/10', red: 'bg-red-500/10', purple: 'bg-purple-500/10', teal: 'bg-teal-500/10' };
   return (
     <div className="bg-gray-800 border border-gray-700 rounded-xl p-3 sm:p-4 flex items-center gap-3 min-w-0">
@@ -79,7 +79,7 @@ function Kpi({ icon, label, value, sub, tone = 'blue' }) {
 }
 
 // رقم كبير بخانة صغيرة جوّا الكرت
-function Cell({ label, value, tone, hint, onClick }) {
+export function Cell({ label, value, tone, hint, onClick }) {
   return (
     <div onClick={onClick ? (ev) => { ev.stopPropagation(); onClick(); } : undefined}
       className={`rounded-lg bg-gray-900/60 px-2 py-1.5 text-center min-w-0 ${onClick && value ? 'cursor-pointer hover:ring-1 hover:ring-gray-500' : ''}`} title={hint}>
@@ -89,7 +89,7 @@ function Cell({ label, value, tone, hint, onClick }) {
   );
 }
 
-function Channels({ byChannel = {}, total }) {
+export function Channels({ byChannel = {}, total }) {
   const entries = Object.entries(byChannel).sort((a, b) => b[1] - a[1]);
   return (
     <div className="flex items-center gap-2 flex-wrap text-[11px] text-gray-400">
@@ -123,7 +123,7 @@ function PersonHead({ e }) {
 
 function OperationCard({ e, go }) {
   return (
-    <div onClick={() => go()} title="افتح طلباته" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
+    <div onClick={() => go()} title="افتح صفحة الموظف" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
       <PersonHead e={e} />
       <div className="grid grid-cols-4 gap-1.5">
         <Cell label="عنده" value={e.open} hint="طلبات مفتوحة لسا عند الأوبريشن" />
@@ -151,7 +151,7 @@ function OperationCard({ e, go }) {
   );
 }
 
-function StageBar({ stages = {} }) {
+export function StageBar({ stages = {} }) {
   const entries = Object.entries(stages);
   const total = entries.reduce((s, [, c]) => s + c, 0);
   if (!total) return <p className="text-[11px] text-gray-600">ما عنده طلبات مفتوحة</p>;
@@ -173,7 +173,7 @@ function StageBar({ stages = {} }) {
 
 function SpecialistCard({ e, go }) {
   return (
-    <div onClick={() => go()} title="افتح طلباته" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
+    <div onClick={() => go()} title="افتح صفحة الموظف" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 hover:border-blue-500/60 cursor-pointer transition-colors">
       <PersonHead e={e} />
       <div className="grid grid-cols-4 gap-1.5">
         <Cell label="عنده" value={e.open} />
@@ -206,7 +206,7 @@ const SORTS = {
   commit:   { label: 'الأقل التزام',  fn: (a, b) => (commitment(a) ?? 101) - (commitment(b) ?? 101) },
 };
 
-function TeamTable({ rows, role, go }) {
+function TeamTable({ rows, role, open }) {
   const op = role === 'operation';
   const headers = op
     ? ['الموظف', 'الالتزام', 'عنده', 'اليوم', 'متأخر', 'بلا متابعة', 'جديد', 'سلّم', 'سكّر', 'تحديثات', 'آخر تحديث']
@@ -216,7 +216,7 @@ function TeamTable({ rows, role, go }) {
       {rows.map(e => {
         const p = commitment(e); const seen = lastSeen(e.last_activity);
         return (
-          <Tr key={e.id} headers={headers} onClick={() => go(e)}>
+          <Tr key={e.id} headers={headers} onClick={() => open(e)}>
             <Td label="الموظف"><span className="flex items-center gap-2 font-semibold text-gray-100"><Avatar name={e.full_name} size="sm" />{e.full_name}</span></Td>
             <Td label="الالتزام"><span className={`font-black ${TONE_TEXT[commitTone(p)]}`}>{p == null ? '—' : `${p}%`}</span></Td>
             <Td label="عنده"><b>{fmt(e.open)}</b></Td>
@@ -336,10 +336,10 @@ export default function TeamDashboard() {
         </div>
       ) : view === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
-          {rows.map(e => <Card key={e.id} e={e} go={(extra) => go(e, extra)} />)}
+          {rows.map(e => <Card key={e.id} e={e} go={(extra) => extra ? go(e, extra) : navigate(`/team/${e.id}`)} />)}
         </div>
       ) : (
-        <TeamTable rows={rows} role={role} go={go} />
+        <TeamTable rows={rows} role={role} open={(e) => navigate(`/team/${e.id}`)} />
       )}
 
       <p className="text-[11px] text-gray-500 leading-relaxed">

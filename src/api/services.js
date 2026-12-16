@@ -89,6 +89,7 @@ export const leadsApi = {
 // ── LEAD REQUESTS (مهتم × عقار) وسجل تحديثاتها
 export const teamDashboardApi = {
   get: (params) => client.get('/team-dashboard', { params }),
+  employee: (id, params) => client.get(`/team-dashboard/employee/${id}`, { params }),
 };
 
 export const leadRequestsApi = {
