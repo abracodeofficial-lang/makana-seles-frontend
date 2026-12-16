@@ -276,8 +276,8 @@ export default function EmployeePage() {
   const e = data.employee;
   const op = data.operation, sp = data.specialist;
   const seen = lastSeen(e.last_activity);
-  const showOp = e.is_operation || op.open || op.new;
-  const showSp = e.is_specialist || sp.open || sp.received;
+  const showOp = !!(e.is_operation || op.open || op.new);
+  const showSp = !!(e.is_specialist || sp.open || sp.received);
   const tabs = [
     ['requests', 'الطلبات', Inbox, data.requests.length],
     ['timeline', 'سجل النشاط', Activity, data.timeline.length],
