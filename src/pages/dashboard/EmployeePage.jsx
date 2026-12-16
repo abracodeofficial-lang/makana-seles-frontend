@@ -4,7 +4,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { teamDashboardApi } from '../../api/services';
 import { Avatar, DateField, Loading, ErrorMsg, Table, Tr, Td, Badge, PhoneText } from '../../components/ui';
 import {
-  PERIODS, fmt, money, lastSeen, DOT, commitment, TONE_TEXT, CHANNEL_ICONS, Ring, Kpi, Cell, StageBar, Channels,
+  PERIODS, fmt, money, lastSeen, DOT, commitment, CHANNEL_ICONS, Ring, Kpi, Cell, StageBar, Channels,
 } from './TeamDashboard';
 import {
   ArrowRight, Briefcase, UserCheck, Inbox, MapPin, Clock, Activity, ShieldCheck, Search, Handshake,
