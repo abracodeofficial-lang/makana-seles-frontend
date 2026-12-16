@@ -342,9 +342,9 @@ function OwnerForm({ open, onClose, editing }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input  label="اسم المالك"        value={form.name}  onChange={e => set('name', e.target.value)} placeholder="الاسم الكامل" />
         <Select label="صفة المالك *"         value={form.type}  onChange={e => set('type', e.target.value)} options={typeOpts} />
-        <Input dir="ltr"  label="رقم الهاتف *"         value={form.phone}     onChange={e => set('phone',     e.target.value)} placeholder="05xxxxxxxx" />
+        <Input dir="ltr"  label="رقم الهاتف *"         value={form.phone}     onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
         <div className="space-y-1">
-          <Input dir="ltr"  label="رقم الواتساب *"       value={form.whatsapp || ''} onChange={e => set('whatsapp', e.target.value)} placeholder="05xxxxxxxx" />
+          <Input dir="ltr"  label="رقم الواتساب *"       value={form.whatsapp || ''} onChange={e => set('whatsapp', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
           {!editing && (
             <p className="text-xs text-gray-500">
               كود المالك: {waCodePreview(form.whatsapp)

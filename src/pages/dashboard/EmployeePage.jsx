@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { teamDashboardApi } from '../../api/services';
+import useAuthStore from '../../store/authStore';
 import { Avatar, DateField, Loading, ErrorMsg, Table, Tr, Td, Badge, PhoneText } from '../../components/ui';
 import {
   PERIODS, fmt, money, lastSeen, DOT, commitment, CHANNEL_ICONS, Ring, Kpi, Cell, StageBar, Channels,
@@ -258,7 +259,10 @@ function AuditTab({ items }) {
 }
 
 export default function EmployeePage() {
-  const { id } = useParams();
+  const params = useParams();
+  const myId = useAuthStore(s => s.employee?.id);
+  const mine = params.id === 'me' || String(params.id) === String(myId);
+  const id = params.id === 'me' ? myId : params.id;
   const [period, setPeriod] = useState('month');
   const [custom, setCustom] = useState(() => PERIODS[2].range());
   const [tab, setTab] = useState('requests');
@@ -288,7 +292,9 @@ export default function EmployeePage() {
 
   return (
     <div className={`p-4 sm:p-6 font-[Cairo] space-y-4 transition-opacity ${isFetching ? 'opacity-70' : ''}`} dir="rtl">
-      <Link to="/" className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"><ArrowRight size={14} /> رجوع لأداء الفريق</Link>
+      {mine ? <p className="text-xs text-gray-400">صفحتي — كل شغلي بالنظام</p> : (
+        <Link to="/" className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"><ArrowRight size={14} /> رجوع لأداء الفريق</Link>
+      )}
 
       {/* الهوية */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-wrap items-center gap-4">

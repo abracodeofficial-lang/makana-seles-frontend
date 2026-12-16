@@ -38,6 +38,7 @@ const NAV = [
   { label: 'بصمتي',            path: '/punch',         icon: Fingerprint, section: 'الموارد البشرية' },
   { label: 'الإجازات',         path: '/leaves',        icon: Calendar,    section: 'الموارد البشرية', perm: 'leave_requests' },
   { label: 'الإذونات',         path: '/permissions',   icon: FileCheck,   section: 'الموارد البشرية', perm: 'permissions' },
+  { label: 'صفحتي',            path: '/team/me',       icon: BarChart2,   section: null },
   { label: 'الإشعارات',        path: '/notifications', icon: Bell,        section: null },
   { label: 'التقارير',         path: '/reports',       icon: BarChart2,   section: 'الإدارة', perm: 'reports'  },
   { label: 'الأدوار والصلاحيات',path: '/roles',        icon: ShieldCheck, section: 'الإدارة', perm: 'roles' },

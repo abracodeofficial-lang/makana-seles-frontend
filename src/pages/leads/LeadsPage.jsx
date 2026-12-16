@@ -618,7 +618,7 @@ function LeadForm({ open, onClose, editing }) {
       }>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input  label="الاسم الكامل"  value={form.name}  onChange={e => set('name', e.target.value)} />
-        <Input dir="ltr"  label="رقم التواصل *"   value={form.phone} onChange={e => set('phone', e.target.value)} />
+        <Input dir="ltr"  label="رقم التواصل *"   value={form.phone} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} />
         <div className="sm:col-span-2">
           <InterestedProperties value={form.properties} onChange={v => {
             set('properties', v);

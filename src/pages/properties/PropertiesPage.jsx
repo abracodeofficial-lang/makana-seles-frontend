@@ -853,7 +853,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
                 <p className="text-sm font-semibold text-gray-100">مالك جديد</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input label="الاسم" value={newOwner.name} onChange={e => setNewOwner(o => ({ ...o, name: e.target.value }))} />
-                  <Input label="رقم الجوال *" value={newOwner.phone} onChange={e => setNewOwner(o => ({ ...o, phone: e.target.value }))} dir="ltr" placeholder="05xxxxxxxx" />
+                  <Input label="رقم الجوال *" value={newOwner.phone} onChange={e => setNewOwner(o => ({ ...o, phone: e.target.value.replace(/\s+/g, '') }))} dir="ltr" placeholder="05xxxxxxxx" />
                   <Input dir="ltr" label="رقم الواتساب *" value={newOwner.whatsapp || ''} onChange={e => setNewOwner(o => ({ ...o, whatsapp: e.target.value }))} placeholder="05xxxxxxxx" />
                   <Select label="الصفة" clearable={false} value={newOwner.type} onChange={e => setNewOwner(o => ({ ...o, type: e.target.value }))}
                     options={['مالك','وكيل','وسيط','مكتب','مطور','مشروع'].map(v => ({ value: v, label: v }))} />
