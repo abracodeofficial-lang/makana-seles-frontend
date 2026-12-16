@@ -7,6 +7,7 @@ import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
 import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
+import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, DateField,
@@ -847,6 +848,9 @@ function RequestPanel({ lead, r, onChanged }) {
   const [showAmount, setShowAmount]     = useState(false);
   const [changingOp, setChangingOp]     = useState(false);
   const closed = r.request_status === 'مغلق';
+  // بس الأوبريشن اللي الطلب عنده بيقدر ينقله
+  const myId = useAuthStore(s => s.employee?.id);
+  const canMoveOp = !r.operation_employee_id || String(myId) === String(r.operation_employee_id);
 
   // نقل الطلب لأوبريشن تاني: بس موظفين الأوبريشن المحددين بالإعدادات ← تخصيص الأوبريشن
   // (المسؤول عن نوع عقار الطلب أول القائمة ⭐)
@@ -906,13 +910,22 @@ function RequestPanel({ lead, r, onChanged }) {
           ) : (
             <p className="text-gray-100 font-semibold flex items-center gap-1">
               {r.operation_employee?.full_name || '—'}
-              <button type="button" title="نقل الطلب لموظف تاني" className="text-gray-500 hover:text-blue-300" onClick={() => setChangingOp(true)}><Pencil size={11} /></button>
+              {canMoveOp && (
+                <button type="button" title="نقل الطلب لأوبريشن تاني" className="text-gray-500 hover:text-blue-300" onClick={() => setChangingOp(true)}><Pencil size={11} /></button>
+              )}
             </p>
           )}
         </div>
         <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأخصائي</p>
-          <p className="text-gray-100 font-semibold">{r.broker_employee?.full_name || '—'}</p>
+          {r.broker_employee_id || closed ? (
+            <p className="text-gray-100 font-semibold">{r.broker_employee?.full_name || '—'}</p>
+          ) : (
+            <button type="button" onClick={() => setShowHandover(true)}
+              className="text-blue-300 hover:text-blue-200 font-semibold flex items-center gap-1">
+              <UserCheck size={12} /> تسليم لأخصائي
+            </button>
+          )}
         </div>
         <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">المتابعة</p>
