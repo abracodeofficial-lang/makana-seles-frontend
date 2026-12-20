@@ -73,6 +73,7 @@ const OP_STATUS_COLOR    = { 'يبغى تواصل هاتفي': 'gray', 'عنده
 const STAGE_COLOR        = { تواصل: 'gray', 'معلومات واستفسارات': 'blue', زيارة: 'purple', إقناع: 'amber', تفاوض: 'amber', تفاهم: 'teal', حجز: 'green' };
 
 const APPLICANT_TYPES = ['مهتم', 'مشتري', 'مستأجر', 'وسيط', 'وكيل', 'مطور'];
+const APPLICANT_COLOR = { مهتم: 'gray', مشتري: 'green', مستأجر: 'teal', وسيط: 'purple', وكيل: 'blue', مطور: 'amber' };
 
 export default function LeadsPage() {
   const qc = useQueryClient();
@@ -1117,6 +1118,31 @@ function LeadRequests({ lead, onChanged }) {
   );
 }
 
+// اسم المهتم — قلم بيفتح خانة كتابة، Enter للحفظ و Escape للإلغاء
+function EditableName({ value, onSave, saving }) {
+  const [draft, setDraft] = useState(null); // null = عرض بس
+  const save = () => {
+    const v = draft.trim();
+    if (v === (value || '')) { setDraft(null); return; }
+    onSave(v, () => setDraft(null));
+  };
+  if (draft === null) return (
+    <button type="button" onClick={() => setDraft(value || '')} title="تعديل الاسم" className="group flex items-center gap-2 text-right">
+      <span className={value ? 'text-lg font-bold text-gray-100' : 'text-lg text-gray-500'}>{value || 'بدون اسم'}</span>
+      <Pencil size={13} className="text-gray-500 group-hover:text-gray-200" />
+    </button>
+  );
+  return (
+    <div className="flex items-center gap-2">
+      <input autoFocus value={draft} maxLength={255} placeholder="اسم المهتم" onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); } }}
+        className="w-full max-w-[220px] px-3 py-1.5 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-100" />
+      <Btn size="sm" loading={saving} onClick={save}>حفظ</Btn>
+      <button type="button" title="إلغاء" className="text-gray-500 hover:text-gray-200" onClick={() => setDraft(null)}><X size={14} /></button>
+    </div>
+  );
+}
+
 export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const [showVisitForm, setShowVisitForm]   = useState(false);
@@ -1134,6 +1160,13 @@ export function LeadDetail({ id, onClose, nav }) {
   useNavKeys(nav, showVisitForm);
 
   const invalidate = () => { qc.invalidateQueries(['lead', id]); qc.invalidateQueries(['leads']); };
+
+  // تعديل مباشر من التفاصيل: الاسم، الصفة، حالة التحديث
+  const editMut = useMutation({
+    mutationFn: (data) => leadsApi.update(id, data),
+    onSuccess: () => { toast.success('تم الحفظ'); invalidate(); },
+    onError: showErrors,
+  });
 
   const visitMut = useMutation({
     mutationFn: (data) => visitsApi.create({ ...data, lead_id: id }),
@@ -1161,20 +1194,27 @@ export function LeadDetail({ id, onClose, nav }) {
       <div className="flex items-center gap-4 mb-5 pb-4 border-b border-gray-800">
         <Avatar name={l.name} size="lg" />
         <div>
-          <p className="text-lg font-bold text-gray-100">{l.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</p>
+          <EditableName value={l.name} saving={editMut.isPending} onSave={(name, done) => editMut.mutate({ name }, { onSuccess: done })} />
           <p className="text-xs text-gray-500 font-mono">{l.lead_code} · <PhoneText value={l.phone} /></p>
           <div className="flex gap-2 mt-1">
-            <Badge label={l.classification} color={CLASS_COLOR[l.classification]}/>
+            {l.update_status && <Badge label={l.update_status} color={UPDATE_COLOR[l.update_status]}/>}
             <Badge label={l.request_status} color={STATUS_COLOR[l.request_status]}/>
           </div>
         </div>
       </div>
-      <InfoRow label="صفة المتقدم"     value={l.applicant_type} />
+      <InfoRow label="صفة المتقدم"     value={
+        <BadgeSelect value={l.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
+          onChange={applicant_type => editMut.mutate({ applicant_type })} />} />
       <InfoRow label="المصدر"          value={l.source} />
       <InfoRow label="الميزانية"       value={l.budget ? `${Number(l.budget).toLocaleString('en-US')} ريال` : '—'} valueClass="text-blue-400" />
       <InfoRow label="هدف الشراء"     value={l.purchase_goal} />
       <InfoRow label="تاريخ الإضافة التجريبي" value={l.trial_added_date ? formatDate(l.trial_added_date) : null} />
-      <InfoRow label="حالة التحديث"   value={l.update_status ? `${l.update_status}${l.update_date ? ' · ' + formatDate(l.update_date) : ''}` : null} />
+      <InfoRow label="حالة التحديث"   value={
+        <span className="inline-flex items-center gap-2">
+          {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
+          <BadgeSelect value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+            onChange={update_status => editMut.mutate({ update_status })} />
+        </span>} />
       <LeadRequests key={l.id} lead={l} onChanged={invalidate} />
 
       {l.visits?.length > 0 && (
