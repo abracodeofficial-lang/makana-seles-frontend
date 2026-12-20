@@ -52,3 +52,18 @@ body { font-family: 'Cairo', sans-serif; @apply bg-gray-950 text-gray-200; }
 .nav-in-left  { animation: navInFromLeft  .28s cubic-bezier(.22,.8,.3,1); }
 .nav-in-right { animation: navInFromRight .28s cubic-bezier(.22,.8,.3,1); }
 .nav-loading-bar { animation: navBar 1s ease-in-out infinite; }
+
+/* دليل الاستخدام */
+.guide-content { line-height: 1.95; font-size: 15px; }
+.guide-content > * + * { margin-top: 0.8em; }
+.guide-content h3 { font-size: 1.15em; font-weight: 800; color: rgb(var(--c-gray-100)); margin-top: 1.9em; scroll-margin-top: 76px; }
+.guide-content strong { font-weight: 700; color: rgb(var(--c-gray-100)); }
+.guide-content a { color: rgb(var(--c-blue-400)); text-decoration: underline; text-underline-offset: 3px; }
+.guide-content ol { list-style: decimal; padding-inline-start: 1.6em; }
+.guide-content ul { list-style: disc; padding-inline-start: 1.6em; }
+.guide-content li + li, .guide-content li > ul { margin-top: 0.4em; }
+.guide-content li::marker { color: rgb(var(--c-blue-400)); font-weight: 700; }
+.guide-table { overflow-x: auto; }
+.guide-table table { width: 100%; border-collapse: collapse; }
+.guide-table th, .guide-table td { text-align: start; padding: 9px 10px; border-bottom: 1px solid rgb(var(--c-gray-700)); }
+.guide-table th { font-size: 13px; color: rgb(var(--c-gray-400)); }

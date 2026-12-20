@@ -9,7 +9,7 @@ import { Avatar } from '../ui';
 import {
   Home, Building2, Users, UserCheck, Clock, Calendar,
   FileCheck, Bell, BellRing, MessageCircle, LogOut, Menu, X, Fingerprint, Settings, BarChart2, ShieldCheck,
-  Sun, Moon, Trash2, History, Send, ImageDown, Palette, ChevronDown, KanbanSquare,
+  Sun, Moon, Trash2, History, Send, ImageDown, Palette, ChevronDown, KanbanSquare, BookOpen,
 } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 
@@ -40,6 +40,7 @@ const NAV = [
   { label: 'الإذونات',         path: '/permissions',   icon: FileCheck,   section: 'الموارد البشرية', perm: 'permissions' },
   { label: 'صفحتي',            path: '/team/me',       icon: BarChart2,   section: null },
   { label: 'الإشعارات',        path: '/notifications', icon: Bell,        section: null },
+  { label: 'دليل الاستخدام',   path: '/guide',         icon: BookOpen,    section: null },
   { label: 'التقارير',         path: '/reports',       icon: BarChart2,   section: 'الإدارة', perm: 'reports'  },
   { label: 'الأدوار والصلاحيات',path: '/roles',        icon: ShieldCheck, section: 'الإدارة', perm: 'roles' },
   { label: 'الإعدادات',        path: '/settings',      icon: Settings,    section: 'الإدارة', perm: 'settings' },

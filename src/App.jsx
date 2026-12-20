@@ -29,6 +29,7 @@ const AuditLogPage     = lazy(() => import('./pages/audit/AuditLogPage'));
 const ImageCompressorPage = lazy(() => import('./pages/marketing/ImageCompressorPage'));
 
 const TeamDashboard    = lazy(() => import('./pages/dashboard/TeamDashboard'));
+const GuidePage        = lazy(() => import('./pages/guide/GuidePage'));
 const EmployeePage     = lazy(() => import('./pages/dashboard/EmployeePage'));
 
 function Dashboard() {
@@ -112,6 +113,8 @@ export default function App() {
 
         <Routes>
           <Route path="/login" element={token ? <Navigate to="/" /> : <Login />} />
+          {/* الدليل عام: بيفتح بدون تسجيل دخول */}
+          <Route path="/guide" element={<Suspense fallback={<Loading />}><GuidePage /></Suspense>} />
           <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/team/:id" element={<Suspense fallback={<Loading />}><EmployeePage /></Suspense>} />

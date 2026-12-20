@@ -217,6 +217,9 @@ export default function Login() {
         <Btn type="submit" loading={loading} className="w-full justify-center">
           تسجيل الدخول
         </Btn>
+        <div className="text-center">
+          <a href="/guide" className={linkClass}>دليل استخدام النظام</a>
+        </div>
       </form>
     </AuthShell>
   );
