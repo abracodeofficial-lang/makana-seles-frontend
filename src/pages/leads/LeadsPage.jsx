@@ -858,7 +858,8 @@ function RequestPanel({ lead, r, onChanged }) {
   const closed = r.request_status === 'مغلق';
   // بس الأوبريشن اللي الطلب عنده بيقدر ينقله
   const myId = useAuthStore(s => s.employee?.id);
-  const canMoveOp = !r.operation_employee_id || String(myId) === String(r.operation_employee_id);
+  // وبعد التسليم للأخصائي الأوبريشن بيثبت
+  const canMoveOp = !r.broker_employee_id && (!r.operation_employee_id || String(myId) === String(r.operation_employee_id));
 
   // نقل الطلب لأوبريشن تاني: بس موظفين الأوبريشن المحددين بالإعدادات ← تخصيص الأوبريشن
   // (المسؤول عن نوع عقار الطلب أول القائمة ⭐)
