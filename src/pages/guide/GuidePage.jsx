@@ -3,26 +3,31 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, LogIn, Search, X } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import { ThemeToggle } from '../../components/layout/Layout';
-import sections from './guideContent.json';
+import TeamRoles from './TeamRoles';
+import content from './guideContent.json';
 
 // دليل الاستخدام — صفحة عامة بدون تسجيل دخول. القسم بالرابط (#specialist) عشان ينبعت مباشرة للموظف
 // المحتوى ثابت من عندنا (guideContent.json)، ما فيه أي نص من المستخدمين
 const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 // كل عنوان فرعي مع نصه — للفهرس والبحث
-const TOPICS = sections.flatMap(s => s.html.split(/(?=<h3 )/).map(part => {
+const TOPICS = content.flatMap(s => s.html.split(/(?=<h3 )/).map(part => {
   const m = part.match(/^<h3 id="([^"]+)">(.*?)<\/h3>/);
   return { section: s, id: m?.[1] || s.id, title: m ? plain(m[2]) : s.title, isSub: !!m, text: plain(part) };
 }));
+
+// قسم أسماء الموظفين — للمسجّلين دخول بس، والأسماء بتيجي من الخادم (مش من ملفات الصفحة العامة)
+const TEAM = { id: 'team', title: 'مين بأي دور' };
 
 export default function GuidePage() {
   const { hash } = useLocation();
   const token = useAuthStore(s => s.token);
   const [q, setQ] = useState('');
+  const sections = useMemo(() => (token ? [content[0], TEAM, ...content.slice(1)] : content), [token]);
 
   const target  = decodeURIComponent(hash.slice(1));
   const topic   = TOPICS.find(t => t.id === target);
-  const index   = Math.max(0, sections.findIndex(s => s.id === (topic?.section.id || 'start')));
+  const index   = Math.max(0, sections.findIndex(s => s.id === (topic?.section.id || target || 'start')));
   const current = sections[index];
 
   useEffect(() => {
@@ -107,7 +112,8 @@ export default function GuidePage() {
           ) : (
             <>
               <h1 className="text-2xl font-black text-gray-100 mb-4">{current.title}</h1>
-              <article className="guide-content" dangerouslySetInnerHTML={{ __html: current.html }} />
+              {current === TEAM ? <TeamRoles titles={Object.fromEntries(content.map(s => [s.id, s.title]))} />
+                : <article className="guide-content" dangerouslySetInnerHTML={{ __html: current.html }} />}
               <div className="flex justify-between gap-3 mt-10 pt-5 border-t border-gray-800 text-sm font-semibold">
                 {prev ? <Link to={`#${prev.id}`} className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"><ChevronRight size={16} />{prev.title}</Link> : <span />}
                 {next && <Link to={`#${next.id}`} className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300">{next.title}<ChevronLeft size={16} /></Link>}
