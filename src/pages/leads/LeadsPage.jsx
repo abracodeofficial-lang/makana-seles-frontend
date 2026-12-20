@@ -75,6 +75,86 @@ const STAGE_COLOR        = { تواصل: 'gray', 'معلومات واستفسا�
 const APPLICANT_TYPES = ['مهتم', 'مشتري', 'مستأجر', 'وسيط', 'وكيل', 'مطور'];
 const APPLICANT_COLOR = { مهتم: 'gray', مشتري: 'green', مستأجر: 'teal', وسيط: 'purple', وكيل: 'blue', مطور: 'amber' };
 
+// رقم واتساب: الدولي (+) زي ما هو، والمحلي بياخد مفتاح السعودية
+const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return p.trim().startsWith('+') || d.startsWith('966') ? d : '966' + d.replace(/^0/, ''); };
+
+// كرت المهتم على الجوال: المهم ظاهر دايماً، والباقي لما ينفتح
+function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
+  const [open, setOpen] = useState(false);
+  const closed = lead.request_status === 'مغلق';
+  const codes  = (lead.properties || []).map(p => p.property_code).filter(Boolean);
+  const follow = !closed && lead.follow_up_date;
+  const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
+  const row = (label, value) => (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-xs text-gray-500 shrink-0">{label}</dt>
+      <dd className="text-sm text-gray-200 text-left min-w-0 break-words">{value || '—'}</dd>
+    </div>
+  );
+  return (
+    <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full p-3 text-start active:bg-gray-800/60">
+        <span className="flex items-center gap-2">
+          <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{lead.name || 'بدون اسم'}</span>
+          {lead.request_status && <Badge label={lead.request_status} color={STATUS_COLOR[lead.request_status]} />}
+          <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <span className="mt-1.5 flex items-center justify-between gap-2 text-sm text-gray-300">
+          {lead.phone ? <PhoneText value={lead.phone} /> : <span className="text-gray-500">بدون رقم</span>}
+          {lead.applicant_type && <Badge label={lead.applicant_type} color={APPLICANT_COLOR[lead.applicant_type]} />}
+        </span>
+        <span className="mt-2 grid grid-cols-2 gap-3 text-xs">
+          <span className="min-w-0">
+            <span className="block text-gray-500">الأوبريشن</span>
+            <span className="block truncate text-gray-200">{lead.operation_employee?.full_name || '—'}</span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-gray-500">كود العقار</span>
+            <span className="block truncate font-semibold text-blue-400">
+              {codes.length ? <bdi dir="ltr">{codes[0]}</bdi> : '—'}{codes.length > 1 && ` +${codes.length - 1}`}
+            </span>
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="border-t border-gray-700 px-3 pb-3">
+          <dl className="divide-y divide-gray-800">
+            {codes.length > 1 && row('كل العقارات', <bdi dir="ltr">{codes.join(', ')}</bdi>)}
+            {row('الأخصائي', lead.broker_employee?.full_name)}
+            {row('فئة العقار', lead.property_type?.name)}
+            {row('فئة السعر', lead.price_category && ltrNums(lead.price_category))}
+            {row('التصنيف', lead.classification && <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]} />)}
+            {row('المتابعة', follow && <span className="inline-flex items-center gap-2">{formatDate(lead.follow_up_date)} <FollowUpBadge date={lead.follow_up_date} /></span>)}
+            {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
+              onChange={v => onQuick({ request_status: v })} />)}
+            {row('حالة التحديث', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+              onChange={v => onQuick({ update_status: v, update_date: todayISO() })} />)}
+            {row('تاريخ التحديث', lead.update_date && formatDate(lead.update_date))}
+          </dl>
+          {lead.update_notes && (
+            <div className="border-t border-gray-800 py-2">
+              <p className="text-xs text-gray-500">آخر تحديث</p>
+              <p className="mt-1 text-sm text-gray-200 whitespace-pre-wrap break-words">{lead.update_notes}</p>
+            </div>
+          )}
+          <Btn onClick={onOpen} className="w-full h-11 justify-center mt-2">فتح صفحة المهتم</Btn>
+          {lead.phone && (
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <a href={`tel:${lead.phone}`} className={action}><Phone size={15} /> اتصال</a>
+              <a href={`https://wa.me/${waPhone(lead.phone)}`} target="_blank" rel="noopener noreferrer" className={action}><MessageCircle size={15} /> واتساب</a>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <button type="button" onClick={onEdit} className={action}><Pencil size={14} /> تعديل</button>
+            <button type="button" onClick={onDelete} className={`${action} text-red-400`}><Trash2 size={14} /> حذف</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function LeadsPage() {
   const qc = useQueryClient();
   const [tab, setTab]               = useState('leads');
@@ -111,7 +191,7 @@ export default function LeadsPage() {
 
   const { data: visitsData } = useQuery({
     queryKey: ['visits'],
-    queryFn: () => visitsApi.list().then(r => r.data),
+    queryFn: () => visitsApi.list({ upcoming: 1 }).then(r => r.data),
     enabled: tab === 'visits',
   });
 
@@ -317,7 +397,18 @@ export default function LeadsPage() {
         {/* Leads Table */}
         {tab === 'leads' && (
           <Card title="قائمة المهتمين">
-            {isLoading ? <Loading /> : (
+            {isLoading ? <Loading /> : (<>
+              {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
+              <div className="sm:hidden p-2.5 space-y-2.5">
+                {data?.data?.data?.map(lead => (
+                  <LeadMobileCard key={lead.id} lead={lead}
+                    onOpen={() => detail.open(lead.id)}
+                    onEdit={() => { setEditing(lead); setShowForm(true); }}
+                    onDelete={() => confirm('حذف المهتم؟') && deleteMut.mutate(lead.id)}
+                    onQuick={patch => quickMut.mutate({ id: lead.id, ...patch })} />
+                ))}
+              </div>
+              <div className="hidden sm:block">
               <Table headers={['اسم المهتم','الأوبريشن','صفة المتقدم','رقم التواصل','فئة العقار','فئة السعر','التصنيف','حالة الطلب','تاريخ المتابعة','حالة المتابعة','حالة التحديث','تاريخ التحديث','تحديث حالة الطلب','']}>
                 {data?.data?.data?.map(lead => {
                   const closed = lead.request_status === 'مغلق';
@@ -360,7 +451,8 @@ export default function LeadsPage() {
                   );
                 })}
               </Table>
-            )}
+              </div>
+            </>)}
             {!isLoading && data?.data?.data?.length === 0 && (
               <p className="text-center text-sm text-gray-500 py-10">لا يوجد مهتمين مطابقين</p>
             )}
@@ -392,6 +484,9 @@ export default function LeadsPage() {
                 </Tr>
               ))}
             </Table>
+            {visitsData?.data?.data?.length === 0 && (
+              <p className="text-center text-sm text-gray-500 py-10">ما في زيارات اليوم ولا قادمة</p>
+            )}
           </Card>
         )}
 
