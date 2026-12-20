@@ -120,6 +120,7 @@ export const employeesApi = {
   list:          (params)       => client.get('/employees', { params }),
   show:          (id)           => client.get(`/employees/${id}`),
   create:        (data)         => client.post('/employees', data),
+  quickSpecialist: (data)       => client.post('/employees/quick-specialist', data),
   update:        (id, data)     => client.put(`/employees/${id}`, data),
   suspend:       (id)           => client.patch(`/employees/${id}/suspend`),
   activate:      (id)           => client.patch(`/employees/${id}/activate`),

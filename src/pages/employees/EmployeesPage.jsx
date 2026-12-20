@@ -34,6 +34,8 @@ export default function EmployeesPage() {
   const qc = useQueryClient();
   const { can } = useAuthStore();
   const canEdit = can('employees', 'edit');
+  const canAdd  = can('employees', 'add');
+  const [showQuick, setShowQuick] = useState(false);
   const [search, setSearch]         = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -78,6 +80,11 @@ export default function EmployeesPage() {
                 onClick={() => confirm('إرسال إيميل ترحيبي لكل الموظفين اللي ما وصلهم بعد؟') && welcomeEmailsMut.mutate()}
                 loading={welcomeEmailsMut.isPending}>
                 <Mail size={16}/> إرسال إيميل ترحيبي
+              </Btn>
+            )}
+            {canAdd && (
+              <Btn variant="outline" onClick={() => setShowQuick(true)}>
+                <UserCheck size={16}/> أخصائي سريع
               </Btn>
             )}
             <Btn onClick={() => setShowWizard(true)}>
@@ -149,6 +156,12 @@ export default function EmployeesPage() {
         </Card>
       </div>
 
+      {showQuick && (
+        <QuickSpecialistModal
+          onClose={() => setShowQuick(false)}
+          onSaved={() => { qc.invalidateQueries(['employees']); qc.invalidateQueries(['employees-all']); setShowQuick(false); }}
+        />
+      )}
       {showWizard && (
         <EmployeeWizard
           hrLookup={hrLookup}
@@ -166,6 +179,39 @@ export default function EmployeesPage() {
         />
       )}
     </div>
+  );
+}
+
+// ── أخصائي بالاسم والجوال بس (بدون حساب دخول) ─────────────────
+function QuickSpecialistModal({ onClose, onSaved }) {
+  const [form, setForm] = useState({ full_name: '', phone: '' });
+  const mut = useMutation({
+    mutationFn: () => employeesApi.quickSpecialist(form),
+    onSuccess: () => { toast.success('تم إضافة الأخصائي'); onSaved(); },
+    onError: (err) => {
+      const errors = err.response?.data?.errors;
+      if (errors) Object.values(errors).flat().forEach(e => toast.error(e));
+      else toast.error(err.response?.data?.message || 'ما انضاف الأخصائي');
+    },
+  });
+  const save = () => {
+    if (!form.full_name.trim()) { toast.error('الاسم مطلوب'); return; }
+    if (!form.phone)            { toast.error('رقم الجوال مطلوب'); return; }
+    mut.mutate();
+  };
+  return (
+    <Modal open onClose={onClose} title="إضافة أخصائي سريع"
+      footer={<>
+        <Btn onClick={save} loading={mut.isPending}>حفظ</Btn>
+        <Btn variant="outline" onClick={onClose}>إلغاء</Btn>
+      </>}>
+      <div className="space-y-4">
+        <p className="text-xs text-gray-400">بيظهر بقائمة تسليم الطلبات وبأداء الفريق، بس ما بيقدر يدخل على النظام لحد ما تضيفله إيميل وكلمة مرور وصلاحيات من بروفايله.</p>
+        <Input label="الاسم *" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} />
+        <Input dir="ltr" label="رقم الجوال *" placeholder="05XXXXXXXX" value={form.phone}
+          onChange={e => setForm(f => ({ ...f, phone: e.target.value.replace(/\s/g, '') }))} />
+      </div>
+    </Modal>
   );
 }
 
@@ -374,9 +420,10 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
   const handleSaveInfo = async () => {
     if (!editForm.full_name?.trim())    { toast.error('الاسم الكامل مطلوب'); return; }
     if (!editForm.phone?.trim())        { toast.error('رقم الهاتف مطلوب'); return; }
-    if (!editForm.email?.trim())        { toast.error('البريد الإلكتروني مطلوب'); return; }
-    if (!editForm.marital_status)       { toast.error('الحالة الاجتماعية مطلوبة'); return; }
-    if (!editForm.address?.trim())      { toast.error('العنوان مطلوب'); return; }
+    // اللي انضاف بالاسم والجوال بس: باقي بياناته اختيارية لحد ما تتعبّى
+    if (emp.email && !editForm.email?.trim())        { toast.error('البريد الإلكتروني مطلوب'); return; }
+    if (emp.marital_status && !editForm.marital_status) { toast.error('الحالة الاجتماعية مطلوبة'); return; }
+    if (emp.address && !editForm.address?.trim())      { toast.error('العنوان مطلوب'); return; }
     setSaving(true);
     try {
       await employeesApi.update(id, editForm);
@@ -500,6 +547,7 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
                 <Input label="الاسم الكامل"       value={editForm.full_name || ''}   onChange={e => set('full_name', e.target.value)} />
                 <Input dir="ltr" label="رقم الهاتف"          value={editForm.phone || ''}       onChange={e => set('phone', e.target.value)} />
                 <Input dir="ltr" label="رقم الواتساب (لكود استعادة كلمة المرور)" placeholder="+9665XXXXXXXX" value={editForm.whatsapp || ''} onChange={e => set('whatsapp', e.target.value)} />
+                {!emp.national_id && <Input label="رقم الهوية" value={editForm.national_id || ''} onChange={e => set('national_id', e.target.value)} />}
                 <Input label="البريد الإلكتروني"   value={editForm.email || ''}       onChange={e => set('email', e.target.value)} type="email" />
                 <Select label="الحالة الاجتماعية *" value={editForm.marital_status || ''} onChange={e => set('marital_status', e.target.value)}
                   options={[{ value: '', label: 'اختر...' }, ...['أعزب','متزوج','مطلق','أرمل'].map(v => ({ value: v, label: v }))]} />

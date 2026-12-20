@@ -1250,7 +1250,10 @@ export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeN
   const setSpecialistId = setPicked;
   const options = [
     ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${e.full_name} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
-    ...employees.filter(e => !responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: e.full_name })),
+    // بعدهم المسجّلين كأخصائيين، وبعدين باقي الموظفين
+    ...employees.filter(e => !responsibleIds.includes(String(e.id)))
+      .sort((a, b) => (b.is_specialist ? 1 : 0) - (a.is_specialist ? 1 : 0))
+      .map(e => ({ value: String(e.id), label: e.is_specialist ? `${e.full_name} — أخصائي` : e.full_name })),
   ];
 
   const mut = useMutation({
