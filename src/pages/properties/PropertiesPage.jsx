@@ -12,6 +12,7 @@ import {
   PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, StatCard, Card, Modal, Input, Select,
   Textarea, Loading, ErrorMsg, InfoRow, Avatar,
   Table, Tr, Td, CountBox, BoxSection, FilterPanel,
+  InlineSelect,
 } from '../../components/ui';
 import { RichText } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
@@ -104,6 +105,12 @@ export default function PropertiesPage() {
   const readyMut = useMutation({
     mutationFn: propertiesApi.markReady,
     onSuccess: () => { toast.success('تم تحويل العقار لجاهز للنشر'); qc.invalidateQueries({ queryKey: ['properties'] }); },
+  });
+
+  // تغيير الحالة مباشرة من الكرت
+  const statusMut = useMutation({
+    mutationFn: ({ id, status }) => propertiesApi.update(id, { status }),
+    onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['properties'] }); },
   });
 
   const deleteMut = useMutation({
@@ -262,7 +269,8 @@ export default function PropertiesPage() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <Badge label={prop.property_type?.name || '—'} color="blue" />
-                      <Badge label={prop.status} color={STATUS_COLOR[prop.status]} />
+                      <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canWrite}
+                        onChange={v => statusMut.mutateAsync({ id: prop.id, status: v })} />
                       {prop.is_verified && <Badge label="محقق" color="green" />}
                     </div>
                     <h3 className="font-bold text-gray-100 text-sm">{prop.name}</h3>

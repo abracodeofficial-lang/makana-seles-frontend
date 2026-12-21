@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, DateField,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, DateField, InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
@@ -36,25 +36,10 @@ const followUpStatus = (date) => {
 };
 
 const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal', 'اقتراحات أخرى': 'gray' };
-const BADGE_SELECT_COLORS = {
-  green: 'bg-green-500/15 text-green-400', red: 'bg-red-500/15 text-red-400', amber: 'bg-amber-500/15 text-amber-400',
-  blue: 'bg-blue-500/15 text-blue-400', purple: 'bg-purple-500/15 text-purple-400', teal: 'bg-teal-500/15 text-teal-400',
-  gray: 'bg-gray-500/15 text-gray-400',
-};
 
 // ليبل ملوّن فيه سهم — قائمة منسدلة لتغيير القيمة من الجدول مباشرة
-function BadgeSelect({ value, options, colors, onChange }) {
-  const cls = BADGE_SELECT_COLORS[colors[value]] || BADGE_SELECT_COLORS.gray;
-  return (
-    <div className="relative inline-flex" onClick={e => e.stopPropagation()}>
-      <select value={value || ''} onChange={e => e.target.value && e.target.value !== value && onChange(e.target.value)}
-        className={`appearance-none cursor-pointer rounded-full ps-2.5 pe-6 py-0.5 text-xs font-semibold border-0 outline-none focus:ring-1 focus:ring-blue-500/50 ${cls}`}>
-        {!value && <option value="">—</option>}
-        {options.map(o => <option key={o} value={o} className="bg-gray-900 text-gray-200">{o}</option>)}
-      </select>
-      <ChevronDown size={12} className={`pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 ${cls.split(' ')[1]}`} />
-    </div>
-  );
+function BadgeSelect(props) {
+  return <InlineSelect {...props} />;
 }
 
 // "بين 4-10M" بالعربي بتنعرض "10M-4" — نعزل المقطع الرقمي كنص LTR
@@ -126,6 +111,8 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
             {row('فئة السعر', lead.price_category && ltrNums(lead.price_category))}
             {row('التصنيف', lead.classification && <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]} />)}
             {row('المتابعة', follow && <span className="inline-flex items-center gap-2">{formatDate(lead.follow_up_date)} <FollowUpBadge date={lead.follow_up_date} /></span>)}
+            {row('صفة المتقدم', <BadgeSelect label="صفة المتقدم" value={lead.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
+              onChange={v => onQuick({ applicant_type: v })} />)}
             {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
               onChange={v => onQuick({ request_status: v })} />)}
             {row('حالة التحديث', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
@@ -203,7 +190,7 @@ export default function LeadsPage() {
   // تعديل سريع من الجدول (حالة الطلب / حالة التحديث)
   const quickMut = useMutation({
     mutationFn: ({ id, ...data }) => leadsApi.update(id, data),
-    onSuccess: () => { toast.success('تم التحديث'); qc.invalidateQueries(['leads']); },
+    onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['leads'] }); },
   });
 
   const stats        = data?.stats         || {};
@@ -413,7 +400,7 @@ export default function LeadsPage() {
                     onOpen={() => detail.open(lead.id)}
                     onEdit={() => { setEditing(lead); setShowForm(true); }}
                     onDelete={() => confirm('حذف المهتم؟') && deleteMut.mutate(lead.id)}
-                    onQuick={patch => quickMut.mutate({ id: lead.id, ...patch })} />
+                    onQuick={patch => quickMut.mutateAsync({ id: lead.id, ...patch })} />
                 ))}
               </div>
               <div className="hidden sm:block">
@@ -425,20 +412,23 @@ export default function LeadsPage() {
                   <Tr key={lead.id} onClick={() => detail.open(lead.id)}>
                     <Td className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>
                     <Td className="text-xs">{lead.operation_employee?.full_name || dash}</Td>
-                    <Td className="text-xs">{lead.applicant_type || dash}</Td>
+                    <Td>
+                      <BadgeSelect label="صفة المتقدم" value={lead.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
+                        onChange={v => quickMut.mutateAsync({ id: lead.id, applicant_type: v })} />
+                    </Td>
                     <Td className="text-gray-400"><PhoneText value={lead.phone} /></Td>
                     <Td className="text-xs">{lead.property_type?.name || dash}</Td>
                     <Td className="text-xs whitespace-nowrap">{lead.price_category ? ltrNums(lead.price_category) : dash}</Td>
                     <Td>{lead.classification ? <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]}/> : dash}</Td>
                     <Td>
                       <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
-                        onChange={v => quickMut.mutate({ id: lead.id, request_status: v })} />
+                        onChange={v => quickMut.mutateAsync({ id: lead.id, request_status: v })} />
                     </Td>
                     <Td className="text-xs whitespace-nowrap">{!closed && lead.follow_up_date ? formatDate(lead.follow_up_date) : dash}</Td>
                     <Td>{!closed && lead.follow_up_date ? <FollowUpBadge date={lead.follow_up_date} /> : dash}</Td>
                     <Td>
                       <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
-                        onChange={v => quickMut.mutate({ id: lead.id, update_status: v, update_date: todayISO() })} />
+                        onChange={v => quickMut.mutateAsync({ id: lead.id, update_status: v, update_date: todayISO() })} />
                     </Td>
                     <Td className="text-xs whitespace-nowrap">{lead.update_date ? formatDate(lead.update_date) : dash}</Td>
                     <Td className="text-xs max-w-[220px]">
@@ -1263,12 +1253,12 @@ export function LeadDetail({ id, onClose, nav }) {
 
   useNavKeys(nav, showVisitForm);
 
-  const invalidate = () => { qc.invalidateQueries(['lead', id]); qc.invalidateQueries(['leads']); };
+  const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: ['lead', id] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
 
   // تعديل مباشر من التفاصيل: الاسم، الصفة، حالة التحديث
   const editMut = useMutation({
     mutationFn: (data) => leadsApi.update(id, data),
-    onSuccess: () => { toast.success('تم الحفظ'); invalidate(); },
+    onSuccess: () => { toast.success('تم الحفظ'); return invalidate(); },
     onError: showErrors,
   });
 
@@ -1308,7 +1298,7 @@ export function LeadDetail({ id, onClose, nav }) {
       </div>
       <InfoRow label="صفة المتقدم"     value={
         <BadgeSelect value={l.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
-          onChange={applicant_type => editMut.mutate({ applicant_type })} />} />
+          onChange={applicant_type => editMut.mutateAsync({ applicant_type })} />} />
       <InfoRow label="المصدر"          value={l.source} />
       <InfoRow label="الميزانية"       value={l.budget ? `${Number(l.budget).toLocaleString('en-US')} ريال` : '—'} valueClass="text-blue-400" />
       <InfoRow label="هدف الشراء"     value={l.purchase_goal} />
@@ -1317,7 +1307,7 @@ export function LeadDetail({ id, onClose, nav }) {
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
           <BadgeSelect value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
-            onChange={update_status => editMut.mutate({ update_status })} />
+            onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       <LeadRequests key={l.id} lead={l} onChanged={invalidate} />
 

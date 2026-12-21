@@ -21,6 +21,42 @@ export function Btn({ children, variant = 'primary', size = 'md', loading, class
   );
 }
 
+// قائمة منسدلة بشكل ليبل ملوّن — للتعديل المباشر من الجداول والكروت.
+// onChange لازم يرجّع promise: القيمة الجديدة بتظهر فوراً مع دوّارة، وإذا فشل الحفظ بترجع القديمة.
+// options: نصوص أو { value, label }. بدون صلاحية (disabled) بيظهر ليبل عادي
+const SELECT_COLORS = {
+  green: 'bg-green-500/15 text-green-400', red: 'bg-red-500/15 text-red-400', amber: 'bg-amber-500/15 text-amber-400',
+  blue: 'bg-blue-500/15 text-blue-400', purple: 'bg-purple-500/15 text-purple-400', teal: 'bg-teal-500/15 text-teal-400',
+  gray: 'bg-gray-500/15 text-gray-400',
+};
+export function InlineSelect({ value, options, colors = {}, onChange, disabled, label, emptyLabel = '—', allowEmpty }) {
+  const [pending, setPending] = useState(null);
+  const opts  = options.map(o => (typeof o === 'object' ? o : { value: o, label: o }));
+  const shown = pending ?? value ?? '';
+  const text  = opts.find(o => String(o.value) === String(shown))?.label ?? (shown || emptyLabel);
+  const cls   = SELECT_COLORS[colors[shown]] || SELECT_COLORS.gray;
+  if (disabled) return shown ? <Badge label={text} color={colors[shown] || 'gray'} /> : <span className="text-gray-600 text-xs">{emptyLabel}</span>;
+
+  const change = async (e) => {
+    const v = e.target.value;
+    if (String(v) === String(value ?? '')) return;
+    setPending(v);
+    try { await onChange(v === '' ? null : v); } catch { /* الرسالة بتطلع من client */ } finally { setPending(null); }
+  };
+  return (
+    <span className="relative inline-flex max-w-full" onClick={e => e.stopPropagation()}>
+      <select value={shown} onChange={change} disabled={pending !== null} aria-label={label} title={label ? `تغيير ${label}` : undefined}
+        className={`appearance-none cursor-pointer max-w-full truncate rounded-full ps-3 pe-7 py-1 text-xs font-semibold border-0 outline-none focus:ring-2 focus:ring-blue-500/50 disabled:cursor-wait ${cls}`}>
+        {(allowEmpty || !shown) && <option value="">{emptyLabel}</option>}
+        {opts.map(o => <option key={o.value} value={o.value} className="bg-gray-900 text-gray-200">{o.label}</option>)}
+      </select>
+      {pending !== null
+        ? <Loader2 size={12} className={`pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 animate-spin ${cls.split(' ')[1]}`} />
+        : <ChevronDown size={12} className={`pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 ${cls.split(' ')[1]}`} />}
+    </span>
+  );
+}
+
 export function Badge({ label, color = 'blue' }) {
   const colors = {
     green:  'bg-green-500/15 text-green-400',

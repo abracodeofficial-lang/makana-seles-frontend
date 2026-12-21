@@ -6,10 +6,12 @@ import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav'
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
 import { ownersApi, operationAssignmentsApi } from '../../api/services';
+import useAuthStore from '../../store/authStore';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, CountBox, FilterPanel, BoxSection,
+  InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Building2, Users, Star, MessageCircle, X, Download, CheckCircle, ShieldCheck, Compass, Banknote } from 'lucide-react';
 
@@ -20,6 +22,9 @@ const DIRECTIONS = ['شمالية','جنوبية','شرقية','غربية','ش�
 
 const STATUS_COLOR = { تم: 'green', لا: 'gray', جاري: 'amber', ملغي: 'red' };
 const TYPE_COLOR   = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
+const OWNER_TYPES  = Object.keys(TYPE_COLOR);
+const DEAL_STATUSES = ['لا', 'جاري', 'تم', 'ملغي'];
+const GROUPS = [{ value: 'A', label: 'المجموعة A' }, { value: 'B', label: 'المجموعة B' }, { value: 'C', label: 'المجموعة C' }];
 
 export default function OwnersPage() {
   const qc = useQueryClient();
@@ -60,6 +65,13 @@ export default function OwnersPage() {
   const activeFilters = FILTER_KEYS.filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
+
+  // تعديل مباشر من الجدول (الصفة / الحصرية / المجموعة)
+  const canEdit = useAuthStore(s => s.can)('owners', 'edit');
+  const quickMut = useMutation({
+    mutationFn: ({ id, ...data }) => ownersApi.update(id, data),
+    onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['owners'] }); },
+  });
 
   const deleteMut = useMutation({
     mutationFn: ownersApi.delete,
@@ -222,7 +234,10 @@ export default function OwnersPage() {
                     </div>
                   </div>
                 </Td>
-                <Td><Badge label={owner.type} color={TYPE_COLOR[owner.type] || 'gray'} /></Td>
+                <Td>
+                  <InlineSelect label="الصفة" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
+                    onChange={v => quickMut.mutateAsync({ id: owner.id, type: v })} />
+                </Td>
                 <Td className="text-gray-400"><PhoneText value={owner.phone} /></Td>
                 <Td>
                   <button onClick={e => { e.stopPropagation(); setShowProps(owner.id); }}
@@ -230,8 +245,14 @@ export default function OwnersPage() {
                     <Building2 size={13}/> {owner.properties_count}
                   </button>
                 </Td>
-                <Td><Badge label={owner.exclusive_status} color={STATUS_COLOR[owner.exclusive_status]}/></Td>
-                <Td>{owner.group ? <Badge label={`المجموعة ${owner.group}`} color="purple"/> : '—'}</Td>
+                <Td>
+                  <InlineSelect label="الحصرية" value={owner.exclusive_status} options={DEAL_STATUSES} colors={STATUS_COLOR} disabled={!canEdit}
+                    onChange={v => quickMut.mutateAsync({ id: owner.id, exclusive_status: v })} />
+                </Td>
+                <Td>
+                  <InlineSelect label="المجموعة" value={owner.group} options={GROUPS} colors={{ A: 'purple', B: 'purple', C: 'purple' }} disabled={!canEdit}
+                    allowEmpty emptyLabel="بدون مجموعة" onChange={v => quickMut.mutateAsync({ id: owner.id, group: v })} />
+                </Td>
                 <Td>
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                     <Btn size="sm" variant="ghost" onClick={() => { setEditing(owner); setShowForm(true); }}>
