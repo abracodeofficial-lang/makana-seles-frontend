@@ -79,14 +79,17 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
   return (
     <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full p-3 text-start active:bg-gray-800/60">
+        {/* الاسم والسهم، تحتهم الرقم وجنبه الليبلات مع بعض */}
         <span className="flex items-center gap-2">
           <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{lead.name || 'بدون اسم'}</span>
-          {lead.request_status && <Badge label={lead.request_status} color={STATUS_COLOR[lead.request_status]} />}
           <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
-        <span className="mt-1.5 flex items-center justify-between gap-2 text-sm text-gray-300">
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
           {lead.phone ? <PhoneText value={lead.phone} /> : <span className="text-gray-500">بدون رقم</span>}
-          {lead.applicant_type && <Badge label={lead.applicant_type} color={APPLICANT_COLOR[lead.applicant_type]} />}
+          <span className="ms-auto flex items-center gap-1.5">
+            {lead.request_status && <Badge label={lead.request_status} color={STATUS_COLOR[lead.request_status]} />}
+            {lead.applicant_type && <Badge label={lead.applicant_type} color={APPLICANT_COLOR[lead.applicant_type]} />}
+          </span>
         </span>
         <span className="mt-2 grid grid-cols-2 gap-3 text-xs">
           <span className="min-w-0">
