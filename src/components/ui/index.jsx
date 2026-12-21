@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useState, useRef, useLayoutEffect } from 'react';
-import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3 } from 'lucide-react';
+import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3, Check } from 'lucide-react';
 import { DateField } from './DateField';
 export { DateField };
 
@@ -442,19 +442,35 @@ export function InfoRow({ label, value, valueClass = '' }) {
 }
 
 // شريحة عدّاد قابلة للضغط (فلتر): الاسم + العدد. الأصفار باهتة وبتنزل لآخر السطر
-export function CountBox({ label, count, active, onClick }) {
+// ألوان شرائح العدّ — كلاسات كاملة حتى Tailwind يلقطها. الألوان بتنقلب لحالها بالوضع الفاتح
+const COUNT_TONES = {
+  blue:   { on: 'bg-blue-500/10 border-blue-500/40 hover:bg-blue-500/20',     num: 'bg-blue-500/25 text-blue-300',     act: 'bg-blue-600 border-blue-600 ring-blue-500/40' },
+  green:  { on: 'bg-green-500/10 border-green-500/40 hover:bg-green-500/20',   num: 'bg-green-500/25 text-green-300',   act: 'bg-green-600 border-green-600 ring-green-500/40' },
+  amber:  { on: 'bg-amber-500/10 border-amber-500/40 hover:bg-amber-500/20',   num: 'bg-amber-500/25 text-amber-300',   act: 'bg-amber-600 border-amber-600 ring-amber-500/40' },
+  red:    { on: 'bg-red-500/10 border-red-500/40 hover:bg-red-500/20',         num: 'bg-red-500/25 text-red-300',       act: 'bg-red-600 border-red-600 ring-red-500/40' },
+  purple: { on: 'bg-purple-500/10 border-purple-500/40 hover:bg-purple-500/20', num: 'bg-purple-500/25 text-purple-300', act: 'bg-purple-600 border-purple-600 ring-purple-500/40' },
+  teal:   { on: 'bg-teal-500/10 border-teal-500/40 hover:bg-teal-500/20',      num: 'bg-teal-500/25 text-teal-300',     act: 'bg-teal-600 border-teal-600 ring-teal-500/40' },
+  gray:   { on: 'bg-gray-500/10 border-gray-500/40 hover:bg-gray-500/20',      num: 'bg-gray-500/25 text-gray-200',     act: 'bg-gray-600 border-gray-600 ring-gray-500/40' },
+};
+
+// شريحة عدّ: اللي إلها عدد ملوّنة وواضحة، الصفر باهتة وآخر السطر، والمختارة لون كامل مع علامة صح
+export function CountBox({ label, count, active, onClick, color = 'blue' }) {
   const empty = count === 0 && !active;
+  const t = COUNT_TONES[color] || COUNT_TONES.blue;
   return (
-    <button type="button" onClick={onClick} style={{ order: empty ? 1 : 0 }}
+    <button type="button" onClick={onClick} aria-pressed={!!active} style={{ order: empty ? 1 : 0 }}
+      title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض هالمهتمين بس'}
       className={`inline-flex items-center gap-2 rounded-full border ps-3 pe-1.5 py-1 text-sm transition-all max-w-full
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
         ${active
-          ? 'bg-blue-500 border-blue-500 text-white shadow-sm'
+          ? `${t.act} text-white font-bold shadow-md ring-4`
           : empty
-            ? 'border-gray-800 text-gray-500 hover:border-gray-600'
-            : 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500/60'}`}>
+            ? 'border-dashed border-gray-700 text-gray-500 hover:text-gray-300'
+            : `${t.on} text-gray-100 font-semibold`}`}>
+      {active && <Check size={14} strokeWidth={3} className="shrink-0 -ms-0.5" />}
       <span className="truncate">{label}</span>
-      <span className={`min-w-[1.6rem] text-center rounded-full px-1.5 py-0.5 text-xs font-bold
-        ${active ? 'bg-white/25 text-white' : empty ? 'text-gray-500' : 'bg-gray-950/60 text-blue-400'}`}>
+      <span className={`min-w-[1.75rem] text-center rounded-full px-1.5 py-0.5 text-xs font-black tabular-nums
+        ${active ? 'bg-white/25 text-white' : empty ? 'text-gray-500' : t.num}`}>
         {count}
       </span>
     </button>
@@ -466,7 +482,7 @@ export function CountBox({ label, count, active, onClick }) {
 export function BoxSection({ icon, title, children, plain }) {
   return (
     <div className={`${plain ? 'py-3' : 'bg-gray-900/40 border border-gray-800 rounded-xl px-3 py-2.5'} flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3`}>
-      <p className="text-xs font-semibold text-gray-400 flex items-center gap-1.5 sm:w-28 shrink-0">{icon} {title}</p>
+      <p className="text-xs font-bold text-gray-300 flex items-center gap-1.5 sm:w-28 shrink-0">{icon} {title}</p>
       <div className="flex flex-wrap gap-2 min-w-0">{children}</div>
     </div>
   );

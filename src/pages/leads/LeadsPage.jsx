@@ -311,51 +311,51 @@ export default function LeadsPage() {
           <BoxSection plain icon={<CircleDot size={13}/>} title="حسب الحالة">
             {byStatus.map(s => (
               <CountBox key={s.label} label={s.label} count={s.count}
-                active={filters.request_status === s.label} onClick={() => toggleF('request_status', s.label)} />
+                color={STATUS_COLOR[s.label]} active={filters.request_status === s.label} onClick={() => toggleF('request_status', s.label)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<Calendar size={13}/>} title="حسب حالة المتابعة">
             {byFollowUp.map(s => (
               <CountBox key={s.label} label={s.label} count={s.count}
-                active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
+                color={FOLLOW_COLOR[s.label]} active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<UserCheck size={13}/>} title="حسب الأوبريشن">
             {byOperation.length === 0 && <p className="text-xs text-gray-600 col-span-full">لا يوجد موظفين أوبريشن</p>}
             {byOperation.map(e => (
               <CountBox key={e.id} label={e.label} count={e.count}
-                active={String(filters.employee_id) === String(e.id)} onClick={() => toggleF('employee_id', e.id)} />
+                color="blue" active={String(filters.employee_id) === String(e.id)} onClick={() => toggleF('employee_id', e.id)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<Users size={13}/>} title="حسب الأخصائيين">
             {bySpecialist.length === 0 && <p className="text-xs text-gray-600 col-span-full">ما في مهتمين انحوّلوا لأخصائي لهلق</p>}
             {bySpecialist.map(e => (
               <CountBox key={e.id} label={e.label} count={e.count}
-                active={String(filters.specialist_id) === String(e.id)} onClick={() => toggleF('specialist_id', e.id)} />
+                color="purple" active={String(filters.specialist_id) === String(e.id)} onClick={() => toggleF('specialist_id', e.id)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<UserCheck size={13}/>} title="حسب صفة المتقدم">
             {byApplicant.map(a => (
               <CountBox key={a.label} label={a.label} count={a.count}
-                active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
+                color={APPLICANT_COLOR[a.label]} active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<Banknote size={13}/>} title="حسب الميزانية">
             {byBudget.map(b => (
               <CountBox key={b.label} label={b.label} count={b.count}
-                active={filters.price_category === b.label} onClick={() => toggleF('price_category', b.label)} />
+                color="teal" active={filters.price_category === b.label} onClick={() => toggleF('price_category', b.label)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<Home size={13}/>} title="حسب النوع">
             {byType.map(t => (
               <CountBox key={t.id} label={t.label} count={t.count}
-                active={String(filters.property_type_id) === String(t.id)} onClick={() => toggleF('property_type_id', t.id)} />
+                color="amber" active={String(filters.property_type_id) === String(t.id)} onClick={() => toggleF('property_type_id', t.id)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
             {byDirection.map(d => (
               <CountBox key={d.label} label={d.label} count={d.count}
-                active={filters.direction === d.label} onClick={() => toggleF('direction', d.label)} />
+                color="teal" active={filters.direction === d.label} onClick={() => toggleF('direction', d.label)} />
             ))}
           </BoxSection>
 
