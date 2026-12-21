@@ -10,7 +10,7 @@ import useAuthStore from '../../store/authStore';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, CountBox, FilterPanel, BoxSection,
+  Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel,
   InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Building2, Users, Star, MessageCircle, X, Download, CheckCircle, ShieldCheck, Compass, Banknote } from 'lucide-react';
@@ -83,6 +83,17 @@ export default function OwnersPage() {
   const byPropertyType = data?.by_property_type || [];
   const byDirection    = data?.by_direction     || [];
   const byPrice        = data?.by_price         || [];
+
+  // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
+  const BREAKDOWN = [
+    ['type', 'الصفة'], ['property_type_id', 'النوع', () => byPropertyType],
+    ['price_range', 'السعر', () => byPrice.map(p => ({ id: p.value, label: p.label }))], ['direction', 'الاتجاه'],
+  ];
+  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
+    key: k, group, onClear: () => setF(k, ''),
+    label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
+  }));
+  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
 
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
@@ -169,38 +180,38 @@ export default function OwnersPage() {
             <StatCard label="العقارات المضافة رسمياً" value={stats.properties_verified} icon={<ShieldCheck size={18}/>} color="purple" />
           </div>
 
-          <BoxSection icon={<Building2 size={13}/>} title="أنواع العقارات" cols="lg:grid-cols-6">
-            {byPropertyType.map(t => (
-              <CountBox key={t.id} label={t.label} count={t.count}
-                active={String(filters.property_type_id) === String(t.id)}
-                onClick={() => toggleF('property_type_id', t.id)} />
-            ))}
-          </BoxSection>
-
-          <BoxSection icon={<Compass size={13}/>} title="اتجاهات العقارات" cols="2xl:grid-cols-8">
-            {byDirection.map(d => (
-              <CountBox key={d.label} label={d.label} count={d.count}
-                active={filters.direction === d.label}
-                onClick={() => toggleF('direction', d.label)} />
-            ))}
-          </BoxSection>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <BoxSection icon={<Banknote size={13}/>} title="أسعار العقارات" cols="sm:grid-cols-3" fixed>
-              {byPrice.map(p => (
-                <CountBox key={p.value} label={p.label} count={p.count}
-                  active={filters.price_range === p.value}
-                  onClick={() => toggleF('price_range', p.value)} />
-              ))}
-            </BoxSection>
-            <BoxSection icon={<Users size={13}/>} title={`نوع المالك (${stats.total ?? 0})`} cols="sm:grid-cols-3" fixed>
+          <BreakdownPanel title="توزيع الملاك" storageKey="owners-breakdown-open"
+            hint="الأعداد حسب صفة المالك ونوع العقار والسعر والاتجاه — اضغط لعرضها"
+            active={breakdownActive} onClearAll={clearBreakdown}>
+            <BoxSection plain icon={<Users size={13}/>} title={`حسب صفة المالك (${stats.total ?? 0})`}>
               {byOwnerType.map(t => (
                 <CountBox key={t.label} label={t.label} count={t.count}
-                  active={filters.type === t.label}
+                  color={TYPE_COLOR[t.label]} active={filters.type === t.label}
                   onClick={() => toggleF('type', t.label)} />
               ))}
             </BoxSection>
-          </div>
+            <BoxSection plain icon={<Building2 size={13}/>} title="حسب نوع العقار">
+              {byPropertyType.map(t => (
+                <CountBox key={t.id} label={t.label} count={t.count}
+                  color="amber" active={String(filters.property_type_id) === String(t.id)}
+                  onClick={() => toggleF('property_type_id', t.id)} />
+              ))}
+            </BoxSection>
+            <BoxSection plain icon={<Banknote size={13}/>} title="حسب السعر">
+              {byPrice.map(p => (
+                <CountBox key={p.value} label={p.label} count={p.count}
+                  color="teal" active={filters.price_range === p.value}
+                  onClick={() => toggleF('price_range', p.value)} />
+              ))}
+            </BoxSection>
+            <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
+              {byDirection.map(d => (
+                <CountBox key={d.label} label={d.label} count={d.count}
+                  color="teal" active={filters.direction === d.label}
+                  onClick={() => toggleF('direction', d.label)} />
+              ))}
+            </BoxSection>
+          </BreakdownPanel>
         </div>
 
         {/* ③ الفلاتر */}

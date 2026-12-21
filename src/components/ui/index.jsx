@@ -459,7 +459,7 @@ export function CountBox({ label, count, active, onClick, color = 'blue' }) {
   const t = COUNT_TONES[color] || COUNT_TONES.blue;
   return (
     <button type="button" onClick={onClick} aria-pressed={!!active} style={{ order: empty ? 1 : 0 }}
-      title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض هالمهتمين بس'}
+      title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط للفلترة على هالقيمة'}
       className={`inline-flex items-center gap-2 rounded-full border ps-3 pe-1.5 py-1 text-sm transition-all max-w-full
         focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
         ${active

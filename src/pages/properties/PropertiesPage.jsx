@@ -11,7 +11,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, StatCard, Card, Modal, Input, Select,
   Textarea, Loading, ErrorMsg, InfoRow, Avatar,
-  Table, Tr, Td, CountBox, BoxSection, FilterPanel,
+  Table, Tr, Td, CountBox, BoxSection, BreakdownPanel, FilterPanel,
   InlineSelect,
 } from '../../components/ui';
 import { RichText } from '../../components/ui/RichText';
@@ -122,6 +122,14 @@ export default function PropertiesPage() {
   const byType      = data?.by_type      || [];
   const byDirection = data?.by_direction || [];
 
+  // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
+  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه']];
+  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
+    key: k, group, onClear: () => setF(k, ''),
+    label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
+  }));
+  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
+
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
     setExporting(true);
@@ -212,22 +220,24 @@ export default function PropertiesPage() {
             <StatCard label="المتاحة"                  value={stats.available} icon={<CheckCircle size={18}/>} color="green" />
           </div>
 
-          <div className="space-y-2">
-            <BoxSection icon={<Building2 size={13}/>} title="أنواع العقارات">
+          <BreakdownPanel title="توزيع العقارات" storageKey="properties-breakdown-open"
+            hint="الأعداد حسب نوع العقار والاتجاه — اضغط لعرضها"
+            active={breakdownActive} onClearAll={clearBreakdown}>
+            <BoxSection plain icon={<Building2 size={13}/>} title="حسب النوع">
               {byType.map(t => (
                 <CountBox key={t.id} label={t.label} count={t.count}
-                  active={String(filters.property_type_id) === String(t.id)}
+                  color="amber" active={String(filters.property_type_id) === String(t.id)}
                   onClick={() => toggleF('property_type_id', t.id)} />
               ))}
             </BoxSection>
-            <BoxSection icon={<Compass size={13}/>} title="الاتجاهات">
+            <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
               {byDirection.map(d => (
                 <CountBox key={d.label} label={d.label} count={d.count}
-                  active={filters.direction === d.label}
+                  color="teal" active={filters.direction === d.label}
                   onClick={() => toggleF('direction', d.label)} />
               ))}
             </BoxSection>
-          </div>
+          </BreakdownPanel>
         </div>
 
         {/* ③ الفلاتر */}
