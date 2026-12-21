@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, DateField,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, DateField,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
@@ -216,6 +216,18 @@ export default function LeadsPage() {
   const byApplicant  = data?.by_applicant  || APPLICANT_TYPES.map(label => ({ label, count: 0 }));
   const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
 
+  // الاختيارات الفعّالة من لوحة التوزيع — بتبيّن وهي مسكّرة
+  const BREAKDOWN = [
+    ['request_status', 'الحالة'], ['follow_up_status', 'المتابعة'], ['employee_id', 'الأوبريشن', () => byOperation],
+    ['specialist_id', 'الأخصائي', () => bySpecialist], ['applicant_type', 'الصفة'], ['price_category', 'الميزانية'],
+    ['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه'],
+  ];
+  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
+    key: k, group, onClear: () => setF(k, ''),
+    label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
+  }));
+  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
+
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
     setExporting(true);
@@ -296,75 +308,71 @@ export default function LeadsPage() {
         </div>
 
         {/* ② الداشبورد */}
-        <div className="space-y-4">
+        <div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard label="عدد العملاء"   value={stats.total}        icon={<Users size={18}/>}         color="blue" />
             <StatCard label="عملاء جادون"  value={stats.serious}      icon={<TrendingUp size={18}/>}    color="green" />
             <StatCard label="زيارات اليوم" value={stats.today_visits} icon={<Calendar size={18}/>}      color="amber" />
             <StatCard label="استفسارات"    value={stats.inquiries}    icon={<MessageSquare size={18}/>} color="purple" />
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <BoxSection icon={<Banknote size={13}/>} title="حسب الميزانية" cols="sm:grid-cols-3" fixed>
-              {byBudget.map(b => (
-                <CountBox key={b.label} label={b.label} count={b.count}
-                  active={filters.price_category === b.label} onClick={() => toggleF('price_category', b.label)} />
-              ))}
-            </BoxSection>
-            <BoxSection icon={<CircleDot size={13}/>} title="حسب الحالة" cols="sm:grid-cols-3" fixed>
-              {byStatus.map(s => (
-                <CountBox key={s.label} label={s.label} count={s.count}
-                  active={filters.request_status === s.label} onClick={() => toggleF('request_status', s.label)} />
-              ))}
-            </BoxSection>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <BoxSection icon={<Calendar size={13}/>} title="حسب حالة المتابعة" cols="sm:grid-cols-3" fixed>
-              {byFollowUp.map(s => (
-                <CountBox key={s.label} label={s.label} count={s.count}
-                  active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
-              ))}
-            </BoxSection>
-            <BoxSection icon={<UserCheck size={13}/>} title="حسب صفة المتقدم" cols="sm:grid-cols-3" fixed>
-              {byApplicant.map(a => (
-                <CountBox key={a.label} label={a.label} count={a.count}
-                  active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
-              ))}
-            </BoxSection>
-          </div>
-
-          <BoxSection icon={<Home size={13}/>} title="حسب النوع" cols="lg:grid-cols-6">
+        {/* ②ب توزيع المهتمين — لوحة بتنفتح وبتتسكّر */}
+        <BreakdownPanel title="توزيع المهتمين" storageKey="leads-breakdown-open"
+          hint="الأعداد حسب الحالة والمتابعة والموظفين والنوع… — اضغط لعرضها"
+          active={breakdownActive} onClearAll={clearBreakdown}>
+          <BoxSection plain icon={<CircleDot size={13}/>} title="حسب الحالة">
+            {byStatus.map(s => (
+              <CountBox key={s.label} label={s.label} count={s.count}
+                active={filters.request_status === s.label} onClick={() => toggleF('request_status', s.label)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<Calendar size={13}/>} title="حسب حالة المتابعة">
+            {byFollowUp.map(s => (
+              <CountBox key={s.label} label={s.label} count={s.count}
+                active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<UserCheck size={13}/>} title="حسب الأوبريشن">
+            {byOperation.length === 0 && <p className="text-xs text-gray-600 col-span-full">لا يوجد موظفين أوبريشن</p>}
+            {byOperation.map(e => (
+              <CountBox key={e.id} label={e.label} count={e.count}
+                active={String(filters.employee_id) === String(e.id)} onClick={() => toggleF('employee_id', e.id)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<Users size={13}/>} title="حسب الأخصائيين">
+            {bySpecialist.length === 0 && <p className="text-xs text-gray-600 col-span-full">ما في مهتمين انحوّلوا لأخصائي لهلق</p>}
+            {bySpecialist.map(e => (
+              <CountBox key={e.id} label={e.label} count={e.count}
+                active={String(filters.specialist_id) === String(e.id)} onClick={() => toggleF('specialist_id', e.id)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<UserCheck size={13}/>} title="حسب صفة المتقدم">
+            {byApplicant.map(a => (
+              <CountBox key={a.label} label={a.label} count={a.count}
+                active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<Banknote size={13}/>} title="حسب الميزانية">
+            {byBudget.map(b => (
+              <CountBox key={b.label} label={b.label} count={b.count}
+                active={filters.price_category === b.label} onClick={() => toggleF('price_category', b.label)} />
+            ))}
+          </BoxSection>
+          <BoxSection plain icon={<Home size={13}/>} title="حسب النوع">
             {byType.map(t => (
               <CountBox key={t.id} label={t.label} count={t.count}
                 active={String(filters.property_type_id) === String(t.id)} onClick={() => toggleF('property_type_id', t.id)} />
             ))}
           </BoxSection>
-
-          <BoxSection icon={<Compass size={13}/>} title="حسب الاتجاه" cols="2xl:grid-cols-8">
+          <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
             {byDirection.map(d => (
               <CountBox key={d.label} label={d.label} count={d.count}
                 active={filters.direction === d.label} onClick={() => toggleF('direction', d.label)} />
             ))}
           </BoxSection>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <BoxSection icon={<UserCheck size={13}/>} title="حسب الأوبريشن" cols="sm:grid-cols-3" fixed>
-              {byOperation.length === 0 && <p className="text-xs text-gray-600 col-span-full">لا يوجد موظفين أوبريشن</p>}
-              {byOperation.map(e => (
-                <CountBox key={e.id} label={e.label} count={e.count}
-                  active={String(filters.employee_id) === String(e.id)} onClick={() => toggleF('employee_id', e.id)} />
-              ))}
-            </BoxSection>
-            <BoxSection icon={<Users size={13}/>} title="حسب الأخصائيين" cols="sm:grid-cols-3" fixed>
-              {bySpecialist.length === 0 && <p className="text-xs text-gray-600 col-span-full">ما في مهتمين انحوّلوا لأخصائي لهلق</p>}
-              {bySpecialist.map(e => (
-                <CountBox key={e.id} label={e.label} count={e.count}
-                  active={String(filters.specialist_id) === String(e.id)} onClick={() => toggleF('specialist_id', e.id)} />
-              ))}
-            </BoxSection>
-          </div>
-        </div>
+        </BreakdownPanel>
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>

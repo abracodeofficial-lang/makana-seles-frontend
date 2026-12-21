@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useState, useRef, useLayoutEffect } from 'react';
-import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3 } from 'lucide-react';
 import { DateField } from './DateField';
 export { DateField };
 
@@ -426,11 +426,53 @@ export function CountBox({ label, count, active, onClick }) {
 }
 
 // سطر شرائح: العنوان على اليمين والشرائح جنبه (على الموبايل العنوان فوق)
-export function BoxSection({ icon, title, children }) {
+// plain: بدون إطار — للاستخدام جوا BreakdownPanel
+export function BoxSection({ icon, title, children, plain }) {
   return (
-    <div className="bg-gray-900/40 border border-gray-800 rounded-xl px-3 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+    <div className={`${plain ? 'py-3' : 'bg-gray-900/40 border border-gray-800 rounded-xl px-3 py-2.5'} flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3`}>
       <p className="text-xs font-semibold text-gray-400 flex items-center gap-1.5 sm:w-28 shrink-0">{icon} {title}</p>
       <div className="flex flex-wrap gap-2 min-w-0">{children}</div>
+    </div>
+  );
+}
+
+// لوحة التوزيعات (البوكسات) — بتنفتح وبتتسكّر، والحالة بتنحفظ بالمتصفح.
+// وهي مسكّرة بتبيّن الاختيارات الفعّالة منها كشرائح بتنشال بضغطة
+export function BreakdownPanel({ title, hint, storageKey, active = [], onClearAll, children }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(storageKey) === '1'; } catch { return false; } });
+  const toggle = () => setOpen(o => { try { localStorage.setItem(storageKey, o ? '0' : '1'); } catch { /* ignore */ } return !o; });
+  const bodyId = `${storageKey}-body`;
+  return (
+    <div className="bg-gray-800 border border-gray-700 rounded-xl">
+      <div className="flex items-center gap-2 p-2">
+        <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
+          className="flex-1 min-w-0 flex items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-gray-700/40">
+          <BarChart3 size={18} className="shrink-0 text-blue-400" />
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2 text-sm font-bold text-gray-100">
+              {title}
+              {active.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] leading-none">{active.length}</span>}
+            </span>
+            {hint && <span className="block text-xs text-gray-500 mt-0.5">{open ? 'اضغط على أي رقم بيفلتر القائمة فيه' : hint}</span>}
+          </span>
+          <span className="hidden sm:inline text-xs font-semibold text-gray-400">{open ? 'إخفاء' : 'عرض'}</span>
+          <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {active.length > 0 && onClearAll && (
+          <Btn size="sm" variant="outline" onClick={onClearAll} className="shrink-0"><X size={13}/> <span className="hidden sm:inline">مسح الاختيار</span></Btn>
+        )}
+      </div>
+      {!open && active.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-4 pb-3">
+          {active.map(a => (
+            <button key={a.key} type="button" onClick={a.onClear} title="شيل هالفلتر"
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 text-blue-400 ps-3 pe-2 py-1 text-xs font-semibold hover:bg-blue-500/25">
+              <span className="text-gray-400 font-normal">{a.group}:</span> {a.label} <X size={12} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div id={bodyId} hidden={!open} className="border-t border-gray-700 px-4 divide-y divide-gray-700/60">{children}</div>
     </div>
   );
 }
