@@ -254,25 +254,22 @@ function useSections() {
 
 // جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
 const CLIENTS_STEP = 15;
-function ClientsTable({ rows, role, showOwner, onOpen }) {
+function ClientsTable({ rows, onOpen }) {
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   const dash = <span className="text-gray-600">—</span>;
-  // نفس ترتيب جدول المهتمين عند الإدارة. الموظف ما بيحتاج يشوف اسمه: الأوبريشن بيشوف الأخصائي، والأخصائي بيشوف الأوبريشن
-  const people = showOwner ? ['operation_employee', 'broker_employee'] : [role === 'specialist' ? 'operation_employee' : 'broker_employee'];
-  const headers = ['تاريخ الإضافة', ...people.map(k => k === 'operation_employee' ? 'الأوبريشن' : 'الأخصائي'),
-    'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب',
-    role === 'specialist' ? 'المرحلة' : 'حالة الأوبريشن', 'المتابعة الجاية'];
+  // نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي، بالقسمين
+  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'];
   return (
     <>
       <Table headers={headers}>
         {rows.slice(0, limit).map(r => {
-          const stage = role === 'specialist' ? r.specialist_stage : (r.handed_over ? 'سُلّمت للأخصائي' : r.operation_status);
           const l = r.lead || {};
           return (
             <Tr key={r.id} onClick={() => onOpen(r)}>
               <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
-              {people.map(k => <Td key={k} className="text-xs">{r[k]?.full_name || dash}</Td>)}
+              <Td className="text-xs">{r.operation_employee?.full_name || dash}</Td>
+              <Td className="text-xs">{r.broker_employee?.full_name || dash}</Td>
               <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
               <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
               <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
@@ -280,8 +277,6 @@ function ClientsTable({ rows, role, showOwner, onOpen }) {
               <Td className="text-xs">{r.property ? (r.property.property_code || r.property.trial_property_code || r.property.name) : dash}</Td>
               <Td className="text-xs">{l.classification ? <Badge label={l.classification} color={CLASS_COLOR[l.classification]} /> : dash}</Td>
               <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
-              <Td className="text-xs">{stage || dash}</Td>
-              <Td className="text-xs">{r.follow_up_date ? <Badge label={`${r.follow_up_state} · ${fmtDay(r.follow_up_date)}`} color={FOLLOW_COLOR[r.follow_up_state]} /> : dash}</Td>
             </Tr>
           );
         })}
@@ -484,7 +479,7 @@ export default function MyRequestsPage() {
                           ))}
                         </div>
                       )}
-                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} role={role} showOwner={showOwner} onOpen={r => setOpenLead(r.lead.id)} />
+                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
                     </div>
                   )}
               </SectionTab>
