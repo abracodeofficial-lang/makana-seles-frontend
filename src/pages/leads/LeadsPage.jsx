@@ -794,10 +794,6 @@ function FollowUpPicker({ value, onChange }) {
         })}
         <div className="w-36"><DateField value={value || ''} min={localISO(new Date())} onChange={e => onChange(e.target.value)}
           compact placeholder="تاريخ تاني" /></div>
-        <button type="button" onClick={() => onChange('')}
-          className={`px-2.5 py-1 rounded-lg text-xs border transition-colors ${!value ? 'bg-gray-700 border-gray-600 text-gray-200' : 'border-gray-700 text-gray-500 hover:border-gray-600'}`}>
-          بدون متابعة
-        </button>
       </div>
     </div>
   );
