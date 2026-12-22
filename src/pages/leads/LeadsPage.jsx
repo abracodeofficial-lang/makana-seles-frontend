@@ -152,7 +152,7 @@ const LEAD_COLUMNS = {
 };
 const REST_COLUMNS    = ['status', 'follow_date', 'follow_status', 'update_status', 'update_date', 'notes', 'actions'];
 const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', 'classification', ...REST_COLUMNS];
-const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'classification', 'price', ...REST_COLUMNS];
+const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'classification', 'status', 'actions'];
 
 export default function LeadsPage() {
   const qc = useQueryClient();
