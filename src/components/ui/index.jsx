@@ -1,5 +1,5 @@
 import { Children, cloneElement, isValidElement, useState, useRef, useLayoutEffect } from 'react';
-import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3, Check } from 'lucide-react';
+import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3, SlidersHorizontal, Check } from 'lucide-react';
 import { DateField } from './DateField';
 export { DateField };
 
@@ -565,23 +565,29 @@ export function BreakdownPanel({ title, hint, storageKey, active = [], onClearAl
   );
 }
 
-// صندوق الفلاتر — على الموبايل مسكّر افتراضياً (بيبيّن عدد الفلاتر الفعّالة)، وعلى الكمبيوتر دايماً مفتوح
+// صندوق الفلاتر — بينفتح وبيتسكّر بكل الشاشات، والحالة بتنحفظ لكل صفحة. وهو مسكّر بيبيّن عدد الفلاتر الفعّالة
 export function FilterPanel({ activeCount = 0, onClear, children }) {
-  const [open, setOpen] = useState(false);
+  const storageKey = `filters-open:${window.location.pathname}`;
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(storageKey) === '1'; } catch { return false; } });
+  const toggle = () => { try { localStorage.setItem(storageKey, open ? '0' : '1'); } catch { /* ignore */ } setOpen(!open); };
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => setOpen(o => !o)}
-          className="flex items-center gap-2 text-xs font-semibold text-gray-400 uppercase tracking-wide sm:cursor-default">
-          الفلاتر
-          {activeCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] leading-none">{activeCount}</span>}
-          <ChevronDown size={15} className={`sm:hidden transition-transform ${open ? 'rotate-180' : ''}`} />
+    <div className="bg-gray-800 border border-gray-700 rounded-xl">
+      <div className="flex items-center gap-2 p-2">
+        <button type="button" onClick={toggle} aria-expanded={open} aria-controls="filters-body"
+          className="flex-1 min-w-0 flex items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-gray-700/40">
+          <SlidersHorizontal size={18} className="shrink-0 text-blue-400" />
+          <span className="flex-1 min-w-0 flex items-center gap-2 text-sm font-bold text-gray-100">
+            الفلاتر
+            {activeCount > 0 && <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] leading-none">{activeCount}</span>}
+          </span>
+          <span className="hidden sm:inline text-xs font-semibold text-gray-400">{open ? 'إخفاء' : 'عرض'}</span>
+          <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {activeCount > 0 && onClear && (
-          <Btn size="sm" variant="outline" onClick={onClear}><X size={13}/> إلغاء الفلترة</Btn>
+          <Btn size="sm" variant="outline" onClick={onClear} className="shrink-0"><X size={13}/> إلغاء الفلترة</Btn>
         )}
       </div>
-      <div className={`${open ? 'block' : 'hidden'} sm:block mt-3`}>{children}</div>
+      <div id="filters-body" hidden={!open} className="border-t border-gray-700 p-4">{children}</div>
     </div>
   );
 }

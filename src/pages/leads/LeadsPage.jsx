@@ -316,7 +316,7 @@ export default function LeadsPage() {
             <span className="text-sm font-bold text-gray-300">عدد العملاء</span>
             <span className="text-2xl font-black tabular-nums text-blue-400">{stats.total ?? '—'}</span>
           </div>
-          <BreakdownPanel title="توزيع المهتمين" storageKey="leads-breakdown-open"
+          <BreakdownPanel title="داش بورد المهتمين" storageKey="leads-breakdown-open"
             hint="الميزانية، الاتجاه، النوع، الحالة، الموظفين، المتابعة والصفة — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
             <div className="grid grid-cols-2 md:grid-cols-4 min-[1700px]:grid-cols-8 gap-3 py-3">
