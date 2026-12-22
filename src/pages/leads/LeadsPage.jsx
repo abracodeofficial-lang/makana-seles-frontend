@@ -52,7 +52,6 @@ function FollowUpBadge({ date }) {
 const SOURCES = ['حراج','عقار','بيوت','ديل','موقع مكانة','مباشر','اتصال','تيك توك','سناب','تويتر','انستجرام','برودكاست','لوحة','يوتيوب','مجتمع','إعادة استهداف','سيتي سكيب','أخرى'];
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-const OPERATION_STATUSES = ['يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي'];
 const SPECIALIST_STAGES  = ['تواصل', 'معلومات واستفسارات', 'زيارة', 'إقناع', 'تفاوض', 'تفاهم', 'حجز'];
 const OP_STATUS_COLOR    = { 'يبغى تواصل هاتفي': 'gray', 'عنده استفسارات أكثر': 'blue', 'اهتمام مبدئي': 'amber' };
 const STAGE_COLOR        = { تواصل: 'gray', 'معلومات واستفسارات': 'blue', زيارة: 'purple', إقناع: 'amber', تفاوض: 'amber', تفاهم: 'teal', حجز: 'green' };
@@ -818,46 +817,20 @@ function ChannelPicker({ value, onChange }) {
 }
 
 // تحديث جديد — التاريخ والوقت والكاتب بينحفظوا تلقائي
-// ردود جاهزة: كبسة وحدة بتعبّي النص والقناة وموعد المتابعة (والموظف بيقدر يعدّل قبل الحفظ)
-const QUICK_NOTES = [
-  { label: 'ما رد',          body: 'اتصلت وما رد',                       channel: 'اتصال',  d: 1 },
-  { label: 'بعتله التفاصيل', body: 'بعتله تفاصيل العقار وبستنى رده',    channel: 'واتساب', d: 2 },
-  { label: 'بدو يفكر',       body: 'طلب وقت يفكر ويرجعلنا',              channel: 'اتصال',  d: 3 },
-  { label: 'حجزنا زيارة',    body: 'اتفقنا على زيارة للعقار',            channel: 'اتصال',  d: 1 },
-  { label: 'بدو عقار تاني',  body: 'مش مناسب إله، بدو عقار تاني: ',      channel: 'اتصال',  d: 3 },
-  { label: 'مش مهتم',        body: 'مش مهتم حالياً',                     channel: 'اتصال',  d: null },
-];
-
 export function AddUpdateForm({ requestId, onSaved }) {
   const [body, setBody]       = useState('');
   const [channel, setChannel] = useState('واتساب');
   const [follow, setFollow]   = useState(daysFromNow(2));
-  const [quick, setQuick]     = useState(null);
-  const pickQuick = (q) => {
-    setQuick(q.label);
-    setBody(q.body);
-    setChannel(q.channel);
-    setFollow(q.d ? daysFromNow(q.d) : '');
-  };
   const mut = useMutation({
     mutationFn: () => leadRequestsApi.addUpdate(requestId, { body, channel, next_follow_up_date: follow || null }),
-    onSuccess: () => { toast.success('تم حفظ التحديث'); setBody(''); setQuick(null); setFollow(daysFromNow(2)); onSaved(); },
+    onSuccess: () => { toast.success('تم حفظ التحديث'); setBody(''); setFollow(daysFromNow(2)); onSaved(); },
     onError: showErrors,
   });
   return (
     <div className="p-3 rounded-xl border border-dashed border-gray-600 space-y-2.5">
       <p className="text-xs font-semibold text-gray-300">+ تحديث جديد <span className="font-normal text-gray-500">— التاريخ والوقت واسمك بينحفظوا تلقائي</span></p>
-      <div className="flex flex-wrap gap-1.5">
-        {QUICK_NOTES.map(q => (
-          <button key={q.label} type="button" onClick={() => pickQuick(q)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors
-              ${quick === q.label ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300' : 'border-gray-600 text-gray-300 hover:border-gray-500'}`}>
-            {q.label}
-          </button>
-        ))}
-      </div>
       <ChannelPicker value={channel} onChange={setChannel} />
-      <Textarea rows={3} placeholder="اختار رد جاهز فوق، أو اكتب شو صار مع العميل" value={body} onChange={e => { setBody(e.target.value); if (!e.target.value) setQuick(null); }} />
+      <Textarea rows={3} placeholder="اكتب شو صار مع العميل" value={body} onChange={e => setBody(e.target.value)} />
       <FollowUpPicker value={follow} onChange={setFollow} />
       <div className="flex justify-end">
         <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } mut.mutate(); }}>
@@ -1049,46 +1022,25 @@ function RequestPanel({ lead, r, onChanged }) {
         </div>
       </div>
 
-      {/* الرحلة: أوبريشن ← أخصائي */}
-      <div className="p-3 bg-gray-800 rounded-xl">
-        {!r.broker_employee_id ? (
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold text-gray-400">حالة الأوبريشن</p>
-            <div className="flex flex-wrap gap-2">
-              {OPERATION_STATUSES.map(status => (
-                <button key={status} onClick={() => run.mutate({ fn: leadRequestsApi.operationStatus, data: { operation_status: status } })}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors
-                    ${r.operation_status === status ? 'bg-blue-500/15 border-blue-500 text-blue-300' : 'border-gray-700 text-gray-400 hover:border-gray-600'}`}>
-                  {status}
-                </button>
-              ))}
-            </div>
-            {!closed && (
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-700">
-                <p className="text-[11px] text-gray-500">العميل بده يلتقي بالأخصائي؟ بينتقل الطلب كامل مع كل تحديثاته.</p>
-                <Btn size="sm" onClick={() => setShowHandover(true)}><UserCheck size={13} /> تسليم للأخصائي</Btn>
-              </div>
-            )}
+      {/* مرحلة الأخصائي — بعد التسليم بس */}
+      {r.broker_employee_id && (
+        <div className="p-3 bg-gray-800 rounded-xl space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
+            <p className="text-[11px] text-gray-500">
+              سلّمه {r.handover_employee?.full_name || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
+              {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
+            </p>
           </div>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
-              <p className="text-[11px] text-gray-500">
-                سلّمه {r.handover_employee?.full_name || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
-                {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
-              </p>
+          <SpecialistStepper current={r.specialist_stage || 'تواصل'}
+            onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
+          {r.specialist_stage === 'حجز' && r.agreed_amount && (
+            <div className="p-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-300 font-semibold">
+              المبلغ المتفق عليه: {Number(r.agreed_amount).toLocaleString('en-US')} ريال
             </div>
-            <SpecialistStepper current={r.specialist_stage || 'تواصل'}
-              onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
-            {r.specialist_stage === 'حجز' && r.agreed_amount && (
-              <div className="p-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-300 font-semibold">
-                المبلغ المتفق عليه: {Number(r.agreed_amount).toLocaleString('en-US')} ريال
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* سجل التحديثات */}
       {closed
