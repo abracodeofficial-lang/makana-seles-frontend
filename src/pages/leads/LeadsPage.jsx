@@ -17,7 +17,7 @@ import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, Us
 const formatDate = (str) => {
   if (!str) return '—';
   const d = new Date(str);
-  return isNaN(d) ? str : d.toLocaleDateString('ar-SA-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
+  return isNaN(d) ? str : d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
 };
 
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
@@ -144,6 +144,16 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
   );
 }
 
+const LEAD_COLUMNS = {
+  created: 'تاريخ الإضافة', name: 'اسم المهتم', operation: 'الأوبريشن', applicant: 'صفة المتقدم', phone: 'رقم التواصل',
+  ptype: 'فئة العقار', code: 'كود العقار', price: 'فئة السعر', classification: 'التصنيف', status: 'حالة الطلب',
+  follow_date: 'تاريخ المتابعة', follow_status: 'حالة المتابعة', update_status: 'حالة التحديث', update_date: 'تاريخ التحديث',
+  notes: 'تحديث حالة الطلب', actions: '',
+};
+const REST_COLUMNS    = ['status', 'follow_date', 'follow_status', 'update_status', 'update_date', 'notes', 'actions'];
+const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', 'classification', ...REST_COLUMNS];
+const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'classification', 'price', ...REST_COLUMNS];
+
 export default function LeadsPage() {
   const qc = useQueryClient();
   const [tab, setTab]               = useState('leads');
@@ -167,6 +177,9 @@ export default function LeadsPage() {
     placeholderData: keepPreviousData,
   });
 
+  // الإدارة إلها ترتيب أعمدة خاص (مع تاريخ الإضافة وكود العقار)، وفريق المبيعات على الترتيب الأساسي
+  const { isAdmin, can } = useAuthStore();
+  const columns = isAdmin() || can('leads', 'approve') ? MANAGER_COLUMNS : SALES_COLUMNS;
   const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
 
   // أي تغيير بالفلاتر بيرجّع لأول صفحة
@@ -406,37 +419,37 @@ export default function LeadsPage() {
                 ))}
               </div>
               <div className="hidden sm:block">
-              <Table headers={['اسم المهتم','الأوبريشن','صفة المتقدم','رقم التواصل','فئة العقار','فئة السعر','التصنيف','حالة الطلب','تاريخ المتابعة','حالة المتابعة','حالة التحديث','تاريخ التحديث','تحديث حالة الطلب','']}>
+              <Table headers={columns.map(k => LEAD_COLUMNS[k])}>
                 {data?.data?.data?.map(lead => {
                   const closed = lead.request_status === 'مغلق';
+                  const codes  = (lead.properties || []).map(p => p.property_code).filter(Boolean);
                   const dash = <span className="text-gray-600 text-xs">—</span>;
-                  return (
-                  <Tr key={lead.id} onClick={() => detail.open(lead.id)}>
-                    <Td className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>
-                    <Td className="text-xs">{lead.operation_employee?.full_name || dash}</Td>
-                    <Td>
+                  const cells = {
+                    name: <Td key="name" className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>,
+                    operation: <Td key="operation" className="text-xs">{lead.operation_employee?.full_name || dash}</Td>,
+                    applicant: <Td key="applicant">
                       <BadgeSelect label="صفة المتقدم" value={lead.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, applicant_type: v })} />
-                    </Td>
-                    <Td className="text-gray-400"><PhoneText value={lead.phone} /></Td>
-                    <Td className="text-xs">{lead.property_type?.name || dash}</Td>
-                    <Td className="text-xs whitespace-nowrap">{lead.price_category ? ltrNums(lead.price_category) : dash}</Td>
-                    <Td>{lead.classification ? <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]}/> : dash}</Td>
-                    <Td>
+                    </Td>,
+                    phone: <Td key="phone" className="text-gray-400"><PhoneText value={lead.phone} /></Td>,
+                    ptype: <Td key="ptype" className="text-xs">{lead.property_type?.name || dash}</Td>,
+                    price: <Td key="price" className="text-xs whitespace-nowrap">{lead.price_category ? ltrNums(lead.price_category) : dash}</Td>,
+                    classification: <Td key="classification">{lead.classification ? <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]}/> : dash}</Td>,
+                    status: <Td key="status">
                       <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, request_status: v })} />
-                    </Td>
-                    <Td className="text-xs whitespace-nowrap">{!closed && lead.follow_up_date ? formatDate(lead.follow_up_date) : dash}</Td>
-                    <Td>{!closed && lead.follow_up_date ? <FollowUpBadge date={lead.follow_up_date} /> : dash}</Td>
-                    <Td>
+                    </Td>,
+                    follow_date: <Td key="follow_date" className="text-xs whitespace-nowrap">{!closed && lead.follow_up_date ? formatDate(lead.follow_up_date) : dash}</Td>,
+                    follow_status: <Td key="follow_status">{!closed && lead.follow_up_date ? <FollowUpBadge date={lead.follow_up_date} /> : dash}</Td>,
+                    update_status: <Td key="update_status">
                       <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, update_status: v, update_date: todayISO() })} />
-                    </Td>
-                    <Td className="text-xs whitespace-nowrap">{lead.update_date ? formatDate(lead.update_date) : dash}</Td>
-                    <Td className="text-xs max-w-[220px]">
+                    </Td>,
+                    update_date: <Td key="update_date" className="text-xs whitespace-nowrap">{lead.update_date ? formatDate(lead.update_date) : dash}</Td>,
+                    notes: <Td key="notes" className="text-xs max-w-[220px]">
                       {lead.update_notes ? <p className="truncate" title={lead.update_notes}>{lead.update_notes}</p> : dash}
-                    </Td>
-                    <Td>
+                    </Td>,
+                    actions: <Td key="actions">
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                         <Btn size="sm" variant="ghost" onClick={() => { setEditing(lead); setShowForm(true); }}>
                           <Pencil size={13}/>
@@ -446,9 +459,13 @@ export default function LeadsPage() {
                           <Trash2 size={13}/>
                         </Btn>
                       </div>
-                    </Td>
-                  </Tr>
-                  );
+                    </Td>,
+                    created: <Td key="created" className="text-xs whitespace-nowrap">{lead.created_at ? formatDate(lead.created_at) : dash}</Td>,
+                    code: <Td key="code" className="text-xs whitespace-nowrap">
+                      {codes.length ? <span title={codes.join('، ')}><span dir="ltr" className="font-mono">{codes[0]}</span>{codes.length > 1 && <span className="text-gray-500"> +{codes.length - 1}</span>}</span> : dash}
+                    </Td>,
+                  };
+                  return <Tr key={lead.id} onClick={() => detail.open(lead.id)}>{columns.map(k => cells[k])}</Tr>;
                 })}
               </Table>
               </div>
@@ -769,7 +786,7 @@ const daysFromNow = (n) => { const d = new Date(); d.setDate(d.getDate() + n); r
 const formatDateTime = (str) => {
   if (!str) return '—';
   const d = new Date(str);
-  return isNaN(d) ? str : d.toLocaleString('ar-SA-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return isNaN(d) ? str : d.toLocaleString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 const requestLabel = (r) => r.property ? (r.property.name || r.property.property_code) : 'طلب عام (بدون عقار)';
 const showErrors = (err) => {
