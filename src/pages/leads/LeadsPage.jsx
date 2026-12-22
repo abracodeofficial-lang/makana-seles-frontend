@@ -156,7 +156,6 @@ const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', '
 
 export default function LeadsPage() {
   const qc = useQueryClient();
-  const [tab, setTab]               = useState('leads');
   const [search, setSearch]         = useState('');
   // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
   const [filters, setFilters]       = useState(() => {
@@ -358,19 +357,8 @@ export default function LeadsPage() {
           </div>
         </FilterPanel>
 
-        {/* Tabs */}
-        <div className="flex bg-gray-800 rounded-lg p-1 w-full sm:w-fit overflow-x-auto">
-          {[['leads','قائمة المهتمين'],['operation','لوحة الأوبريشن']].map(([key, label]) => (
-            <button key={key} onClick={() => setTab(key)}
-              className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-5 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all ${tab === key ? 'bg-gray-700 text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-
         {/* Leads Table */}
-        {tab === 'leads' && (
-          <Card title="قائمة المهتمين">
+        <Card title="قائمة المهتمين">
             {isLoading ? <Loading /> : (<>
               {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
               <div className="sm:hidden p-2.5 space-y-2.5">
@@ -446,11 +434,7 @@ export default function LeadsPage() {
                   onClick={() => setFilters(f => ({ ...f, page: data.data.current_page + 1 }))}>التالي</Btn>
               </div>
             )}
-          </Card>
-        )}
-
-        {/* Operation Dashboard */}
-        {tab === 'operation' && <OperationDashboard />}
+        </Card>
       </div>
 
       <LeadForm open={showForm} onClose={() => setShowForm(false)} editing={editing} />
@@ -1360,44 +1344,3 @@ export function AgreedAmountModal({ defaultValue, onClose, onConfirm, loading })
   );
 }
 
-function OperationDashboard() {
-  const { data, isLoading } = useQuery({
-    queryKey: ['operation-dashboard'],
-    queryFn:  () => leadsApi.operationDashboard().then(r => r.data),
-  });
-  const items = data?.data || [];
-
-  if (isLoading) return <Card title="لوحة الأوبريشن"><Loading /></Card>;
-
-  return (
-    <Card title="لوحة الأوبريشن — العدد النشط لكل موظف">
-      {items.length === 0 ? (
-        <p className="text-center py-10 text-gray-500 text-sm">لا توجد بيانات بعد</p>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map(emp => (
-            <div key={emp.employee_id} className="bg-gray-800 border border-gray-700 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Avatar name={emp.full_name} size="sm" />
-                <p className="font-semibold text-gray-100 text-sm">{emp.full_name}</p>
-              </div>
-              {emp.property_types?.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {emp.property_types.map(pt => <Badge key={pt} label={pt} color="gray" />)}
-                </div>
-              )}
-              <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5 text-gray-400"><Users size={14}/> مهتمون نشطون</span>
-                <span className="font-bold text-blue-400">{emp.active_leads_count}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm mt-1.5">
-                <span className="flex items-center gap-1.5 text-gray-400"><Home size={14}/> ملاك نشطون</span>
-                <span className="font-bold text-green-400">{emp.active_owners_count}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-}

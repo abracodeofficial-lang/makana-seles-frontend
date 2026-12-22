@@ -280,7 +280,7 @@ export default function EmployeePage() {
   const e = data.employee;
   const op = data.operation, sp = data.specialist;
   const seen = lastSeen(e.last_activity);
-  const showOp = !!(e.is_operation || op.open || op.new);
+  const showOp = !!(e.is_operation || op.open || op.new || op.active_owners);
   const showSp = !!(e.is_specialist || sp.open || sp.received);
   const tabs = [
     ['requests', 'الطلبات', Inbox, data.requests.length],
@@ -347,6 +347,14 @@ export default function EmployeePage() {
               <Cell label="جديد بالفترة" value={op.new} tone="blue" />
               <Cell label="سلّم لأخصائي" value={op.handed} tone="teal" />
               <Cell label="سكّر" value={op.closed} />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Cell label="مهتمون نشطون" value={op.active_leads} tone="blue" />
+              <Cell label="ملاك نشطون" value={op.active_owners} tone="green" />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+              مسؤول عن:
+              {e.op_types.length ? e.op_types.map(t => <Badge key={t} label={t} color="gray" />) : <span className="text-gray-500">ما في أنواع عقارات مخصصة إله</span>}
             </div>
           </div>
         )}

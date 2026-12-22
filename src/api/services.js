@@ -80,7 +80,6 @@ export const leadsApi = {
   updateOperationStatus: (id, data) => client.patch(`/leads/${id}/operation-status`, data),
   assignSpecialist:      (id, data) => client.patch(`/leads/${id}/assign-specialist`, data),
   updateSpecialistStage: (id, data) => client.patch(`/leads/${id}/specialist-stage`, data),
-  operationDashboard:    ()         => client.get('/leads/operation-dashboard'),
   export:                (params)   => client.get('/leads/export', { params }),
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
   propertySuggest:       (q)        => client.get('/leads/property-suggest', { params: { q } }),
