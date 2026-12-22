@@ -383,8 +383,8 @@ export default function LeadsPage() {
               options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
-            <Input label="بحث باسم المهتم" placeholder="اكتب الاسم..." value={filters.name || ''}
-              onChange={e => setF('name', e.target.value)} />
+            <Select label="صفة المتقدم" value={filters.applicant_type || ''} onChange={e => setF('applicant_type', e.target.value)}
+              options={APPLICANT_TYPES.map(v => ({ value: v, label: v }))} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
             <Select label="حالة المتابعة" value={filters.follow_up_status || ''} onChange={e => setF('follow_up_status', e.target.value)}
