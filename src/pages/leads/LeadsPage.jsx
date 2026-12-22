@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, CountBars, DateField, InlineSelect,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, FilterPanel, CountBars, DateField, InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
@@ -218,13 +218,6 @@ export default function LeadsPage() {
   const byApplicant  = data?.by_applicant  || APPLICANT_TYPES.map(label => ({ label, count: 0 }));
   const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
 
-  // الاختيارات الفعّالة من لوحة التوزيع — بتبيّن وهي مسكّرة
-  const BREAKDOWN = [['follow_up_status', 'المتابعة'], ['applicant_type', 'الصفة']];
-  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group]) => ({
-    key: k, group, label: filters[k], onClear: () => setF(k, ''),
-  }));
-  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
-
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
     setExporting(true);
@@ -311,7 +304,7 @@ export default function LeadsPage() {
             <span className="text-sm font-bold text-gray-300">عدد العملاء</span>
             <span className="text-2xl font-black tabular-nums text-blue-400">{stats.total ?? '—'}</span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 min-[1700px]:grid-cols-8 gap-3">
             <CountBars icon={<Banknote size={14}/>} title="حسب الميزانية" items={byBudget}
               isActive={i => String(filters.price_category) === String(i.label)} onPick={i => toggleF('price_category', i.label)} />
             <CountBars icon={<Compass size={14}/>} title="حسب الاتجاه" items={byDirection}
@@ -324,26 +317,12 @@ export default function LeadsPage() {
               isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />
             <CountBars icon={<Users size={14}/>} title="حسب الأخصائيين" items={bySpecialist} emptyText="ما في مهتمين عند أخصائي"
               isActive={i => String(filters.specialist_id) === String(i.id)} onPick={i => toggleF('specialist_id', i.id)} />
+            <CountBars icon={<Calendar size={14}/>} title="حسب المتابعة" items={byFollowUp}
+              isActive={i => String(filters.follow_up_status) === String(i.label)} onPick={i => toggleF('follow_up_status', i.label)} />
+            <CountBars icon={<UserCheck size={14}/>} title="حسب صفة المتقدم" items={byApplicant}
+              isActive={i => String(filters.applicant_type) === String(i.label)} onPick={i => toggleF('applicant_type', i.label)} />
           </div>
         </div>
-
-        {/* ②ب الباقي من التوزيع — لوحة بتنفتح وبتتسكّر */}
-        <BreakdownPanel title="المتابعة وصفة المتقدم" storageKey="leads-breakdown-open"
-          hint="الأعداد حسب حالة المتابعة وصفة المتقدم — اضغط لعرضها"
-          active={breakdownActive} onClearAll={clearBreakdown}>
-          <BoxSection plain icon={<Calendar size={13}/>} title="حسب حالة المتابعة">
-            {byFollowUp.map(s => (
-              <CountBox key={s.label} label={s.label} count={s.count}
-                color={FOLLOW_COLOR[s.label]} active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
-            ))}
-          </BoxSection>
-          <BoxSection plain icon={<UserCheck size={13}/>} title="حسب صفة المتقدم">
-            {byApplicant.map(a => (
-              <CountBox key={a.label} label={a.label} count={a.count}
-                color={APPLICANT_COLOR[a.label]} active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
-            ))}
-          </BoxSection>
-        </BreakdownPanel>
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
