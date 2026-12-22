@@ -14,7 +14,7 @@ import {
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
-const formatDate = (str) => {
+export const formatDate = (str) => {
   if (!str) return '—';
   const d = new Date(str);
   return isNaN(d) ? str : d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -22,10 +22,10 @@ const formatDate = (str) => {
 
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
-const CLASS_COLOR  = { جاد: 'green', استفسار: 'blue', بحث: 'gray' };
+export const CLASS_COLOR  = { جاد: 'green', استفسار: 'blue', بحث: 'gray' };
 export const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
-const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
+export const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
 
 // حالة المتابعة من تاريخها مقارنة باليوم (بتوقيت الجهاز)
 const followUpStatus = (date) => {
@@ -43,7 +43,7 @@ function BadgeSelect(props) {
 }
 
 // "بين 4-10M" بالعربي بتنعرض "10M-4" — نعزل المقطع الرقمي كنص LTR
-const ltrNums = (s) => String(s).replace(/[\d.]+\s*[-–]\s*[\d.]+\s*M?/g, m => `⁦${m}⁩`);
+export const ltrNums = (s) => String(s).replace(/[\d.]+\s*[-–]\s*[\d.]+\s*M?/g, m => `⁦${m}⁩`);
 
 function FollowUpBadge({ date }) {
   const s = followUpStatus(date);
@@ -52,12 +52,12 @@ function FollowUpBadge({ date }) {
 const SOURCES = ['حراج','عقار','بيوت','ديل','موقع مكانة','مباشر','اتصال','تيك توك','سناب','تويتر','انستجرام','برودكاست','لوحة','يوتيوب','مجتمع','إعادة استهداف','سيتي سكيب','أخرى'];
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-const SPECIALIST_STAGES  = ['تواصل', 'معلومات واستفسارات', 'زيارة', 'إقناع', 'تفاوض', 'تفاهم', 'حجز'];
+export const SPECIALIST_STAGES = ['معلومات واستفسارات', 'زيارة', 'تفاهم وتفاوض', 'حجز', 'بيع'];
 const OP_STATUS_COLOR    = { 'يبغى تواصل هاتفي': 'gray', 'عنده استفسارات أكثر': 'blue', 'اهتمام مبدئي': 'amber' };
-const STAGE_COLOR        = { تواصل: 'gray', 'معلومات واستفسارات': 'blue', زيارة: 'purple', إقناع: 'amber', تفاوض: 'amber', تفاهم: 'teal', حجز: 'green' };
+const STAGE_COLOR        = { 'معلومات واستفسارات': 'blue', زيارة: 'purple', 'تفاهم وتفاوض': 'amber', حجز: 'teal', بيع: 'green' };
 
-const APPLICANT_TYPES = ['مهتم', 'مشتري', 'مستأجر', 'وسيط', 'وكيل', 'مطور'];
-const APPLICANT_COLOR = { مهتم: 'gray', مشتري: 'green', مستأجر: 'teal', وسيط: 'purple', وكيل: 'blue', مطور: 'amber' };
+export const APPLICANT_TYPES = ['مهتم', 'مشتري', 'مستأجر', 'وسيط', 'وكيل', 'مطور'];
+export const APPLICANT_COLOR = { مهتم: 'gray', مشتري: 'green', مستأجر: 'teal', وسيط: 'purple', وكيل: 'blue', مطور: 'amber' };
 
 // رقم واتساب: الدولي (+) زي ما هو، والمحلي بياخد مفتاح السعودية
 const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return p.trim().startsWith('+') || d.startsWith('966') ? d : '966' + d.replace(/^0/, ''); };
@@ -1016,9 +1016,9 @@ function RequestPanel({ lead, r, onChanged }) {
               {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
             </p>
           </div>
-          <SpecialistStepper current={r.specialist_stage || 'تواصل'}
+          <SpecialistStepper current={r.specialist_stage || SPECIALIST_STAGES[0]}
             onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
-          {r.specialist_stage === 'حجز' && r.agreed_amount && (
+          {['حجز', 'بيع'].includes(r.specialist_stage) && r.agreed_amount && (
             <div className="p-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-300 font-semibold">
               المبلغ المتفق عليه: {Number(r.agreed_amount).toLocaleString('en-US')} ريال
             </div>
@@ -1088,7 +1088,7 @@ function LeadRequests({ lead, onChanged }) {
       <div className="flex flex-wrap gap-2 mb-3">
         {requests.map(r => {
           const on = active?.id === r.id;
-          const stageText = r.broker_employee_id ? `عند الأخصائي · ${r.specialist_stage || 'تواصل'}` : 'عند الأوبريشن';
+          const stageText = r.broker_employee_id ? `عند الأخصائي · ${r.specialist_stage || SPECIALIST_STAGES[0]}` : 'عند الأوبريشن';
           return (
             <div key={r.id} className="relative group">
               <button type="button" onClick={() => setActiveId(r.id)}

@@ -479,10 +479,11 @@ export function CountBox({ label, count, active, onClick, color = 'blue' }) {
 
 // كرت عدّ مختصر: كل قيمة سطر برقمها وشريط تحتها (طول الشريط بالنسبة لأكبر قيمة بالكرت)
 // الصفر ما بيظهر، والقوائم الطويلة بتنعرض أول 6 والباقي بضغطة
-export function CountBars({ icon, title, items, isActive, onPick, emptyText = 'ما في أعداد' }) {
+// total: لو انبعت بتنعرض النسبة منه جنب العدد
+export function CountBars({ icon, title, items, isActive, onPick, total, emptyText = 'ما في أعداد' }) {
   const [all, setAll] = useState(false);
   const shown = items.filter(i => i.count > 0 || isActive(i));
-  const max   = Math.max(1, ...shown.map(i => i.count));
+  const max   = Math.max(1, total ?? 0, ...shown.map(i => i.count));
   const list  = all ? shown : shown.filter((i, n) => n < 6 || isActive(i));
   return (
     <div className="bg-gray-800 border border-gray-700 rounded-xl p-2.5 min-w-0">
@@ -496,7 +497,7 @@ export function CountBars({ icon, title, items, isActive, onPick, emptyText = '�
               ${on ? 'bg-blue-600 text-white' : 'text-gray-200 hover:bg-gray-700/60'}`}>
             <span className="flex items-center justify-between gap-2 text-xs leading-5">
               <span className="flex items-center gap-1 min-w-0">{on && <Check size={12} strokeWidth={3} className="shrink-0" />}<span className="truncate">{i.label}</span></span>
-              <span className="font-bold tabular-nums">{i.count}</span>
+              <span className="flex items-center gap-2 font-bold tabular-nums whitespace-nowrap"><bdi>{i.count}</bdi>{total > 0 && <bdi className={`font-semibold ${on ? '' : 'text-blue-400'}`}>{Math.round((i.count / total) * 1000) / 10}%</bdi>}</span>
             </span>
             <span className={`block h-1 rounded-full overflow-hidden ${on ? 'bg-white/30' : 'bg-gray-700'}`}>
               <span className={`block h-full rounded-full ${on ? 'bg-white' : 'bg-blue-500'}`} style={{ width: `${i.count ? Math.max(3, (i.count / max) * 100) : 0}%` }} />
@@ -566,6 +567,22 @@ export function BreakdownPanel({ title, hint, storageKey, active = [], onClearAl
 }
 
 // صندوق الفلاتر — بينفتح وبيتسكّر بكل الشاشات، والحالة بتنحفظ لكل صفحة. وهو مسكّر بيبيّن عدد الفلاتر الفعّالة
+// قسم كامل بينفتح وبيتسكّر — الحالة من برا حتى الصفحة تقدر تفتحه
+export function SectionTab({ icon, title, badge, open, onToggle, children }) {
+  return (
+    <div className="rounded-2xl border border-gray-800 bg-gray-900">
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        className="w-full flex items-center gap-2 rounded-2xl px-4 py-3.5 text-start hover:bg-gray-800/60">
+        <span className="shrink-0 text-blue-400">{icon}</span>
+        <span className="flex-1 min-w-0 flex flex-wrap items-center gap-2 text-sm font-bold text-gray-100">{title}{badge}</span>
+        <span className="hidden sm:inline text-xs font-semibold text-gray-400">{open ? 'إخفاء' : 'عرض'}</span>
+        <ChevronDown size={18} className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="border-t border-gray-800 p-4">{children}</div>}
+    </div>
+  );
+}
+
 export function FilterPanel({ activeCount = 0, onClear, children }) {
   const storageKey = `filters-open:${window.location.pathname}`;
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(storageKey) === '1'; } catch { return false; } });

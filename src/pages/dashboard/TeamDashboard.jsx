@@ -42,7 +42,7 @@ export const TONE_TEXT = { green: 'text-green-400', amber: 'text-amber-400', red
 const TONE_RING = { green: '#4ade80', amber: '#fbbf24', red: '#f87171', gray: '#6b7280' };
 
 export const CHANNEL_ICONS = { 'اتصال': Phone, 'واتساب': MessageCircle, 'زيارة': MapPin, 'ملاحظة داخلية': StickyNote };
-export const STAGE_COLORS = ['#60a5fa', '#a78bfa', '#2dd4bf', '#fbbf24', '#fb923c', '#f472b6', '#4ade80'];
+export const STAGE_COLORS = ['#60a5fa', '#a78bfa', '#fbbf24', '#2dd4bf', '#4ade80', '#fb923c', '#f472b6'];
 
 export function Ring({ value }) {
   const tone = commitTone(value);
