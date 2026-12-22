@@ -9,10 +9,10 @@ import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignment
 import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
-  PhoneText, MoneyInput, formatMoney, Btn, Badge, StatCard, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, DateField, InlineSelect,
+  PhoneText, MoneyInput, formatMoney, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, CountBox, FilterPanel, BoxSection, BreakdownPanel, CountBars, DateField, InlineSelect,
 } from '../../components/ui';
-import { Plus, Pencil, Trash2, Calendar, Users, MessageSquare, TrendingUp, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
 const formatDate = (str) => {
   if (!str) return '—';
@@ -219,14 +219,9 @@ export default function LeadsPage() {
   const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
 
   // الاختيارات الفعّالة من لوحة التوزيع — بتبيّن وهي مسكّرة
-  const BREAKDOWN = [
-    ['request_status', 'الحالة'], ['follow_up_status', 'المتابعة'], ['employee_id', 'الأوبريشن', () => byOperation],
-    ['specialist_id', 'الأخصائي', () => bySpecialist], ['applicant_type', 'الصفة'], ['price_category', 'الميزانية'],
-    ['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه'],
-  ];
-  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
-    key: k, group, onClear: () => setF(k, ''),
-    label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
+  const BREAKDOWN = [['follow_up_status', 'المتابعة'], ['applicant_type', 'الصفة']];
+  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group]) => ({
+    key: k, group, label: filters[k], onClear: () => setF(k, ''),
   }));
   const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
 
@@ -309,44 +304,37 @@ export default function LeadsPage() {
           </div>
         </div>
 
-        {/* ② الداشبورد */}
-        <div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="عدد العملاء"   value={stats.total}        icon={<Users size={18}/>}         color="blue" />
-            <StatCard label="عملاء جادون"  value={stats.serious}      icon={<TrendingUp size={18}/>}    color="green" />
-            <StatCard label="زيارات اليوم" value={stats.today_visits} icon={<Calendar size={18}/>}      color="amber" />
-            <StatCard label="استفسارات"    value={stats.inquiries}    icon={<MessageSquare size={18}/>} color="purple" />
+        {/* ② العدادات — كل رقم بيفلتر القائمة */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
+            <Users size={18} className="text-blue-400 shrink-0" />
+            <span className="text-sm font-bold text-gray-300">عدد العملاء</span>
+            <span className="text-2xl font-black tabular-nums text-blue-400">{stats.total ?? '—'}</span>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <CountBars icon={<Banknote size={14}/>} title="حسب الميزانية" items={byBudget}
+              isActive={i => String(filters.price_category) === String(i.label)} onPick={i => toggleF('price_category', i.label)} />
+            <CountBars icon={<Compass size={14}/>} title="حسب الاتجاه" items={byDirection}
+              isActive={i => String(filters.direction) === String(i.label)} onPick={i => toggleF('direction', i.label)} />
+            <CountBars icon={<Home size={14}/>} title="حسب النوع" items={byType}
+              isActive={i => String(filters.property_type_id) === String(i.id)} onPick={i => toggleF('property_type_id', i.id)} />
+            <CountBars icon={<CircleDot size={14}/>} title="حسب الحالة" items={byStatus}
+              isActive={i => String(filters.request_status) === String(i.label)} onPick={i => toggleF('request_status', i.label)} />
+            <CountBars icon={<UserCheck size={14}/>} title="حسب الأوبريشن" items={byOperation}
+              isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />
+            <CountBars icon={<Users size={14}/>} title="حسب الأخصائيين" items={bySpecialist} emptyText="ما في مهتمين عند أخصائي"
+              isActive={i => String(filters.specialist_id) === String(i.id)} onPick={i => toggleF('specialist_id', i.id)} />
           </div>
         </div>
 
-        {/* ②ب توزيع المهتمين — لوحة بتنفتح وبتتسكّر */}
-        <BreakdownPanel title="توزيع المهتمين" storageKey="leads-breakdown-open"
-          hint="الأعداد حسب الحالة والمتابعة والموظفين والنوع… — اضغط لعرضها"
+        {/* ②ب الباقي من التوزيع — لوحة بتنفتح وبتتسكّر */}
+        <BreakdownPanel title="المتابعة وصفة المتقدم" storageKey="leads-breakdown-open"
+          hint="الأعداد حسب حالة المتابعة وصفة المتقدم — اضغط لعرضها"
           active={breakdownActive} onClearAll={clearBreakdown}>
-          <BoxSection plain icon={<CircleDot size={13}/>} title="حسب الحالة">
-            {byStatus.map(s => (
-              <CountBox key={s.label} label={s.label} count={s.count}
-                color={STATUS_COLOR[s.label]} active={filters.request_status === s.label} onClick={() => toggleF('request_status', s.label)} />
-            ))}
-          </BoxSection>
           <BoxSection plain icon={<Calendar size={13}/>} title="حسب حالة المتابعة">
             {byFollowUp.map(s => (
               <CountBox key={s.label} label={s.label} count={s.count}
                 color={FOLLOW_COLOR[s.label]} active={filters.follow_up_status === s.label} onClick={() => toggleF('follow_up_status', s.label)} />
-            ))}
-          </BoxSection>
-          <BoxSection plain icon={<UserCheck size={13}/>} title="حسب الأوبريشن">
-            {byOperation.length === 0 && <p className="text-xs text-gray-600 col-span-full">لا يوجد موظفين أوبريشن</p>}
-            {byOperation.map(e => (
-              <CountBox key={e.id} label={e.label} count={e.count}
-                color="blue" active={String(filters.employee_id) === String(e.id)} onClick={() => toggleF('employee_id', e.id)} />
-            ))}
-          </BoxSection>
-          <BoxSection plain icon={<Users size={13}/>} title="حسب الأخصائيين">
-            {bySpecialist.length === 0 && <p className="text-xs text-gray-600 col-span-full">ما في مهتمين انحوّلوا لأخصائي لهلق</p>}
-            {bySpecialist.map(e => (
-              <CountBox key={e.id} label={e.label} count={e.count}
-                color="purple" active={String(filters.specialist_id) === String(e.id)} onClick={() => toggleF('specialist_id', e.id)} />
             ))}
           </BoxSection>
           <BoxSection plain icon={<UserCheck size={13}/>} title="حسب صفة المتقدم">
@@ -355,25 +343,6 @@ export default function LeadsPage() {
                 color={APPLICANT_COLOR[a.label]} active={filters.applicant_type === a.label} onClick={() => toggleF('applicant_type', a.label)} />
             ))}
           </BoxSection>
-          <BoxSection plain icon={<Banknote size={13}/>} title="حسب الميزانية">
-            {byBudget.map(b => (
-              <CountBox key={b.label} label={b.label} count={b.count}
-                color="teal" active={filters.price_category === b.label} onClick={() => toggleF('price_category', b.label)} />
-            ))}
-          </BoxSection>
-          <BoxSection plain icon={<Home size={13}/>} title="حسب النوع">
-            {byType.map(t => (
-              <CountBox key={t.id} label={t.label} count={t.count}
-                color="amber" active={String(filters.property_type_id) === String(t.id)} onClick={() => toggleF('property_type_id', t.id)} />
-            ))}
-          </BoxSection>
-          <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
-            {byDirection.map(d => (
-              <CountBox key={d.label} label={d.label} count={d.count}
-                color="teal" active={filters.direction === d.label} onClick={() => toggleF('direction', d.label)} />
-            ))}
-          </BoxSection>
-
         </BreakdownPanel>
 
         {/* ③ الفلاتر */}

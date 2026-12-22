@@ -477,6 +477,42 @@ export function CountBox({ label, count, active, onClick, color = 'blue' }) {
   );
 }
 
+// كرت عدّ مختصر: كل قيمة سطر برقمها وشريط تحتها (طول الشريط بالنسبة لأكبر قيمة بالكرت)
+// الصفر ما بيظهر، والقوائم الطويلة بتنعرض أول 6 والباقي بضغطة
+export function CountBars({ icon, title, items, isActive, onPick, emptyText = 'ما في أعداد' }) {
+  const [all, setAll] = useState(false);
+  const shown = items.filter(i => i.count > 0 || isActive(i));
+  const max   = Math.max(1, ...shown.map(i => i.count));
+  const list  = all ? shown : shown.filter((i, n) => n < 6 || isActive(i));
+  return (
+    <div className="bg-gray-800 border border-gray-700 rounded-xl p-2.5 min-w-0">
+      <p className="flex items-center gap-1.5 px-1.5 pb-1.5 text-xs font-bold text-gray-300"><span className="text-blue-400">{icon}</span> {title}</p>
+      {shown.length === 0 && <p className="px-1.5 py-1 text-xs text-gray-500">{emptyText}</p>}
+      {list.map(i => {
+        const on = isActive(i);
+        return (
+          <button key={i.id ?? i.label} type="button" onClick={() => onPick(i)} aria-pressed={on} title={on ? 'اضغط لإلغاء الفلتر' : `${i.label} — اضغط للفلترة`}
+            className={`block w-full rounded-lg px-1.5 py-1 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
+              ${on ? 'bg-blue-600 text-white' : 'text-gray-200 hover:bg-gray-700/60'}`}>
+            <span className="flex items-center justify-between gap-2 text-xs leading-5">
+              <span className="flex items-center gap-1 min-w-0">{on && <Check size={12} strokeWidth={3} className="shrink-0" />}<span className="truncate">{i.label}</span></span>
+              <span className="font-bold tabular-nums">{i.count}</span>
+            </span>
+            <span className={`block h-1 rounded-full overflow-hidden ${on ? 'bg-white/30' : 'bg-gray-700'}`}>
+              <span className={`block h-full rounded-full ${on ? 'bg-white' : 'bg-blue-500'}`} style={{ width: `${i.count ? Math.max(3, (i.count / max) * 100) : 0}%` }} />
+            </span>
+          </button>
+        );
+      })}
+      {shown.length > 6 && (
+        <button type="button" onClick={() => setAll(a => !a)} className="px-1.5 pt-1 text-xs text-blue-400 hover:underline">
+          {all ? 'عرض أقل' : `عرض الكل (${shown.length})`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // سطر شرائح: العنوان على اليمين والشرائح جنبه (على الموبايل العنوان فوق)
 // plain: بدون إطار — للاستخدام جوا BreakdownPanel
 export function BoxSection({ icon, title, children, plain }) {
