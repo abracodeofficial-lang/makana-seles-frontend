@@ -803,10 +803,13 @@ function FollowUpPicker({ value, onChange }) {
   );
 }
 
+// الاختيار اتصال أو واتساب بس. تحديث قديم بقناة تانية (زيارة…) بتضل قناته ظاهرة لما ينفتح للتعديل
+const PICK_CHANNELS = ['اتصال', 'واتساب'];
 function ChannelPicker({ value, onChange }) {
+  const [initial] = useState(value);
   return (
     <div className="flex flex-wrap gap-1.5">
-      {CHANNELS.map(({ v, icon: Icon }) => (
+      {CHANNELS.filter(c => PICK_CHANNELS.includes(c.v) || c.v === initial).map(({ v, icon: Icon }) => (
         <button key={v} type="button" onClick={() => onChange(v)}
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border transition-colors ${value === v ? 'bg-blue-500/15 border-blue-500 text-blue-300' : 'border-gray-700 text-gray-400 hover:border-gray-600'}`}>
           <Icon size={12} /> {v}
