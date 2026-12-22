@@ -747,7 +747,7 @@ function LeadForm({ open, onClose, editing }) {
             <p className="text-xs font-semibold text-gray-300">أول تحديث <span className="font-normal text-gray-500">— بينحفظ بسجل الطلب باسمك مع التاريخ والوقت</span></p>
             <ChannelPicker value={form.first_channel || 'اتصال'} onChange={v => set('first_channel', v)} />
             <Textarea placeholder="شو طلب العميل؟ شو العقار اللي بيسأل عنه؟" value={form.update_notes || ''} onChange={e => set('update_notes', e.target.value)} />
-            <FollowUpPicker value={form.follow_up_date ?? ''} onChange={v => set('follow_up_date', v)} />
+            <FollowUpPicker value={form.follow_up_date ?? ''} onChange={v => set('follow_up_date', v)} required={!!form.update_notes?.trim()} />
           </div>
         )}
       </div>
@@ -777,11 +777,11 @@ const showErrors = (err) => {
   if (errors) Object.values(errors).flat().forEach(e => toast.error(e));
 };
 
-// اختيار موعد المتابعة الجاية — مرن: أزرار سريعة أو تاريخ يدوي أو بدون
-function FollowUpPicker({ value, onChange }) {
+// اختيار موعد المتابعة الجاية — مرن: أزرار سريعة أو تاريخ يدوي (إجباري مع كل تحديث)
+function FollowUpPicker({ value, onChange, required = true }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-medium text-gray-400">المتابعة الجاية</p>
+      <p className="text-xs font-medium text-gray-400">المتابعة الجاية {required && <span className="text-red-400">*</span>}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         {FOLLOW_PRESETS.map(p => {
           const v = daysFromNow(p.d);
@@ -832,7 +832,7 @@ export function AddUpdateForm({ requestId, onSaved }) {
       <Textarea rows={3} placeholder="اكتب شو صار مع العميل" value={body} onChange={e => setBody(e.target.value)} />
       <FollowUpPicker value={follow} onChange={setFollow} />
       <div className="flex justify-end">
-        <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } mut.mutate(); }}>
+        <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } if (!follow) { toast.error('حدد موعد المتابعة الجاية'); return; } mut.mutate(); }}>
           <Send size={13} /> حفظ التحديث
         </Btn>
       </div>
@@ -878,10 +878,10 @@ function UpdateItem({ u, last, onSaved }) {
         <div className="mt-2 space-y-2">
           <ChannelPicker value={form.channel} onChange={v => setForm(f => ({ ...f, channel: v }))} />
           <Textarea rows={3} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} />
-          <FollowUpPicker value={form.next_follow_up_date} onChange={v => setForm(f => ({ ...f, next_follow_up_date: v }))} />
+          <FollowUpPicker required={!!u.next_follow_up_date} value={form.next_follow_up_date} onChange={v => setForm(f => ({ ...f, next_follow_up_date: v }))} />
           <p className="text-[11px] text-amber-400">التعديل بينحفظ باسمك، والنص الأصلي بيضل محفوظ بالنسخ السابقة.</p>
           <div className="flex gap-2">
-            <Btn size="sm" loading={mut.isPending} onClick={() => mut.mutate()}>حفظ التعديل</Btn>
+            <Btn size="sm" loading={mut.isPending} onClick={() => { if (u.next_follow_up_date && !form.next_follow_up_date) { toast.error('حدد موعد المتابعة الجاية'); return; } mut.mutate(); }}>حفظ التعديل</Btn>
             <Btn size="sm" variant="outline" onClick={() => setEditing(false)}>إلغاء</Btn>
           </div>
         </div>
