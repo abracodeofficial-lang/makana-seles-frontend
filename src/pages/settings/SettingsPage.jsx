@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -407,7 +408,7 @@ function TabOperationAssignments({ kind = 'operation' }) {
           {items.map(item => (
             <Tr key={item.id}>
               <Td className="font-semibold text-gray-200">{item.property_type?.name || '—'}</Td>
-              <Td className="text-gray-300">{item.employee?.full_name || '—'}</Td>
+              <Td className="text-gray-300">{shortName(item.employee?.full_name) || '—'}</Td>
               <Td>
                 <Btn size="sm" variant="ghost" onClick={() => { if (confirm('حذف هذا التخصيص؟')) deleteMut.mutate(item.id); }}
                   className="text-red-400 hover:text-red-300 hover:bg-red-500/10">
@@ -462,7 +463,7 @@ function OperationAssignmentFormModal({ cfg = ASSIGN_KINDS.operation, onClose, o
     >
       <div className="space-y-4">
         <Select label={`${cfg.role} *`} value={form.employee_id} onChange={e => set('employee_id', e.target.value)}
-          options={employees.map(e => ({ value: String(e.id), label: e.full_name }))} />
+          options={employees.map(e => ({ value: String(e.id), label: shortName(e.full_name) }))} />
         <Select label="نوع العقار *" value={form.property_type_id} onChange={e => set('property_type_id', e.target.value)}
           options={propertyTypes.map(t => ({ value: String(t.id), label: t.name }))} />
       </div>

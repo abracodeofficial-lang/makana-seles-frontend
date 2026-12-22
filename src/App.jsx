@@ -1,3 +1,4 @@
+import { shortName } from './lib/shortName';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
@@ -39,7 +40,7 @@ function Dashboard() {
     return (
       <div className="p-4 sm:p-6 font-[Cairo] space-y-5" dir="rtl">
         <div>
-          <h1 className="text-2xl font-black text-gray-100">أهلاً، {employee?.full_name} 👋</h1>
+          <h1 className="text-2xl font-black text-gray-100">أهلاً، {shortName(employee?.full_name)} 👋</h1>
           <p className="text-gray-500 text-sm mt-1">ملخص شغل الأوبريشن والأخصائيين</p>
         </div>
         <Suspense fallback={<Loading />}><TeamDashboard /></Suspense>
@@ -50,7 +51,7 @@ function Dashboard() {
     <div className="p-4 sm:p-6 font-[Cairo]" dir="rtl">
       <div className="mb-8">
         <h1 className="text-2xl font-black text-gray-100">
-          أهلاً، {employee?.full_name} 👋
+          أهلاً، {shortName(employee?.full_name)} 👋
         </h1>
         <p className="text-gray-500 text-sm mt-1">{employee?.job_title}</p>
       </div>
@@ -153,9 +154,11 @@ export default function App() {
 
             {/* الصلاحية جوّا الصفحة: ملاك و/أو مهتمين */}
             <Route path="/broadcast" element={
+              <ProtectedRoute page="broadcast">
               <Suspense fallback={<Loading />}>
                 <BroadcastPage />
               </Suspense>
+              </ProtectedRoute>
             } />
 
             <Route path="/employees" element={

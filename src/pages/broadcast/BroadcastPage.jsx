@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -566,7 +567,7 @@ function HistoryView({ audience, onOpen }) {
               <div className="min-w-0">
                 <p className="font-bold text-gray-100 truncate">{c.title}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {c.created_by?.full_name} · {new Date(c.created_at).toLocaleDateString('en-GB')}
+                  {shortName(c.created_by?.full_name)} · {new Date(c.created_at).toLocaleDateString('en-GB')}
                 </p>
               </div>
               {c.auto_status === 'running' ? <Badge label="إرسال تلقائي" color="blue" />

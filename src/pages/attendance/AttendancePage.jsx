@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -102,7 +103,7 @@ function EmployeeCombobox({ employees, value, onChange }) {
   return (
     <div className="relative">
       <input
-        value={open ? query : (selected?.full_name || '')}
+        value={open ? query : (shortName(selected?.full_name) || '')}
         placeholder="كل الموظفين"
         onFocus={() => { setQuery(''); setOpen(true); }}
         onChange={e => { setQuery(e.target.value); setOpen(true); }}
@@ -128,7 +129,7 @@ function EmployeeCombobox({ employees, value, onChange }) {
           ) : filtered.map(e => (
             <div key={e.id} onMouseDown={() => pick(String(e.id))}
               className={`px-3 py-2 text-xs cursor-pointer hover:bg-gray-700 ${String(e.id) === String(value) ? 'text-blue-400' : 'text-gray-200'}`}>
-              {e.full_name}
+              {shortName(e.full_name)}
               {e.employee_number && <span className="text-gray-500 font-mono mr-2">{e.employee_number}</span>}
             </div>
           ))}
@@ -314,9 +315,9 @@ export default function AttendancePage() {
                   <Tr key={rec.id}>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Avatar name={rec.employee?.full_name} size="sm"/>
+                        <Avatar name={shortName(rec.employee?.full_name)} size="sm"/>
                         <div>
-                          <p className="text-xs font-semibold text-gray-100">{rec.employee?.full_name}</p>
+                          <p className="text-xs font-semibold text-gray-100">{shortName(rec.employee?.full_name)}</p>
                           <p className="text-xs text-gray-500 font-mono">{rec.employee?.employee_number}</p>
                         </div>
                       </div>
@@ -383,9 +384,9 @@ export default function AttendancePage() {
                   <Tr key={i}>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Avatar name={rec.employee?.full_name} size="sm"/>
+                        <Avatar name={shortName(rec.employee?.full_name)} size="sm"/>
                         <div>
-                          <p className="text-xs font-semibold text-gray-100">{rec.employee?.full_name}</p>
+                          <p className="text-xs font-semibold text-gray-100">{shortName(rec.employee?.full_name)}</p>
                           <p className="text-xs text-gray-500 font-mono">{rec.employee?.employee_number}</p>
                         </div>
                       </div>
@@ -442,9 +443,9 @@ export default function AttendancePage() {
         <Modal open onClose={() => setViewUpdate(null)} title="التحديث اليومي"
           footer={<Btn variant="outline" onClick={() => setViewUpdate(null)}>إغلاق</Btn>}>
           <div className="flex items-center gap-2 mb-3">
-            <Avatar name={viewUpdate.employee?.full_name} size="sm" />
+            <Avatar name={shortName(viewUpdate.employee?.full_name)} size="sm" />
             <div>
-              <p className="text-sm font-semibold text-gray-100">{viewUpdate.employee?.full_name}</p>
+              <p className="text-sm font-semibold text-gray-100">{shortName(viewUpdate.employee?.full_name)}</p>
               <p className="text-xs text-gray-500">{fmtDate(String(viewUpdate.date || '').slice(0, 10))}</p>
             </div>
           </div>
@@ -482,7 +483,7 @@ function AttendanceForm({ record, defaultDate, onClose, onSaved }) {
     { value: '', label: empLoading ? 'جارٍ التحميل...' : 'اختر الموظف...' },
     ...empList.map(e => ({
       value: String(e.id),
-      label: `${e.full_name} — ${e.employee_number}`,
+      label: `${shortName(e.full_name)} — ${e.employee_number}`,
     })),
   ];
 

@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -127,9 +128,9 @@ export default function EmployeesPage() {
                 <Tr key={emp.id} onClick={() => openProfile(emp.id, 'view')}>
                   <Td>
                     <div className="flex items-center gap-2">
-                      <Avatar name={emp.full_name} size="sm" />
+                      <Avatar name={shortName(emp.full_name)} size="sm" />
                       <div>
-                        <p className="font-semibold text-gray-100 text-xs">{emp.full_name}</p>
+                        <p className="font-semibold text-gray-100 text-xs">{shortName(emp.full_name)}</p>
                         <p className="text-xs text-gray-500 font-mono">{emp.employee_number}</p>
                       </div>
                     </div>
@@ -513,10 +514,10 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
         <>
           {/* Header */}
           <div className="flex items-center gap-4 pb-4 mb-4 border-b border-gray-800">
-            <Avatar name={emp.full_name} size="lg" />
+            <Avatar name={shortName(emp.full_name)} size="lg" />
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <h2 className="text-lg font-black text-gray-100">{emp.full_name}</h2>
+                <h2 className="text-lg font-black text-gray-100">{shortName(emp.full_name)}</h2>
                 <Badge label={emp.status} color={STATUS_COLOR[emp.status] || 'gray'} />
               </div>
               <p className="text-sm text-gray-400">{emp.job_title} — {emp.department?.name}</p>
@@ -707,7 +708,7 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
                       <div key={h.id} className="flex items-center justify-between p-3 bg-gray-800 rounded-lg text-sm">
                         <div>
                           <p className="text-gray-200 font-semibold">{h.reason}</p>
-                          <p className="text-xs text-gray-500">{h.effective_date} · {h.approvedBy?.full_name}</p>
+                          <p className="text-xs text-gray-500">{h.effective_date} · {shortName(h.approvedBy?.full_name)}</p>
                         </div>
                         <div className="text-left">
                           <p className="text-xs text-gray-500 line-through">{fmt(h.old_salary)} ﷼</p>
@@ -756,7 +757,7 @@ function EmployeeProfile({ id, hrLookup, onClose, onSaved, initialEditMode = fal
           onSaved={() => { setShowSalary(false); refetch(); }} />
       )}
       {showResetPassword && (
-        <ResetPasswordModal id={id} employeeName={emp?.full_name} onClose={() => setShowResetPassword(false)}
+        <ResetPasswordModal id={id} employeeName={shortName(emp?.full_name)} onClose={() => setShowResetPassword(false)}
           onSaved={() => setShowResetPassword(false)} />
       )}
     </Modal>

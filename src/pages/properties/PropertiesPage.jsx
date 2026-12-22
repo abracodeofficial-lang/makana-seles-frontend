@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -1348,13 +1349,13 @@ function PropertyDetail({ id, onClose, nav }) {
           {p.assignedEmployee && (
             <>
               <SectionTitle>الموظف المسؤول</SectionTitle>
-              <InfoRow label="الاسم"  value={p.assignedEmployee.full_name} />
+              <InfoRow label="الاسم"  value={shortName(p.assignedEmployee.full_name)} />
               <InfoRow label="الهاتف" value={<PhoneText value={p.assignedEmployee.phone} />} />
             </>
           )}
 
           <SectionTitle>أُنشئ بواسطة</SectionTitle>
-          <InfoRow label="الموظف" value={p.createdBy?.full_name} />
+          <InfoRow label="الموظف" value={shortName(p.createdBy?.full_name)} />
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -129,9 +130,9 @@ export default function LeaveBalances() {
               <button key={e.id} onClick={() => setOpen(e.id)}
                 className="text-start bg-gray-800 border border-gray-700 hover:border-blue-500/50 rounded-xl p-4 transition-colors">
                 <div className="flex items-center gap-3">
-                  <Avatar name={e.full_name} />
+                  <Avatar name={shortName(e.full_name)} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-gray-100 truncate">{e.full_name}</p>
+                    <p className="text-sm font-bold text-gray-100 truncate">{shortName(e.full_name)}</p>
                     <p className="text-xs text-gray-500 truncate">{e.department || '—'}{e.job_title ? ` · ${e.job_title}` : ''}</p>
                   </div>
                   {m && !m.unlimited && (
@@ -183,7 +184,7 @@ export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose, canEditH
   if (!b) return null;
 
   return (
-    <Modal open onClose={onClose} title={`سجل إجازات ${emp.full_name} لسنة ${year}`} width="max-w-2xl">
+    <Modal open onClose={onClose} title={`سجل إجازات ${shortName(emp.full_name)} لسنة ${year}`} width="max-w-2xl">
       <div className="space-y-4">
         <div className="flex bg-gray-800 rounded-lg p-1 overflow-x-auto">
           {emp.balances.map(x => (

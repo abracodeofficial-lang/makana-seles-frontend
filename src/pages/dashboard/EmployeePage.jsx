@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -298,10 +299,10 @@ export default function EmployeePage() {
 
       {/* الهوية */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-wrap items-center gap-4">
-        <Avatar name={e.full_name} size="lg" />
+        <Avatar name={shortName(e.full_name)} size="lg" />
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-black text-gray-100 flex flex-wrap items-center gap-2">
-            {e.full_name}
+            {shortName(e.full_name)}
             {!e.active && <Badge label="غير نشط" color="red" />}
           </h1>
           <p className="text-xs text-gray-400 mt-0.5">{[e.job_title, e.department].filter(Boolean).join(' · ')}</p>

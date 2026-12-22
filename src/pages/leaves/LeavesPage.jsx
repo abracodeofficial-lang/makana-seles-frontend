@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -126,9 +127,9 @@ export default function LeavesPage() {
                   <Td><span className="font-mono text-xs text-blue-400">{req.request_number}</span></Td>
                   <Td>
                     <div className="flex items-center gap-2">
-                      <Avatar name={req.employee?.full_name} size="sm"/>
+                      <Avatar name={shortName(req.employee?.full_name)} size="sm"/>
                       <div>
-                        <p className="text-xs font-semibold text-gray-100">{req.employee?.full_name}</p>
+                        <p className="text-xs font-semibold text-gray-100">{shortName(req.employee?.full_name)}</p>
                         <p className="text-xs text-gray-500">{req.employee?.employee_number}</p>
                       </div>
                     </div>
@@ -272,7 +273,7 @@ function NewLeaveRequest({ open, onClose }) {
   });
   const employeeOptions = [
     { value: 'me', label: 'أنا' },
-    ...(empData?.data?.data || []).filter(e => e.id !== me?.id).map(e => ({ value: String(e.id), label: e.full_name })),
+    ...(empData?.data?.data || []).filter(e => e.id !== me?.id).map(e => ({ value: String(e.id), label: shortName(e.full_name) })),
   ];
   const [attachment, setAttachment] = useState(null);
   const [loading, setLoading] = useState(false);

@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { teamDashboardApi } from '../../api/services';
@@ -27,7 +28,7 @@ export default function TeamRoles({ titles }) {
             {data.map(e => (
               <tr key={e.id}>
                 <td>
-                  <span className="font-semibold text-gray-100">{e.full_name}</span>
+                  <span className="font-semibold text-gray-100">{shortName(e.full_name)}</span>
                   {!e.has_access && <span className="block text-xs text-amber-400">لسا ما عنده دخول</span>}
                 </td>
                 <td>{e.job_title || '—'}</td>

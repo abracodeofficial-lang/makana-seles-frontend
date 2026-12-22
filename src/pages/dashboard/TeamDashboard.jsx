@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -106,10 +107,10 @@ function PersonHead({ e }) {
   const seen = lastSeen(e.last_activity);
   return (
     <div className="flex items-center gap-3 min-w-0">
-      <Avatar name={e.full_name} />
+      <Avatar name={shortName(e.full_name)} />
       <div className="min-w-0 flex-1">
         <p className="font-bold text-gray-100 truncate">
-          {e.full_name}
+          {shortName(e.full_name)}
           {!e.active && <span className="mr-1.5 text-[10px] font-semibold text-red-400 bg-red-500/10 rounded px-1.5 py-0.5">غير نشط</span>}
         </p>
         <p className="text-[11px] text-gray-500 flex items-center gap-1.5">
@@ -217,7 +218,7 @@ function TeamTable({ rows, role, open }) {
         const p = commitment(e); const seen = lastSeen(e.last_activity);
         return (
           <Tr key={e.id} headers={headers} onClick={() => open(e)}>
-            <Td label="الموظف"><span className="flex items-center gap-2 font-semibold text-gray-100"><Avatar name={e.full_name} size="sm" />{e.full_name}</span></Td>
+            <Td label="الموظف"><span className="flex items-center gap-2 font-semibold text-gray-100"><Avatar name={shortName(e.full_name)} size="sm" />{shortName(e.full_name)}</span></Td>
             <Td label="الالتزام"><span className={`font-black ${TONE_TEXT[commitTone(p)]}`}>{p == null ? '—' : `${p}%`}</span></Td>
             <Td label="عنده"><b>{fmt(e.open)}</b></Td>
             <Td label="اليوم"><span className={e.today ? 'text-amber-400 font-bold' : 'text-gray-600'}>{fmt(e.today)}</span></Td>

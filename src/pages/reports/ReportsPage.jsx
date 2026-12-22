@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -45,7 +46,7 @@ function ScopeFilters({ filters, setFilters, employees }) {
   const options = employees
     .filter(e => !filters.department || e.department?.name === filters.department)
     .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'ar'))
-    .map(e => ({ value: String(e.id), label: e.full_name }));
+    .map(e => ({ value: String(e.id), label: shortName(e.full_name) }));
 
   const changeDepartment = (department) => setFilters(f => {
     const emp = employees.find(e => String(e.id) === String(f.employee_id));
@@ -280,9 +281,9 @@ function SalesReports() {
                     </Td>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Avatar name={p.employee?.full_name} size="sm"/>
+                        <Avatar name={shortName(p.employee?.full_name)} size="sm"/>
                         <div>
-                          <p className="text-xs font-semibold text-gray-100">{p.employee?.full_name}</p>
+                          <p className="text-xs font-semibold text-gray-100">{shortName(p.employee?.full_name)}</p>
                           <p className="text-xs text-gray-500 font-mono">{p.employee?.employee_number}</p>
                         </div>
                       </div>
@@ -590,8 +591,8 @@ function HRReports() {
                   <Tr key={i}>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Avatar name={l.employee?.full_name} size="sm"/>
-                        <p className="text-xs font-semibold text-gray-100">{l.employee?.full_name}</p>
+                        <Avatar name={shortName(l.employee?.full_name)} size="sm"/>
+                        <p className="text-xs font-semibold text-gray-100">{shortName(l.employee?.full_name)}</p>
                       </div>
                     </Td>
                     <Td className="text-gray-400 text-xs">{l.employee?.department?.name || '—'}</Td>
@@ -631,9 +632,9 @@ function HRReports() {
                     </Td>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Avatar name={u.employee?.full_name} size="sm"/>
+                        <Avatar name={shortName(u.employee?.full_name)} size="sm"/>
                         <div>
-                          <p className="text-xs font-semibold text-gray-100">{u.employee?.full_name}</p>
+                          <p className="text-xs font-semibold text-gray-100">{shortName(u.employee?.full_name)}</p>
                           <p className="text-xs text-gray-500 font-mono">{u.employee?.employee_number}</p>
                         </div>
                       </div>

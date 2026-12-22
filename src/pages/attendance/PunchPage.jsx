@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -164,9 +165,9 @@ export default function PunchPage() {
         {/* معلومات الموظف + الشيفت */}
         <Card>
           <div className="flex items-center gap-4 p-2">
-            <Avatar name={employee?.full_name} size="lg" />
+            <Avatar name={shortName(employee?.full_name)} size="lg" />
             <div className="flex-1">
-              <p className="font-bold text-lg text-gray-100">{employee?.full_name}</p>
+              <p className="font-bold text-lg text-gray-100">{shortName(employee?.full_name)}</p>
               <p className="text-sm text-gray-400">{employee?.job_title || employee?.department?.name || ''}</p>
               {employee?.shift && (
                 <div className="flex items-center gap-1 mt-1 text-xs text-blue-400">

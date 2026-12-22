@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -93,7 +94,7 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
         <span className="mt-2 grid grid-cols-2 gap-3 text-xs">
           <span className="min-w-0">
             <span className="block text-gray-500">الأوبريشن</span>
-            <span className="block truncate text-gray-200">{lead.operation_employee?.full_name || '—'}</span>
+            <span className="block truncate text-gray-200">{shortName(lead.operation_employee?.full_name) || '—'}</span>
           </span>
           <span className="min-w-0">
             <span className="block text-gray-500">كود العقار</span>
@@ -108,7 +109,7 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
         <div className="border-t border-gray-700 px-3 pb-3">
           <dl className="divide-y divide-gray-800">
             {codes.length > 1 && row('كل العقارات', <bdi dir="ltr">{codes.join(', ')}</bdi>)}
-            {row('الأخصائي', lead.broker_employee?.full_name)}
+            {row('الأخصائي', shortName(lead.broker_employee?.full_name))}
             {row('فئة العقار', lead.property_type?.name)}
             {row('فئة السعر', lead.price_category && ltrNums(lead.price_category))}
             {row('المتابعة', follow && <span className="inline-flex items-center gap-2">{formatDate(lead.follow_up_date)} <FollowUpBadge date={lead.follow_up_date} /></span>)}
@@ -378,7 +379,7 @@ export default function LeadsPage() {
                   const dash = <span className="text-gray-600 text-xs">—</span>;
                   const cells = {
                     name: <Td key="name" className="text-sm font-semibold text-gray-100 whitespace-nowrap">{lead.name || dash}</Td>,
-                    operation: <Td key="operation" className="text-xs">{lead.operation_employee?.full_name || dash}</Td>,
+                    operation: <Td key="operation" className="text-xs">{shortName(lead.operation_employee?.full_name) || dash}</Td>,
                     applicant: <Td key="applicant">
                       <BadgeSelect label="صفة المتقدم" value={lead.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, applicant_type: v })} />
@@ -601,7 +602,7 @@ function LeadForm({ open, onClose, editing }) {
   const salesOnly = allEmployees.filter(e => isSales(e) || String(e.id) === String(form.operation_employee_id));
   const salesEmployees = salesOnly.some(isSales) ? salesOnly : allEmployees;   // لو ما في قسم مبيعات أصلاً ما نفضّي القائمة
   const operationEmployeeOptions = (operationEmployeesForType.length > 0 ? operationEmployeesForType : salesEmployees)
-    .map(e => ({ value: String(e.id), label: e.full_name }));
+    .map(e => ({ value: String(e.id), label: shortName(e.full_name) }));
 
   const handlePropertyTypeChange = (value) => {
     const matches = assignments.filter(a => String(a.property_type_id) === value);
@@ -807,7 +808,7 @@ function UpdateItem({ u, last, onSaved }) {
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
         <span className="font-semibold text-gray-300">{formatDateTime(u.created_at)}</span>
-        <span>· {u.employee?.full_name || '—'}</span>
+        <span>· {shortName(u.employee?.full_name) || '—'}</span>
         {!isSystem && u.channel && <span>· {u.channel}</span>}
         {!isSystem && !editing && (
           <button type="button" title="تعديل" className="mr-auto text-gray-500 hover:text-blue-300"
@@ -836,7 +837,7 @@ function UpdateItem({ u, last, onSaved }) {
           )}
           {u.edited_at && (
             <div className="mt-1 text-[11px] text-amber-400/90">
-              ✎ عدّله {u.editor?.full_name || '—'} · {formatDateTime(u.edited_at)}
+              ✎ عدّله {shortName(u.editor?.full_name) || '—'} · {formatDateTime(u.edited_at)}
               {revs.length > 0 && (
                 <button type="button" className="mr-2 underline text-gray-400 hover:text-gray-200" onClick={() => setShowRevs(s => !s)}>
                   {showRevs ? 'إخفاء' : `النسخ السابقة (${revs.length})`}
@@ -849,7 +850,7 @@ function UpdateItem({ u, last, onSaved }) {
               {revs.map((rv, i) => (
                 <div key={rv.id} className="p-2 rounded-lg bg-gray-800/70 border border-gray-700/70 text-xs">
                   <p className="text-[11px] text-gray-500 mb-0.5">
-                    {i === revs.length - 1 ? `النص الأصلي — كتبه ${u.employee?.full_name || '—'}` : 'نسخة سابقة'} · تغيّر بتعديل {rv.editor?.full_name || '—'} · {formatDateTime(rv.created_at)}
+                    {i === revs.length - 1 ? `النص الأصلي — كتبه ${shortName(u.employee?.full_name) || '—'}` : 'نسخة سابقة'} · تغيّر بتعديل {shortName(rv.editor?.full_name) || '—'} · {formatDateTime(rv.created_at)}
                   </p>
                   <p className="text-gray-300 whitespace-pre-wrap">{rv.body}</p>
                 </div>
@@ -923,11 +924,11 @@ function RequestPanel({ lead, r, onChanged }) {
               onChange={e => { if (e.target.value) { run.mutate({ fn: leadRequestsApi.operationEmployee, data: { operation_employee_id: e.target.value } }); setChangingOp(false); } }}
               onBlur={() => setChangingOp(false)}>
               <option value="">{opAssignData && !opEmployees.length ? 'ما في أوبريشن تاني بالإعدادات' : 'اختار…'}</option>
-              {opEmployees.map(e => <option key={e.id} value={e.id}>{e.forType ? '⭐ ' : ''}{e.full_name}</option>)}
+              {opEmployees.map(e => <option key={e.id} value={e.id}>{e.forType ? '⭐ ' : ''}{shortName(e.full_name)}</option>)}
             </select>
           ) : (
             <p className="text-gray-100 font-semibold flex items-center gap-1">
-              {r.operation_employee?.full_name || '—'}
+              {shortName(r.operation_employee?.full_name) || '—'}
               {canMoveOp && (
                 <button type="button" title="نقل الطلب لأوبريشن تاني" className="text-gray-500 hover:text-blue-300" onClick={() => setChangingOp(true)}><Pencil size={11} /></button>
               )}
@@ -937,7 +938,7 @@ function RequestPanel({ lead, r, onChanged }) {
         <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأخصائي</p>
           {r.broker_employee_id || closed ? (
-            <p className="text-gray-100 font-semibold">{r.broker_employee?.full_name || '—'}</p>
+            <p className="text-gray-100 font-semibold">{shortName(r.broker_employee?.full_name) || '—'}</p>
           ) : (
             <button type="button" onClick={() => setShowHandover(true)}
               className="text-blue-300 hover:text-blue-200 font-semibold flex items-center gap-1">
@@ -968,7 +969,7 @@ function RequestPanel({ lead, r, onChanged }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
             <p className="text-[11px] text-gray-500">
-              سلّمه {r.handover_employee?.full_name || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
+              سلّمه {shortName(r.handover_employee?.full_name) || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
               {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
             </p>
           </div>
@@ -1279,10 +1280,10 @@ export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeN
   const specialistId = picked ?? (responsibleIds.length === 1 && String(currentId) !== responsibleIds[0] ? responsibleIds[0] : '');
   const setSpecialistId = setPicked;
   const options = [
-    ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${e.full_name} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
+    ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${shortName(e.full_name)} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
     // بعدهم باقي الأخصائيين بس: المسجّلين كأخصائيين أو المخصص إلهم نوع عقار بالإعدادات
     ...employees.filter(e => !responsibleIds.includes(String(e.id)) && (e.is_specialist || specialistIds.has(String(e.id))))
-      .map(e => ({ value: String(e.id), label: e.full_name })),
+      .map(e => ({ value: String(e.id), label: shortName(e.full_name) })),
   ];
 
   const mut = useMutation({

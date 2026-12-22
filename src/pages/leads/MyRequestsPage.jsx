@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -82,8 +83,8 @@ function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
       </div>
       {showOwner && (
         <p className="mt-1.5 pt-1.5 border-t border-gray-800 text-[10px] text-gray-500">
-          {role === 'specialist' ? `الأخصائي: ${it.broker_employee?.full_name || '—'}` : `الأوبريشن: ${it.operation_employee?.full_name || '—'}`}
-          {role === 'operation' && it.handed_over && ` · سُلّم لـ ${it.broker_employee?.full_name || '—'}`}
+          {role === 'specialist' ? `الأخصائي: ${shortName(it.broker_employee?.full_name) || '—'}` : `الأوبريشن: ${shortName(it.operation_employee?.full_name) || '—'}`}
+          {role === 'operation' && it.handed_over && ` · سُلّم لـ ${shortName(it.broker_employee?.full_name) || '—'}`}
         </p>
       )}
       {role === 'specialist' && ['حجز', 'بيع'].includes(it.specialist_stage) && it.agreed_amount && (
@@ -216,7 +217,7 @@ const passes = (r, f) => Object.entries(f).every(([k, v]) => !v || (k === 'phone
   : String(FILTER_VALUE[k](r) ?? '') === String(v)));
 const opts = (list) => list.map(v => ({ value: v, label: v }));
 // خيارات من البيانات نفسها (موظفين / أنواع عقار) بدون تكرار
-const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).map(x => [String(x.id), { value: String(x.id), label: x[label] }])).values()]
+const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).map(x => [String(x.id), { value: String(x.id), label: label === 'full_name' ? shortName(x[label]) : x[label] }])).values()]
   .sort((a, b) => String(a.label).localeCompare(String(b.label), 'ar'));
 
 function ClientFilters({ rows, value, onChange, onClear }) {
@@ -256,7 +257,7 @@ function VisitsTable({ rows, empty, onOpen, onStatus, busy }) {
             <Td className="text-xs">{v.property?.name || v.location || '—'}</Td>
             <Td className="text-xs whitespace-nowrap">{formatDate(v.visit_date)}</Td>
             <Td className="text-xs">{v.visit_time || '—'}</Td>
-            <Td className="text-xs">{v.assigned_employee?.full_name || '—'}</Td>
+            <Td className="text-xs">{shortName(v.assigned_employee?.full_name) || '—'}</Td>
             <Td><Badge label={v.state} color={VISIT_COLOR[v.state]} /></Td>
             <Td>
               <select value={v.status} disabled={busy} aria-label={`حالة زيارة ${v.lead?.name || ''}`} onClick={e => e.stopPropagation()} onChange={e => onStatus(v, e.target.value)}
@@ -307,8 +308,8 @@ function ClientsTable({ rows, onOpen }) {
           return (
             <Tr key={r.id} onClick={() => onOpen(r)}>
               <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
-              <Td className="text-xs">{r.operation_employee?.full_name || dash}</Td>
-              <Td className="text-xs">{r.broker_employee?.full_name || dash}</Td>
+              <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
+              <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>
               <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
               <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
               <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
@@ -447,7 +448,7 @@ export default function MyRequestsPage() {
               <select value={employeeId} onChange={e => { setEmployee(e.target.value); setFilters({}); setVisitState(''); }}
                 className="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200">
                 <option value="">{role === 'specialist' ? 'كل الأخصائيين' : 'كل الأوبريشن'}</option>
-                {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+                {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{shortName(e.full_name)}</option>)}
               </select>
             )}
             <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
@@ -616,7 +617,7 @@ function BulkTransferModal({ defaultFrom, defaultRole, onClose, onDone }) {
     },
   });
 
-  const toName = data?.targets?.find(t => String(t.id) === to)?.full_name;
+  const toName = shortName(data?.targets?.find(t => String(t.id) === to)?.full_name);
   const canRun = from && to && from !== to && roles.length && count > 0;
 
   return (
@@ -636,7 +637,7 @@ function BulkTransferModal({ defaultFrom, defaultRole, onClose, onDone }) {
           <Select label="من الموظف" value={from} onChange={e => setFrom(e.target.value)} clearable={false}
             options={(data?.sources || []).map(s => ({
               value: String(s.id),
-              label: `${s.full_name}${s.active ? '' : ' (غير نشط)'} — أوبريشن ${s.operation.total} · أخصائي ${s.specialist.total}`,
+              label: `${shortName(s.full_name)}${s.active ? '' : ' (غير نشط)'} — أوبريشن ${s.operation.total} · أخصائي ${s.specialist.total}`,
             }))} />
 
           <div className="space-y-1">
@@ -653,7 +654,7 @@ function BulkTransferModal({ defaultFrom, defaultRole, onClose, onDone }) {
           </div>
 
           <Select label="إلى الموظف" value={to} onChange={e => setTo(e.target.value)} clearable={false}
-            options={(data?.targets || []).filter(t => String(t.id) !== from).map(t => ({ value: String(t.id), label: t.full_name }))} />
+            options={(data?.targets || []).filter(t => String(t.id) !== from).map(t => ({ value: String(t.id), label: shortName(t.full_name) }))} />
 
           <Input label={`تاريخ متابعة جديد للمتأخرة (اختياري${overdue ? ` — ${overdue} طلب` : ''})`} type="date"
             value={followUp} onChange={e => setFollowUp(e.target.value)} />

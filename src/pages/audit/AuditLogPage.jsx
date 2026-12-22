@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
@@ -96,7 +97,7 @@ export default function AuditLogPage() {
               {rows.map(l => (
                 <Tr key={l.id}>
                   <Td className="text-xs whitespace-nowrap">{formatDateTime(l.created_at)}</Td>
-                  <Td className="text-xs font-semibold text-gray-100">{l.employee_name || '—'}</Td>
+                  <Td className="text-xs font-semibold text-gray-100">{shortName(l.employee_name) || '—'}</Td>
                   <Td><Badge label={ACTIONS[l.action]?.label || l.action} color={ACTIONS[l.action]?.color || 'gray'} /></Td>
                   <Td className="text-xs">{l.type_label}</Td>
                   <Td className="text-xs"><bdi>{l.subject_label || '—'}</bdi></Td>

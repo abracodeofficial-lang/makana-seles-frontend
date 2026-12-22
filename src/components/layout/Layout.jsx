@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect, Component } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ const NAV = [
   { label: 'الملاك',           path: '/owners',        icon: Users,       section: 'المبيعات',         perm: 'owners' },
   { label: 'المهتمون',         path: '/leads',         icon: UserCheck,   section: 'المبيعات',         perm: 'leads' },
   { label: 'لوحتي',            path: '/my-requests',   icon: KanbanSquare, section: 'المبيعات',        perm: 'leads' },
-  { label: 'رسائل واتساب',     path: '/broadcast',     icon: MessageCircle, section: 'التصميم والتسويق',      perm: ['leads', 'owners'] },
+  { label: 'رسائل واتساب',     path: '/broadcast',     icon: MessageCircle, section: 'التصميم والتسويق',      perm: 'broadcast' },
   { label: 'ضغط الصور',        path: '/marketing/images', icon: ImageDown, section: 'التصميم والتسويق', perm: 'marketing' },
   { label: 'الموظفون',         path: '/employees',    icon: Users,       section: 'الموارد البشرية', perm: 'employees' },
   { label: 'الحضور',           path: '/attendance',    icon: Clock,       section: 'الموارد البشرية', perm: 'attendance' },
@@ -226,9 +227,9 @@ export default function Layout() {
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2 px-2 py-2 flex-1 min-w-0 hover:bg-gray-800 rounded-lg transition-colors"
             >
-              <Avatar name={employee?.full_name || ''} size="sm" />
+              <Avatar name={shortName(employee?.full_name) || ''} size="sm" />
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-gray-200 truncate">{employee?.full_name}</p>
+                <p className="text-xs font-semibold text-gray-200 truncate">{shortName(employee?.full_name)}</p>
                 <p className="text-xs text-gray-500 truncate">{employee?.job_title}</p>
               </div>
             </NavLink>
@@ -340,8 +341,8 @@ function OnlineBar() {
       <div className="flex items-center gap-3">
         {online.map(o => (
           <div key={o.employee_id} className="relative flex-shrink-0"
-            title={`${o.full_name}${o.job_title ? ' — ' + o.job_title : ''}${o.department ? ' · ' + o.department : ''}${remainingLabel(o, now)}`}>
-            <Avatar name={o.full_name} size="sm" />
+            title={`${shortName(o.full_name)}${o.job_title ? ' — ' + o.job_title : ''}${o.department ? ' · ' + o.department : ''}${remainingLabel(o, now)}`}>
+            <Avatar name={shortName(o.full_name)} size="sm" />
             <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-gray-900" />
           </div>
         ))}

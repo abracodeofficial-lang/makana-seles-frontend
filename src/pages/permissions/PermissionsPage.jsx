@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -159,9 +160,9 @@ function RequestCard({ req, canApprove, isOwner, onReview, onClarify }) {
 
       {/* بيانات الموظف */}
       <div className="flex items-center gap-3 px-4 py-2">
-        <Avatar name={req.employee?.full_name} size="sm" />
+        <Avatar name={shortName(req.employee?.full_name)} size="sm" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-100 truncate">{req.employee?.full_name}</p>
+          <p className="text-sm font-semibold text-gray-100 truncate">{shortName(req.employee?.full_name)}</p>
           <p className="text-xs text-gray-500">
             <span className="font-mono">{req.employee?.employee_number}</span>
             {req.employee?.department?.name && (
@@ -290,9 +291,9 @@ function ReviewModal({ record, canApprove, onClose, onSaved }) {
 
         {/* بطاقة الموظف */}
         <div className="flex items-center gap-3 p-4 bg-blue-600/10 border border-blue-500/20 rounded-xl">
-          <Avatar name={record.employee?.full_name} size="md" />
+          <Avatar name={shortName(record.employee?.full_name)} size="md" />
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-gray-100">{record.employee?.full_name}</p>
+            <p className="font-bold text-gray-100">{shortName(record.employee?.full_name)}</p>
             <p className="text-sm text-gray-400">{record.employee?.job_title}</p>
             <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500 flex-wrap">
               <span className="font-mono">{record.employee?.employee_number}</span>

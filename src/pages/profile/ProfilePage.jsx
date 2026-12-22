@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -109,13 +110,13 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 max-w-3xl mx-auto">
 
           <div className="ring-4 ring-green-500/30 rounded-2xl flex-shrink-0">
-            <Avatar name={emp.full_name || me?.full_name} size="lg" />
+            <Avatar name={shortName(emp.full_name) || shortName(me?.full_name)} size="lg" />
           </div>
 
           <div className="flex-1 text-center sm:text-right">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1 justify-center sm:justify-start">
               <h1 className="text-xl sm:text-2xl font-black text-gray-100">
-                {emp.full_name || me?.full_name}
+                {shortName(emp.full_name) || shortName(me?.full_name)}
               </h1>
               <Badge
                 label={emp.status || 'نشط'}

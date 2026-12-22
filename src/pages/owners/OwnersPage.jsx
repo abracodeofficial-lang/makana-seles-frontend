@@ -1,3 +1,4 @@
+import { shortName } from '../../lib/shortName';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -53,7 +54,7 @@ export default function OwnersPage() {
   });
   const operationEmployees = useMemo(() => {
     const map = new Map();
-    assignments.forEach(a => a.employee && map.set(a.employee.id, a.employee.full_name));
+    assignments.forEach(a => a.employee && map.set(a.employee.id, shortName(a.employee.full_name)));
     return [...map].map(([id, name]) => ({ value: String(id), label: name }));
   }, [assignments]);
 
