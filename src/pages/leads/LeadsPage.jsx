@@ -186,7 +186,7 @@ export default function LeadsPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'name', 'phone', 'property_type_id', 'direction', 'price_category', 'request_status', 'follow_up_status'];
+  const FILTER_KEYS = ['employee_id', 'specialist_id', 'applicant_type', 'phone', 'update_status', 'property_type_id', 'direction', 'price_category', 'request_status', 'follow_up_status'];
   const activeFilters = FILTER_KEYS.filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
@@ -378,17 +378,23 @@ export default function LeadsPage() {
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <Select label="الأوبريشن" value={filters.employee_id || ''} onChange={e => setF('employee_id', e.target.value)}
               options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
-            <Select label="صفة المتقدم" value={filters.applicant_type || ''} onChange={e => setF('applicant_type', e.target.value)}
+            <Select label="الصفة" value={filters.applicant_type || ''} onChange={e => setF('applicant_type', e.target.value)}
               options={APPLICANT_TYPES.map(v => ({ value: v, label: v }))} />
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
-            <Select label="حالة المتابعة" value={filters.follow_up_status || ''} onChange={e => setF('follow_up_status', e.target.value)}
-              options={['اليوم','قادم','متأخر'].map(v => ({ value: v, label: v }))} />
+            <Select label="درجة الاهتمام" value={filters.update_status || ''} onChange={e => setF('update_status', e.target.value)}
+              options={UPDATE_STATUSES.map(v => ({ value: v, label: v }))} />
+            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
+              options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
+            <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
+              options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
+            <Select label="السعر" value={filters.price_category || ''} onChange={e => setF('price_category', e.target.value)}
+              options={byBudget.map(b => ({ value: b.label, label: ltrNums(b.label) }))} />
             <Select label="حالة الطلب" value={filters.request_status || ''} onChange={e => setF('request_status', e.target.value)}
               options={[{ value: 'مفتوح', label: 'طلب مفتوح' }, { value: 'مغلق', label: 'طلب مغلق' }]} />
           </div>
