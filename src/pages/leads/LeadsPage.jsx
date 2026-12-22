@@ -22,6 +22,7 @@ const formatDate = (str) => {
 
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
+const CLASS_COLOR  = { جاد: 'green', استفسار: 'blue', بحث: 'gray' };
 const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
 const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
@@ -115,6 +116,7 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
               onChange={v => onQuick({ applicant_type: v })} />)}
             {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
               onChange={v => onQuick({ request_status: v })} />)}
+            {row('التصنيف', lead.classification && <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]} />)}
             {row('درجة الاهتمام', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
               onChange={v => onQuick({ update_status: v, update_date: todayISO() })} />)}
             {row('تاريخ التحديث', lead.update_date && formatDate(lead.update_date))}
@@ -144,13 +146,13 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
 
 const LEAD_COLUMNS = {
   created: 'تاريخ الإضافة', name: 'اسم المهتم', operation: 'الأوبريشن', applicant: 'صفة المتقدم', phone: 'رقم التواصل',
-  ptype: 'فئة العقار', code: 'كود العقار', price: 'فئة السعر', status: 'حالة الطلب',
+  ptype: 'فئة العقار', code: 'كود العقار', price: 'فئة السعر', classification: 'التصنيف', status: 'حالة الطلب',
   follow_date: 'تاريخ المتابعة', follow_status: 'حالة المتابعة', update_status: 'درجة الاهتمام', update_date: 'تاريخ التحديث',
   notes: 'تحديث حالة الطلب', actions: '',
 };
 const REST_COLUMNS    = ['status', 'follow_date', 'follow_status', 'update_status', 'update_date', 'notes', 'actions'];
-const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', ...REST_COLUMNS];
-const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'status', 'actions'];
+const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', 'classification', ...REST_COLUMNS];
+const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'classification', 'status', 'actions'];
 
 export default function LeadsPage() {
   const qc = useQueryClient();
@@ -251,6 +253,7 @@ export default function LeadsPage() {
         'الميزانية':        l.budget,
         'فئة السعر':        l.price_category || '—',
         'درجة الاهتمام':    l.update_status || '—',
+        'التصنيف':          l.classification || '—',
         'حالة الطلب':       l.request_status,
         'الأوبريشن':        l.operation_employee?.full_name || '—',
         'الأخصائي':         l.broker_employee?.full_name || '—',
@@ -401,6 +404,7 @@ export default function LeadsPage() {
                     phone: <Td key="phone" className="text-gray-400"><PhoneText value={lead.phone} /></Td>,
                     ptype: <Td key="ptype" className="text-xs">{lead.property_type?.name || dash}</Td>,
                     price: <Td key="price" className="text-xs whitespace-nowrap">{lead.price_category ? ltrNums(lead.price_category) : dash}</Td>,
+                    classification: <Td key="classification">{lead.classification ? <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]}/> : dash}</Td>,
                     status: <Td key="status">
                       <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, request_status: v })} />
