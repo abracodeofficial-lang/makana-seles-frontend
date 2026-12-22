@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, FilterPanel, CountBars, DateField, InlineSelect,
+  Textarea, SearchBox, Avatar, Card, Loading, InfoRow, FilterPanel, BreakdownPanel, CountBars, DateField, InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
 
@@ -218,6 +218,18 @@ export default function LeadsPage() {
   const byApplicant  = data?.by_applicant  || APPLICANT_TYPES.map(label => ({ label, count: 0 }));
   const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
 
+  // الاختيارات الفعّالة من كروت التوزيع — بتبيّن لما السيكشن يكون مسكّر
+  const BREAKDOWN = [
+    ['price_category', 'الميزانية'], ['direction', 'الاتجاه'], ['property_type_id', 'النوع', byType], ['request_status', 'الحالة'],
+    ['employee_id', 'الأوبريشن', byOperation], ['specialist_id', 'الأخصائي', bySpecialist],
+    ['follow_up_status', 'المتابعة'], ['applicant_type', 'الصفة'],
+  ];
+  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
+    key: k, group, onClear: () => setF(k, ''),
+    label: list?.find(x => String(x.id) === String(filters[k]))?.label || filters[k],
+  }));
+  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
+
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
     setExporting(true);
@@ -304,24 +316,28 @@ export default function LeadsPage() {
             <span className="text-sm font-bold text-gray-300">عدد العملاء</span>
             <span className="text-2xl font-black tabular-nums text-blue-400">{stats.total ?? '—'}</span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 min-[1700px]:grid-cols-8 gap-3">
-            <CountBars icon={<Banknote size={14}/>} title="حسب الميزانية" items={byBudget}
-              isActive={i => String(filters.price_category) === String(i.label)} onPick={i => toggleF('price_category', i.label)} />
-            <CountBars icon={<Compass size={14}/>} title="حسب الاتجاه" items={byDirection}
-              isActive={i => String(filters.direction) === String(i.label)} onPick={i => toggleF('direction', i.label)} />
-            <CountBars icon={<Home size={14}/>} title="حسب النوع" items={byType}
-              isActive={i => String(filters.property_type_id) === String(i.id)} onPick={i => toggleF('property_type_id', i.id)} />
-            <CountBars icon={<CircleDot size={14}/>} title="حسب الحالة" items={byStatus}
-              isActive={i => String(filters.request_status) === String(i.label)} onPick={i => toggleF('request_status', i.label)} />
-            <CountBars icon={<UserCheck size={14}/>} title="حسب الأوبريشن" items={byOperation}
-              isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />
-            <CountBars icon={<Users size={14}/>} title="حسب الأخصائيين" items={bySpecialist} emptyText="ما في مهتمين عند أخصائي"
-              isActive={i => String(filters.specialist_id) === String(i.id)} onPick={i => toggleF('specialist_id', i.id)} />
-            <CountBars icon={<Calendar size={14}/>} title="حسب المتابعة" items={byFollowUp}
-              isActive={i => String(filters.follow_up_status) === String(i.label)} onPick={i => toggleF('follow_up_status', i.label)} />
-            <CountBars icon={<UserCheck size={14}/>} title="حسب صفة المتقدم" items={byApplicant}
-              isActive={i => String(filters.applicant_type) === String(i.label)} onPick={i => toggleF('applicant_type', i.label)} />
-          </div>
+          <BreakdownPanel title="توزيع المهتمين" storageKey="leads-breakdown-open"
+            hint="الميزانية، الاتجاه، النوع، الحالة، الموظفين، المتابعة والصفة — اضغط لعرضها"
+            active={breakdownActive} onClearAll={clearBreakdown}>
+            <div className="grid grid-cols-2 md:grid-cols-4 min-[1700px]:grid-cols-8 gap-3 py-3">
+              <CountBars icon={<Banknote size={14}/>} title="حسب الميزانية" items={byBudget}
+                isActive={i => String(filters.price_category) === String(i.label)} onPick={i => toggleF('price_category', i.label)} />
+              <CountBars icon={<Compass size={14}/>} title="حسب الاتجاه" items={byDirection}
+                isActive={i => String(filters.direction) === String(i.label)} onPick={i => toggleF('direction', i.label)} />
+              <CountBars icon={<Home size={14}/>} title="حسب النوع" items={byType}
+                isActive={i => String(filters.property_type_id) === String(i.id)} onPick={i => toggleF('property_type_id', i.id)} />
+              <CountBars icon={<CircleDot size={14}/>} title="حسب الحالة" items={byStatus}
+                isActive={i => String(filters.request_status) === String(i.label)} onPick={i => toggleF('request_status', i.label)} />
+              <CountBars icon={<UserCheck size={14}/>} title="حسب الأوبريشن" items={byOperation}
+                isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />
+              <CountBars icon={<Users size={14}/>} title="حسب الأخصائيين" items={bySpecialist} emptyText="ما في مهتمين عند أخصائي"
+                isActive={i => String(filters.specialist_id) === String(i.id)} onPick={i => toggleF('specialist_id', i.id)} />
+              <CountBars icon={<Calendar size={14}/>} title="حسب المتابعة" items={byFollowUp}
+                isActive={i => String(filters.follow_up_status) === String(i.label)} onPick={i => toggleF('follow_up_status', i.label)} />
+              <CountBars icon={<UserCheck size={14}/>} title="حسب صفة المتقدم" items={byApplicant}
+                isActive={i => String(filters.applicant_type) === String(i.label)} onPick={i => toggleF('applicant_type', i.label)} />
+            </div>
+          </BreakdownPanel>
         </div>
 
         {/* ③ الفلاتر */}
