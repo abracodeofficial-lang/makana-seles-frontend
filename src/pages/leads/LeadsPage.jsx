@@ -674,6 +674,8 @@ function LeadForm({ open, onClose, editing }) {
 
   const handleSave = async () => {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
+    if (!editing && !form.operation_employee_id) { toast.error('اختار موظف الأوبريشن'); return; }
+    if (!form.update_status) { toast.error('اختار درجة الاهتمام'); return; }
     setLoading(true);
     const { properties, requests: _r, ...rest } = form; // eslint-disable-line no-unused-vars
     const payload = { ...rest, property_ids: properties.map(p => p.id) };
@@ -716,12 +718,12 @@ function LeadForm({ open, onClose, editing }) {
         <Input label="تاريخ الإضافة التجريبي" type="date" min="2000-01-01" max={todayISO()}
           value={form.trial_added_date || ''} onChange={e => set('trial_added_date', e.target.value)} />
         {!editing && (
-          <Select label="موظف الأوبريشن"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
+          <Select label="موظف الأوبريشن *"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
         )}
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
-        <Select label="درجة الاهتمام"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
+        <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
           options={UPDATE_STATUSES.map(v => ({ value: v, label: v }))} />
         {editing ? (
           <p className="sm:col-span-2 text-xs text-gray-500 p-3 rounded-xl bg-gray-800 border border-gray-700">
@@ -954,9 +956,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
   return (
     <div className="space-y-3">
-      {r.property ? <PropertyChip p={r.property} /> : (
-        <p className="text-xs text-gray-500 p-3 rounded-xl bg-gray-800 border border-gray-700">طلب عام — مش مربوط بعقار محدد</p>
-      )}
+      {r.property && <PropertyChip p={r.property} />}
 
       {/* المسؤولين والحالة */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1318,15 +1318,15 @@ export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeN
   });
   const responsible = (specAssign || []).filter(a => propertyTypeId && String(a.property_type_id) === String(propertyTypeId));
   const responsibleIds = [...new Set(responsible.map(a => String(a.employee_id)))];
+  const specialistIds = new Set((specAssign || []).map(a => String(a.employee_id)));
   // اقتراح تلقائي: إذا في أخصائي واحد مسؤول عن النوع
   const specialistId = picked ?? (responsibleIds.length === 1 && String(currentId) !== responsibleIds[0] ? responsibleIds[0] : '');
   const setSpecialistId = setPicked;
   const options = [
     ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${e.full_name} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
-    // بعدهم المسجّلين كأخصائيين، وبعدين باقي الموظفين
-    ...employees.filter(e => !responsibleIds.includes(String(e.id)))
-      .sort((a, b) => (b.is_specialist ? 1 : 0) - (a.is_specialist ? 1 : 0))
-      .map(e => ({ value: String(e.id), label: e.is_specialist ? `${e.full_name} — أخصائي` : e.full_name })),
+    // بعدهم باقي الأخصائيين بس: المسجّلين كأخصائيين أو المخصص إلهم نوع عقار بالإعدادات
+    ...employees.filter(e => !responsibleIds.includes(String(e.id)) && (e.is_specialist || specialistIds.has(String(e.id))))
+      .map(e => ({ value: String(e.id), label: e.full_name })),
   ];
 
   const mut = useMutation({
