@@ -78,7 +78,8 @@ export default function PropertiesPage() {
   const [showDetail, setShowDetail] = useState(null);
   useOpenParam(setShowDetail);
   const canAuth = useAuthStore(s => s.can);
-  const canWrite = canAuth('properties', 'edit') || !canAuth('publishing', 'view');
+  const canWrite = canAuth('properties', 'edit');
+  const seesOwners = canAuth('owners', 'view') || canWrite;
   const [editing, setEditing]       = useState(null);
   const [exporting, setExporting]   = useState(false);
 
@@ -148,7 +149,7 @@ export default function PropertiesPage() {
         'تاريخ النشر التجريبي': p.trial_publish_date || '—',
         'الاسم':          p.name,
         'نوع العقار':      p.property_type?.name || '—',
-        'المالك':         p.owner?.name || '—',
+        ...(seesOwners && { 'المالك': p.owner?.name || '—' }),
         'المدينة':        p.city?.name || '—',
         'الحي':           p.neighborhood?.name || '—',
         'الاتجاه':        p.direction || '—',
@@ -304,7 +305,7 @@ export default function PropertiesPage() {
                 </div>
 
                 {/* Owner + WhatsApp */}
-                <div className="border-t border-gray-700 pt-3 space-y-1.5">
+                {seesOwners && <div className="border-t border-gray-700 pt-3 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Avatar name={prop.owner?.name || ''} size="sm" />
@@ -336,7 +337,7 @@ export default function PropertiesPage() {
                       </p>
                     )}
                   </div>
-                </div>
+                </div>}
 
                 {prop.workflow_status === 'returned' && prop.return_note && (
                   <p className="mt-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-gray-200">رجع من الناشر: {prop.return_note}</p>
@@ -1182,6 +1183,8 @@ function ProjectFiles({ propertyId, pending, onPendingChange }) {
 }
 
 function PropertyDetail({ id, onClose, nav }) {
+  const canAuth = useAuthStore(s => s.can);
+  const seesOwners = canAuth('owners', 'view') || canAuth('properties', 'edit');
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['property', id],
     queryFn: () => propertiesApi.show(id).then(r => r.data.data),
@@ -1292,8 +1295,8 @@ function PropertyDetail({ id, onClose, nav }) {
 
         {/* ─── العمود الأيسر ─── */}
         <div>
-          <SectionTitle>المالك</SectionTitle>
-          {!p.owner ? (
+          <SectionTitle>{seesOwners ? 'المالك' : 'حالة العقار'}</SectionTitle>
+          {!seesOwners ? null : !p.owner ? (
             <p className="bg-gray-800 rounded-xl p-3 mb-3 text-sm text-gray-500">لم يُحدَّد مالك لهذا العقار</p>
           ) : (
           <div className="bg-gray-800 rounded-xl p-3 mb-3">

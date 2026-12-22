@@ -56,14 +56,14 @@ function Dashboard() {
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {[
-          { emoji: '🏢', label: 'العقارات',         path: '/properties', color: 'blue' },
-          { emoji: '👥', label: 'الملاك',            path: '/owners',     color: 'green' },
-          { emoji: '🎯', label: 'المهتمون',          path: '/leads',      color: 'purple' },
-          { emoji: '💼', label: 'الموظفون',          path: '/employees',  color: 'amber' },
+          { emoji: '🏢', label: 'العقارات',         path: '/properties', color: 'blue', perm: 'properties' },
+          { emoji: '👥', label: 'الملاك',            path: '/owners',     color: 'green', perm: 'owners' },
+          { emoji: '🎯', label: 'المهتمون',          path: '/leads',      color: 'purple', perm: 'leads' },
+          { emoji: '💼', label: 'الموظفون',          path: '/employees',  color: 'amber', perm: 'employees' },
           { emoji: '⏰', label: 'الحضور والانصراف',  path: '/attendance', color: 'teal' },
           { emoji: '👆', label: 'بصمتي',             path: '/punch',      color: 'cyan' },
           { emoji: '🌴', label: 'الإجازات',          path: '/leaves',     color: 'rose' },
-        ].map(item => (
+        ].filter(item => !item.perm || can(item.perm)).map(item => (
           <a key={item.path} href={item.path}
             className="bg-gray-800 border border-gray-700 rounded-xl p-6 hover:border-gray-600 transition-all cursor-pointer group">
             <div className="text-4xl mb-3">{item.emoji}</div>

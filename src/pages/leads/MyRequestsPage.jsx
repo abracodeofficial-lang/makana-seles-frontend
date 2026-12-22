@@ -61,7 +61,7 @@ function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
   const targets = (columns || []).filter(c => c !== current && c !== 'بدون حالة');
   const locked = role === 'operation' && it.handed_over;
   return (
-    <div draggable onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
+    <div draggable={!!onMove} onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => onOpen(it)}
       className={`group p-3 rounded-xl bg-gray-900 border cursor-pointer select-none transition-all hover:-translate-y-0.5 hover:border-blue-500/60
         ${late ? 'border-red-500/50' : 'border-gray-700'}`}>
@@ -102,7 +102,7 @@ function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
   );
 }
 
-function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns }) {
+function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns, readonly }) {
   const [over, setOver] = useState(false);
   return (
     <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -115,15 +115,15 @@ function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns
       </div>
       <div className="p-2 space-y-2 overflow-y-auto flex-1">
         {items.length === 0
-          ? <p className="text-[11px] text-gray-600 text-center py-6">اسحب طلب لهون</p>
-          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} columns={columns} onMove={onDrop} />)}
+          ? <p className="text-[11px] text-gray-600 text-center py-6">{readonly ? 'ما في طلبات' : 'اسحب طلب لهون'}</p>
+          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} columns={columns} onMove={readonly ? undefined : onDrop} />)}
       </div>
     </div>
   );
 }
 
 // متابعاتي اليوم: المستحقة اليوم والمتأخرة — واتساب مباشر + تحديث سريع بدون فتح الملف
-function FollowUps({ items, onOpen, onSaved }) {
+function FollowUps({ items, onOpen, onSaved, readonly }) {
   const [quick, setQuick] = useState(null);
   const [all, setAll]     = useState(false);
   const LIMIT = 5;
@@ -147,11 +147,11 @@ function FollowUps({ items, onOpen, onSaved }) {
                   <MessageCircle size={13} /> واتساب
                 </a>
               )}
-              <button type="button" onClick={() => setQuick(q => q === it.id ? null : it.id)}
+              {!readonly && <button type="button" onClick={() => setQuick(q => q === it.id ? null : it.id)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold
                   ${quick === it.id ? 'border-blue-500 text-blue-300 bg-blue-500/10' : 'border-gray-700 text-gray-300 hover:border-gray-600'}`}>
                 <PenLine size={13} /> تحديث سريع
-              </button>
+              </button>}
             </div>
           </div>
           {quick === it.id && (
@@ -395,6 +395,7 @@ export default function MyRequestsPage() {
   const allItems = data?.data || [];
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const manager = data?.manager;
+  const readonly = role === 'specialist' && !!data?.readonly; // أوبريشن بيتفرّج على عملائه اللي عند الأخصائي
   const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
@@ -408,6 +409,7 @@ export default function MyRequestsPage() {
   });
 
   const onDrop = (id, column) => {
+    if (readonly) return;
     const it = items.find(x => x.id === id);
     if (!it || columnOf(it, role) === column) return;
     if (role === 'specialist') {
@@ -424,11 +426,11 @@ export default function MyRequestsPage() {
   const mineForFollow = items.filter(it => (role === 'specialist' ? it.handed_over : !it.handed_over)
     && (it.follow_up_state === 'اليوم' || it.follow_up_state === 'متأخر'));
   const lateCount = mineForFollow.filter(it => it.follow_up_state === 'متأخر').length;
-  const showOwner = manager && !employeeId;
+  const showOwner = (manager && !employeeId) || readonly;
 
   return (
     <div>
-      <PageHeader title="لوحتي" subtitle={role === 'specialist' ? 'أرقامك ومتابعاتك وكل العملاء المسلّمين إلك' : 'أرقامك ومتابعاتك وكل العملاء اللي معك'}
+      <PageHeader title="لوحتي" subtitle={readonly ? 'عملاؤك اللي سلّمتهم للأخصائيين — للمتابعة' : role === 'specialist' ? 'أرقامك ومتابعاتك وكل العملاء المسلّمين إلك' : 'أرقامك ومتابعاتك وكل العملاء اللي معك'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" data-tour="tour-btn" onClick={tour.start} title="جولة تعريفية بالشاشة"
@@ -508,7 +510,7 @@ export default function MyRequestsPage() {
             <div data-tour="followups">
               <SectionTab icon={<CalendarClock size={16} />} title={`متابعة اليوم (${mineForFollow.length})`} badge={lateCount > 0 && <Badge label={`${lateCount} متأخر`} color="red" />}
                 open={sections.follow} onToggle={() => setSection('follow', !sections.follow)}>
-                <FollowUps items={mineForFollow} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
+                <FollowUps items={mineForFollow} readonly={readonly} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
               </SectionTab>
             </div>
 
@@ -534,7 +536,7 @@ export default function MyRequestsPage() {
               <SectionTab icon={<KanbanSquare size={16} />} title="رحلة العملاء" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
             <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {columns.map(col => (
-                <Column key={col} title={col} role={role} onDrop={onDrop} showOwner={showOwner} columns={columns}
+                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} columns={columns}
                   accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === 'سُلّمت للأخصائي' ? 'text-purple-300' : undefined}
                   items={items.filter(it => columnOf(it, role) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
