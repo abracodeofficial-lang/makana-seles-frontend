@@ -145,7 +145,7 @@ export default function App() {
             } />
 
             <Route path="/my-requests" element={
-              <ProtectedRoute page="leads">
+              <ProtectedRoute page="my_board">
                 <Suspense fallback={<Loading />}>
                   <MyRequestsPage />
                 </Suspense>

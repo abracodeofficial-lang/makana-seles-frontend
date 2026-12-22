@@ -13,8 +13,10 @@ const PAGE_LABELS = {
   properties:      'العقارات',
   publishing:      'النشر',
   marketing:       'التصميم والتسويق',
+  broadcast:       'رسائل واتساب',
   owners:          'الملاك',
   leads:           'المهتمون',
+  my_board:        'لوحتي',
   employees:       'الموظفون',
   attendance:      'الحضور والانصراف',
   leave_requests:  'الإجازات',
@@ -24,7 +26,11 @@ const PAGE_LABELS = {
   settings:        'الإعدادات',
   notifications:   'الإشعارات',
   roles:           'الأدوار والصلاحيات',
+  finance:         'المالية',
 };
+
+// صفحات بتشتغل بصلاحية العرض بس: خانة وحدة بتفتحها أو بتسكرها كاملة
+const VIEW_ONLY = ['my_board', 'broadcast'];
 
 const ACTIONS = [
   { key: 'can_view',    label: 'عرض'    },
@@ -149,7 +155,11 @@ function GroupModal({ id, onClose, onSaved }) {
   }, [data]);
 
   const toggle = (pageKey, actionKey) => {
-    setPages(prev => prev.map(p => p.page_key === pageKey ? { ...p, [actionKey]: !p[actionKey] } : p));
+    setPages(prev => prev.map(p => {
+      if (p.page_key !== pageKey) return p;
+      if (VIEW_ONLY.includes(pageKey)) return { ...p, ...Object.fromEntries(ACTIONS.map(a => [a.key, !p.can_view])) };
+      return { ...p, [actionKey]: !p[actionKey] };
+    }));
   };
 
   const setAll = (value) => {
@@ -212,15 +222,18 @@ function GroupModal({ id, onClose, onSaved }) {
                 <tbody>
                   {pages.map(p => (
                     <tr key={p.page_key} className="border-t border-gray-800">
-                      <td className="px-3 py-2 text-xs font-semibold text-gray-200 whitespace-nowrap">{PAGE_LABELS[p.page_key] || p.page_key}</td>
+                      <td className="px-3 py-2 text-xs font-semibold text-gray-200 whitespace-nowrap">{PAGE_LABELS[p.page_key] || p.page_name || p.page_key}</td>
                       {ACTIONS.map(a => (
                         <td key={a.key} className="px-3 py-2 text-center">
-                          <input
-                            type="checkbox"
-                            checked={!!p[a.key]}
-                            onChange={() => toggle(p.page_key, a.key)}
-                            className="w-4 h-4 accent-blue-600 cursor-pointer"
-                          />
+                          {VIEW_ONLY.includes(p.page_key) && a.key !== 'can_view' ? <span className="text-gray-600">—</span> : (
+                            <input
+                              type="checkbox"
+                              checked={!!p[a.key]}
+                              onChange={() => toggle(p.page_key, a.key)}
+                              aria-label={`${PAGE_LABELS[p.page_key] || p.page_key} — ${a.label}`}
+                              className="w-4 h-4 accent-blue-600 cursor-pointer"
+                            />
+                          )}
                         </td>
                       ))}
                     </tr>
