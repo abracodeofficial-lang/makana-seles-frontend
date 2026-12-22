@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
-import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check } from 'lucide-react';
+import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, CLASS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES, ltrNums } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
@@ -15,6 +15,7 @@ const TOUR_STEPS = [
   { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
   { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
   { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
+  { target: 'visits', title: 'الزيارات المجدولة', body: 'زيارات اليوم والقادمة لعملائك. بعد الزيارة غيّر حالتها لـ"تمت"، وإلا بتصير متأخرة لما يعدّي موعدها.' },
   { target: 'board', title: 'رحلة العملاء', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
   { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.' },
   { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق، وفوقه الفلاتر. اكبس على أي سطر لتفتح تفاصيله.' },
@@ -22,7 +23,7 @@ const TOUR_STEPS = [
   { target: 'tour-btn', title: 'خلصنا ✅', body: 'إذا نسيت شي، اكبس "جولة" هون بأي وقت وبتعيدها.' },
 ];
 
-// شاشة "لوحتي": داش بورد ← متابعة اليوم ← رحلة العملاء (كانبان) ← عملائي (جدول)
+// شاشة "لوحتي": داش بورد ← متابعة اليوم ← الزيارات المجدولة ← رحلة العملاء (كانبان) ← عملائي (جدول)
 const OPERATION_COLUMNS  = ['بدون حالة', 'يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي', 'سُلّمت للأخصائي'];
 const FOLLOW_COLOR = { اليوم: 'amber', متأخر: 'red', قادم: 'green' };
 
@@ -237,12 +238,50 @@ function ClientFilters({ rows, value, onChange, onClear }) {
   );
 }
 
+// الزيارات المجدولة: افتراضياً اليوم والقادمة، وبطاقة "متابعة الزيارات" بتعرض باقي الحالات
+const VISIT_STATES = ['اليوم', 'قادمة', 'متأخرة', 'تمت', 'ملغية'];
+const VISIT_COLOR = { اليوم: 'amber', قادمة: 'green', متأخرة: 'red', تمت: 'teal', ملغية: 'gray' };
+const VISIT_STATUSES = ['مجدولة', 'مؤكدة', 'تمت', 'ملغية'];
+function VisitsTable({ rows, empty, onOpen, onStatus, busy }) {
+  const [limit, setLimit] = useState(CLIENTS_STEP);
+  if (!rows.length) return <p className="text-sm text-gray-500 py-4 text-center">{empty}</p>;
+  return (
+    <>
+      <Table headers={['الرقم', 'اسم العميل', 'رقم التواصل', 'العقار', 'التاريخ', 'الوقت', 'الموظف المسؤول', 'المتابعة', 'الحالة']}>
+        {rows.slice(0, limit).map(v => (
+          <Tr key={v.id} onClick={() => onOpen(v)}>
+            <Td><span className="font-mono text-xs text-blue-400">{v.visit_code}</span></Td>
+            <Td className="font-semibold text-gray-100">{v.lead?.name || 'بدون اسم'}</Td>
+            <Td>{v.lead?.phone ? <PhoneText value={v.lead.phone} /> : '—'}</Td>
+            <Td className="text-xs">{v.property?.name || v.location || '—'}</Td>
+            <Td className="text-xs whitespace-nowrap">{formatDate(v.visit_date)}</Td>
+            <Td className="text-xs">{v.visit_time || '—'}</Td>
+            <Td className="text-xs">{v.assigned_employee?.full_name || '—'}</Td>
+            <Td><Badge label={v.state} color={VISIT_COLOR[v.state]} /></Td>
+            <Td>
+              <select value={v.status} disabled={busy} aria-label={`حالة زيارة ${v.lead?.name || ''}`} onClick={e => e.stopPropagation()} onChange={e => onStatus(v, e.target.value)}
+                className="rounded-lg bg-gray-800 border border-gray-700 px-2 py-1.5 text-xs font-semibold text-gray-200 cursor-pointer hover:border-blue-500 disabled:opacity-60">
+                {VISIT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </Td>
+          </Tr>
+        ))}
+      </Table>
+      {rows.length > limit && (
+        <button type="button" onClick={() => setLimit(l => l + CLIENTS_STEP)} className="w-full py-3 text-xs font-semibold text-blue-400 hover:underline">
+          عرض المزيد ({rows.length - limit} باقي)
+        </button>
+      )}
+    </>
+  );
+}
+
 // أي قسم مفتوح وأي قسم مسكّر — بينحفظ بالمتصفح
 const SECTIONS_KEY = 'my-board-sections';
 function useSections() {
   const [state, setState] = useState(() => {
-    try { return { follow: true, journey: true, clients: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; }
-    catch { return { follow: true, journey: true, clients: true }; }
+    try { return { follow: true, visits: true, journey: true, clients: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; }
+    catch { return { follow: true, visits: true, journey: true, clients: true }; }
   });
   const set = (k, v) => {
     const next = { ...state, [k]: v };
@@ -296,7 +335,9 @@ export default function MyRequestsPage() {
   const [kpi, setKpi]             = useState('');
   const [filters, setFilters]     = useState({});
   const [sections, setSection]    = useSections();
+  const [visitState, setVisitState] = useState(''); // فاضي = اليوم والقادمة
   const clientsRef = useRef(null);
+  const visitsRef  = useRef(null);
   const [employeeId, setEmployee] = useState('');
   const [openLead, setOpenLead]   = useState(null);
   const [handover, setHandover]   = useState(null); // item
@@ -316,6 +357,21 @@ export default function MyRequestsPage() {
     queryFn:  () => leadRequestsApi.clients({ role, employee_id: employeeId || undefined }).then(r => r.data.data),
     enabled:  !!data,
   });
+  const { data: visitsData, isError: visitsError } = useQuery({
+    queryKey: ['visits', role, employeeId],
+    queryFn:  () => leadRequestsApi.visits({ role, employee_id: employeeId || undefined }).then(r => r.data.data),
+    enabled:  !!data,
+  });
+  const visits = visitsData || [];
+  const visitRows = visits.filter(v => (visitState ? v.state === visitState : ['اليوم', 'قادمة'].includes(v.state)) && matches(v, search));
+  const lateVisits = visits.filter(v => v.state === 'متأخرة').length;
+  const pickVisit = (label) => {
+    const next = visitState === label ? '' : label;
+    setVisitState(next);
+    if (!next) return;
+    setSection('visits', true);
+    setTimeout(() => visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
   const clients = clientsData || [];
   const activeKpi = KPIS.find(k => k.key === kpi);
   const clientRows = clients.filter(r => (!activeKpi || activeKpi.test(r)) && passes(r, filters) && matches(r, search));
@@ -340,7 +396,7 @@ export default function MyRequestsPage() {
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const manager = data?.manager;
   const tour    = useTour('my-requests-v1', !isLoading);
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
   const move = useMutation({
     mutationFn: ({ fn, id, payload }) => fn(id, payload),
@@ -386,7 +442,7 @@ export default function MyRequestsPage() {
               </button>
             )}
             {manager && (
-              <select value={employeeId} onChange={e => { setEmployee(e.target.value); setFilters({}); }}
+              <select value={employeeId} onChange={e => { setEmployee(e.target.value); setFilters({}); setVisitState(''); }}
                 className="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200">
                 <option value="">{role === 'specialist' ? 'كل الأخصائيين' : 'كل الأوبريشن'}</option>
                 {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
@@ -394,7 +450,7 @@ export default function MyRequestsPage() {
             )}
             <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
               {[['specialist', 'الأخصائي'], ['operation', 'الأوبريشن']].map(([k, label]) => (
-                <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); setKpi(''); setFilters({}); }}
+                <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); setKpi(''); setFilters({}); setVisitState(''); }}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${role === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
                   {label}
                 </button>
@@ -411,10 +467,11 @@ export default function MyRequestsPage() {
                 active={[
                   activeKpi && { key: kpi, group: 'عملائي', label: activeKpi.label, onClear: () => setKpi('') },
                   filters.follow && { key: 'follow', group: 'المتابعة', label: filters.follow, onClear: () => setFilter('follow', '') },
-                ].filter(Boolean)} onClearAll={() => { setKpi(''); setFilter('follow', ''); }}>
+                  visitState && { key: 'visit', group: 'الزيارات', label: visitState, onClear: () => setVisitState('') },
+                ].filter(Boolean)} onClearAll={() => { setKpi(''); setFilter('follow', ''); setVisitState(''); }}>
                 {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الأرقام — حدّث الصفحة</p>
                   : !clientsData ? <Loading /> : (
-                    <div className="grid grid-cols-2 md:grid-cols-3 min-[1400px]:grid-cols-6 gap-3 py-3">
+                    <div className="grid grid-cols-2 md:grid-cols-4 min-[1400px]:grid-cols-7 gap-3 py-3">
                       {KPIS.map(k => (
                         <KpiCard key={k.key} kpi={k} count={clients.filter(k.test).length} total={clients.length} active={kpi === k.key} onPick={() => pickKpi(k.key)}
                           note={k.key === 'total' ? `مفتوح ${clients.length - closedCount} (${pct(clients.length - closedCount, clients.length)}) · مغلق ${closedCount} (${pct(closedCount, clients.length)})` : `من ${clients.length} طلب`} />
@@ -422,6 +479,9 @@ export default function MyRequestsPage() {
                       <CountBars icon={<CalendarClock size={14} />} title="حسب المتابعة" total={openCount} emptyText="ما في متابعات"
                         items={FOLLOW_STATES.map(label => ({ label, count: clients.filter(r => r.follow_up_state === label).length }))}
                         isActive={i => filters.follow === i.label} onPick={i => pickFollow(i.label)} />
+                      <CountBars icon={<MapPin size={14} />} title="متابعة الزيارات" total={visits.length} emptyText={visitsError ? 'ما قدرنا نجيب الزيارات' : visitsData ? 'ما في زيارات' : '…'}
+                        items={VISIT_STATES.map(label => ({ label, count: visits.filter(v => v.state === label).length }))}
+                        isActive={i => visitState === i.label} onPick={i => pickVisit(i.label)} />
                     </div>
                   )}
               </BreakdownPanel>
@@ -449,6 +509,24 @@ export default function MyRequestsPage() {
               <SectionTab icon={<CalendarClock size={16} />} title={`متابعة اليوم (${mineForFollow.length})`} badge={lateCount > 0 && <Badge label={`${lateCount} متأخر`} color="red" />}
                 open={sections.follow} onToggle={() => setSection('follow', !sections.follow)}>
                 <FollowUps items={mineForFollow} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
+              </SectionTab>
+            </div>
+
+            <div data-tour="visits" ref={visitsRef} className="scroll-mt-20">
+              <SectionTab icon={<MapPin size={16} />} title={`الزيارات المجدولة (${visitRows.length})`} badge={lateVisits > 0 && <Badge label={`${lateVisits} متأخرة`} color="red" />}
+                open={sections.visits} onToggle={() => setSection('visits', !sections.visits)}>
+                {visitsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الزيارات — حدّث الصفحة</p>
+                  : !visitsData ? <Loading /> : (
+                    <div className="space-y-3">
+                      {visitState
+                        ? <button type="button" onClick={() => setVisitState('')} title="شيل هالفلتر"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 text-blue-400 px-3 py-1 text-xs font-semibold hover:bg-blue-500/25">{visitState} <X size={12} /></button>
+                        : lateVisits > 0 && <button type="button" onClick={() => setVisitState('متأخرة')} className="text-xs font-semibold text-red-400 hover:underline">عرض الزيارات المتأخرة ({lateVisits})</button>}
+                      <VisitsTable key={JSON.stringify([role, employeeId, visitState, search])} rows={visitRows} busy={move.isPending}
+                        empty={search ? 'ما في زيارة مطابقة للبحث' : visitState ? 'ما في زيارات بهالحالة' : 'ما في زيارات اليوم ولا قادمة'}
+                        onOpen={v => setOpenLead(v.lead.id)} onStatus={(v, status) => move.mutate({ fn: leadRequestsApi.visitStatus, id: v.id, payload: { status } })} />
+                    </div>
+                  )}
               </SectionTab>
             </div>
 

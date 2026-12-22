@@ -191,12 +191,6 @@ export default function LeadsPage() {
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
 
-  const { data: visitsData } = useQuery({
-    queryKey: ['visits'],
-    queryFn: () => visitsApi.list({ upcoming: 1 }).then(r => r.data),
-    enabled: tab === 'visits',
-  });
-
   const deleteMut = useMutation({
     mutationFn: leadsApi.delete,
     onSuccess: () => { toast.success('تم حذف المهتم'); qc.invalidateQueries(['leads']); },
@@ -366,7 +360,7 @@ export default function LeadsPage() {
 
         {/* Tabs */}
         <div className="flex bg-gray-800 rounded-lg p-1 w-full sm:w-fit overflow-x-auto">
-          {[['leads','قائمة المهتمين'],['visits','الزيارات المجدولة'],['operation','لوحة الأوبريشن']].map(([key, label]) => (
+          {[['leads','قائمة المهتمين'],['operation','لوحة الأوبريشن']].map(([key, label]) => (
             <button key={key} onClick={() => setTab(key)}
               className={`flex-1 sm:flex-none whitespace-nowrap px-3 sm:px-5 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all ${tab === key ? 'bg-gray-700 text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}>
               {label}
@@ -451,28 +445,6 @@ export default function LeadsPage() {
                 <Btn size="sm" variant="outline" disabled={data.data.current_page >= data.data.last_page}
                   onClick={() => setFilters(f => ({ ...f, page: data.data.current_page + 1 }))}>التالي</Btn>
               </div>
-            )}
-          </Card>
-        )}
-
-        {/* Visits Table */}
-        {tab === 'visits' && (
-          <Card title="الزيارات المجدولة">
-            <Table headers={['الرقم','اسم العميل','العقار','التاريخ','الوقت','الموظف المسؤول','الحالة']}>
-              {visitsData?.data?.data?.map(v => (
-                <Tr key={v.id}>
-                  <Td><span className="font-mono text-xs text-blue-400">{v.visit_code}</span></Td>
-                  <Td className="font-semibold">{v.lead?.name}</Td>
-                  <Td className="text-gray-400">{v.property?.name || v.location}</Td>
-                  <Td>{formatDate(v.visit_date)}</Td>
-                  <Td>{v.visit_time?.slice(0,5)}</Td>
-                  <Td>{v.assigned_employee?.full_name || '—'}</Td>
-                  <Td><Badge label={v.status} color={v.status === 'مؤكدة' ? 'green' : 'blue'}/></Td>
-                </Tr>
-              ))}
-            </Table>
-            {visitsData?.data?.data?.length === 0 && (
-              <p className="text-center text-sm text-gray-500 py-10">ما في زيارات اليوم ولا قادمة</p>
             )}
           </Card>
         )}
