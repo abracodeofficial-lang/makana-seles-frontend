@@ -1,27 +1,28 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
-import { StatCard, Loading, Badge, Modal, Btn, Select, Input } from '../../components/ui';
-import { ClipboardList, CalendarClock, AlertTriangle, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle } from 'lucide-react';
-import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal } from './LeadsPage';
+import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, Table, Tr, Td, PhoneText } from '../../components/ui';
+import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check } from 'lucide-react';
+import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, UPDATE_COLOR } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
 // الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
 const TOUR_STEPS = [
-  { title: 'أهلاً بشاشة طلباتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
+  { title: 'أهلاً بشاشة لوحتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
   { target: 'roles', title: 'أخصائي ولا أوبريشن؟', body: 'إذا إنت أوبريشن افتح تبويب "الأوبريشن"، وإذا أخصائي افتح "الأخصائي".\nإذا ما لقيت طلب، غالباً هو بالتبويب التاني.' },
-  { target: 'stats', title: 'أرقامك', body: 'كم طلب مفتوح عندك، كم متابعة لازم تعملها اليوم، وكم متأخر.\nالهدف: "متأخرة" تضل صفر.' },
+  { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
   { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
-  { target: 'followups', title: 'متابعاتي اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
-  { target: 'board', title: 'لوحة المراحل', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
+  { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
+  { target: 'board', title: 'رحلة العملاء', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
   { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.' },
+  { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق. اكبس على أي سطر لتفتح تفاصيله.' },
   { target: 'transfer', title: 'للمدير: نقل جماعي', body: 'إذا موظف استقال أو بدك توزّع الشغل، انقل كل طلباته لموظف تاني بكبسة وحدة.' },
   { target: 'tour-btn', title: 'خلصنا ✅', body: 'إذا نسيت شي، اكبس "جولة" هون بأي وقت وبتعيدها.' },
 ];
 
-// شاشة "طلباتي" — لوحة مراحل (كانبان) للأخصائي وللأوبريشن + متابعاتي اليوم
+// شاشة "لوحتي": داش بورد ← متابعة اليوم ← رحلة العملاء (كانبان) ← عملائي (جدول)
 const SPECIALIST_STAGES  = ['تواصل', 'معلومات واستفسارات', 'زيارة', 'إقناع', 'تفاوض', 'تفاهم', 'حجز'];
 const OPERATION_COLUMNS  = ['بدون حالة', 'يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي', 'سُلّمت للأخصائي'];
 const FOLLOW_COLOR = { اليوم: 'amber', متأخر: 'red', قادم: 'green' };
@@ -169,9 +170,83 @@ function FollowUps({ items, onOpen, onSaved }) {
   );
 }
 
+// بطاقات الداش بورد: كل وحدة عدد + نسبة من إجمالي الطلبات، والضغط عليها بيفلتر جدول "عملائي"
+const KPIS = [
+  { key: 'total',   label: 'إجمالي عدد الطلبات',              icon: ClipboardList, test: () => true },
+  { key: 'initial', label: 'اهتمام أولي',                     icon: Star,          test: r => r.lead?.update_status === 'اهتمام أولي' },
+  { key: 'search',  label: 'طلبات بحث',                       icon: SearchCheck,   test: r => r.lead?.update_status === 'طلبات بحث' },
+  { key: 'handed',  label: 'الطلبات المحوّلة للمبيعات',        icon: Send,          test: r => r.handed_over },
+  { key: 'sold',    label: 'البيع وإغلاق الصفقات',            icon: Trophy,        test: r => r.sold },
+];
+const pct = (n, total) => total ? `${Math.round((n / total) * 1000) / 10}%` : '0%';
+
+function KpiCard({ kpi, count, total, active, onPick, note }) {
+  const Icon = kpi.icon;
+  return (
+    <button type="button" onClick={onPick} aria-pressed={active} title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض عملاءها بالجدول'}
+      className={`min-w-0 rounded-xl border p-3 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
+        ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500'}`}>
+      <span className="flex items-center gap-1.5 text-xs font-bold">
+        {active ? <Check size={14} strokeWidth={3} className="shrink-0" /> : <Icon size={14} className="shrink-0 text-blue-400" />} {kpi.label}
+      </span>
+      <span className="mt-2 flex items-baseline justify-between gap-2">
+        <span className="text-2xl font-bold tabular-nums">{count}</span>
+        <span className={`text-sm font-bold tabular-nums ${active ? 'text-white' : 'text-blue-400'}`}>{pct(count, total)}</span>
+      </span>
+      <span className={`mt-1.5 block h-1.5 rounded-full overflow-hidden ${active ? 'bg-white/30' : 'bg-gray-700'}`}>
+        <span className={`block h-full rounded-full ${active ? 'bg-white' : 'bg-blue-500'}`} style={{ width: `${count ? Math.max(2, (count / total) * 100) : 0}%` }} />
+      </span>
+      <span className={`mt-1.5 block text-[11px] ${active ? 'text-white/80' : 'text-gray-500'}`}>{note}</span>
+    </button>
+  );
+}
+
+// جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
+const CLIENTS_STEP = 15;
+function ClientsTable({ rows, role, showOwner, onOpen }) {
+  const [limit, setLimit] = useState(CLIENTS_STEP);
+  if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
+  const dash = <span className="text-gray-600">—</span>;
+  const headers = ['اسم المهتم', 'رقم التواصل', 'صفة المتقدم', 'كود العقار', 'درجة الاهتمام',
+    role === 'specialist' ? 'المرحلة' : 'حالة الأوبريشن', role === 'specialist' ? 'الأوبريشن' : 'الأخصائي',
+    ...(showOwner ? [role === 'specialist' ? 'الأخصائي' : 'الأوبريشن'] : []), 'المتابعة الجاية', 'حالة الطلب'];
+  return (
+    <>
+      <Table headers={headers}>
+        {rows.slice(0, limit).map(r => {
+          const stage = role === 'specialist' ? r.specialist_stage : (r.handed_over ? 'سُلّمت للأخصائي' : r.operation_status);
+          const other = role === 'specialist' ? r.operation_employee : r.broker_employee;
+          const owner = role === 'specialist' ? r.broker_employee : r.operation_employee;
+          return (
+            <Tr key={r.id} onClick={() => onOpen(r)}>
+              <Td className="font-semibold text-gray-100">{r.lead?.name || 'بدون اسم'}</Td>
+              <Td>{r.lead?.phone ? <PhoneText value={r.lead.phone} /> : dash}</Td>
+              <Td>{r.lead?.applicant_type || dash}</Td>
+              <Td>{r.property ? (r.property.property_code || r.property.trial_property_code || r.property.name) : dash}</Td>
+              <Td>{r.lead?.update_status ? <Badge label={r.lead.update_status} color={UPDATE_COLOR[r.lead.update_status]} /> : dash}</Td>
+              <Td>{stage || dash}</Td>
+              <Td>{other?.full_name || dash}</Td>
+              {showOwner && <Td>{owner?.full_name || dash}</Td>}
+              <Td>{r.follow_up_date ? <Badge label={`${r.follow_up_state} · ${fmtDay(r.follow_up_date)}`} color={FOLLOW_COLOR[r.follow_up_state]} /> : dash}</Td>
+              <Td><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
+            </Tr>
+          );
+        })}
+      </Table>
+      {rows.length > limit && (
+        <button type="button" onClick={() => setLimit(l => l + CLIENTS_STEP)} className="w-full py-3 text-xs font-semibold text-blue-400 hover:underline">
+          عرض المزيد ({rows.length - limit} باقي)
+        </button>
+      )}
+    </>
+  );
+}
+
 export default function MyRequestsPage() {
   const qc = useQueryClient();
-  const [role, setRole]           = useState('specialist');
+  const [pickedRole, setRole]     = useState(''); // فاضي = السيرفر بيحدد حسب شغل الموظف
+  const [kpi, setKpi]             = useState('');
+  const clientsRef = useRef(null);
   const [employeeId, setEmployee] = useState('');
   const [openLead, setOpenLead]   = useState(null);
   const [handover, setHandover]   = useState(null); // item
@@ -180,17 +255,31 @@ export default function MyRequestsPage() {
   const [search, setSearch]       = useState('');
 
   const { data, isLoading, isFetching } = useQuery({
-    queryKey: ['lead-board', role, employeeId],
-    queryFn:  () => leadRequestsApi.board({ role, employee_id: employeeId || undefined }).then(r => r.data),
+    queryKey: ['lead-board', pickedRole, employeeId],
+    queryFn:  () => leadRequestsApi.board({ role: pickedRole || undefined, employee_id: employeeId || undefined }).then(r => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
+  const role = pickedRole || data?.role || 'specialist';
+  const { data: clientsData, isError: clientsError } = useQuery({
+    queryKey: ['lead-clients', role, employeeId],
+    queryFn:  () => leadRequestsApi.clients({ role, employee_id: employeeId || undefined }).then(r => r.data.data),
+    enabled:  !!data,
+  });
+  const clients = clientsData || [];
+  const activeKpi = KPIS.find(k => k.key === kpi);
+  const clientRows = clients.filter(r => (!activeKpi || activeKpi.test(r)) && matches(r, search));
+  const closedCount = clients.filter(r => r.request_status === 'مغلق').length;
+  const pickKpi = (key) => {
+    const next = kpi === key || key === 'total' ? '' : key;
+    setKpi(next);
+    if (next || key === 'total') clientsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const allItems = data?.data || [];
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
-  const stats   = data?.stats || {};
   const manager = data?.manager;
   const tour    = useTour('my-requests-v1', !isLoading);
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
   const move = useMutation({
     mutationFn: ({ fn, id, payload }) => fn(id, payload),
@@ -217,11 +306,12 @@ export default function MyRequestsPage() {
   const columns = role === 'specialist' ? SPECIALIST_STAGES : OPERATION_COLUMNS;
   const mineForFollow = items.filter(it => (role === 'specialist' ? it.handed_over : !it.handed_over)
     && (it.follow_up_state === 'اليوم' || it.follow_up_state === 'متأخر'));
+  const lateCount = mineForFollow.filter(it => it.follow_up_state === 'متأخر').length;
   const showOwner = manager && !employeeId;
 
   return (
     <div>
-      <PageHeader title="طلباتي" subtitle={role === 'specialist' ? 'الطلبات المسلّمة إلك حسب المرحلة — اسحب الكرت لتغيّر مرحلته' : 'طلباتك عند الأوبريشن — اسحب الكرت لتغيّر حالته أو لتسلّمه للأخصائي'}
+      <PageHeader title="لوحتي" subtitle={role === 'specialist' ? 'أرقامك ومتابعاتك وكل العملاء المسلّمين إلك' : 'أرقامك ومتابعاتك وكل العملاء اللي معك'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" data-tour="tour-btn" onClick={tour.start} title="جولة تعريفية بالشاشة"
@@ -243,7 +333,7 @@ export default function MyRequestsPage() {
             )}
             <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
               {[['specialist', 'الأخصائي'], ['operation', 'الأوبريشن']].map(([k, label]) => (
-                <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); }}
+                <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); setKpi(''); }}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${role === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
                   {label}
                 </button>
@@ -255,12 +345,19 @@ export default function MyRequestsPage() {
       <div className="p-4 sm:p-6 space-y-5">
         {isLoading ? <Loading /> : (
           <>
-            <div data-tour="stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <StatCard label="طلبات مفتوحة" value={stats.open ?? 0} icon={<ClipboardList size={18} />} color="blue" />
-              <StatCard label="متابعات اليوم" value={stats.today ?? 0} icon={<CalendarClock size={18} />} color="amber" />
-              <StatCard label="متأخرة" value={stats.overdue ?? 0} icon={<AlertTriangle size={18} />} color="red" />
-              <StatCard label={role === 'specialist' ? 'حجوزات هالشهر' : 'سلّمتها للأخصائي هالشهر'} value={stats.month ?? 0}
-                icon={role === 'specialist' ? <Trophy size={18} /> : <Send size={18} />} color="green" />
+            <div data-tour="stats">
+              <BreakdownPanel title="داش بورد" storageKey="my-dashboard-open" defaultOpen
+                active={activeKpi ? [{ key: kpi, group: 'عملائي', label: activeKpi.label, onClear: () => setKpi('') }] : []} onClearAll={() => setKpi('')}>
+                {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الأرقام — حدّث الصفحة</p>
+                  : !clientsData ? <Loading /> : (
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 py-3">
+                      {KPIS.map(k => (
+                        <KpiCard key={k.key} kpi={k} count={clients.filter(k.test).length} total={clients.length} active={kpi === k.key} onPick={() => pickKpi(k.key)}
+                          note={k.key === 'total' ? `مفتوح ${clients.length - closedCount} (${pct(clients.length - closedCount, clients.length)}) · مغلق ${closedCount} (${pct(closedCount, clients.length)})` : `من ${clients.length} طلب`} />
+                      ))}
+                    </div>
+                  )}
+              </BreakdownPanel>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -282,10 +379,12 @@ export default function MyRequestsPage() {
             </div>
 
             <div data-tour="followups" className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-              <p className="text-sm font-bold text-gray-100 mb-1 flex items-center gap-2"><CalendarClock size={16} className="text-amber-400" /> متابعاتي اليوم ({mineForFollow.length})</p>
+              <p className="text-sm font-bold text-gray-100 mb-1 flex items-center gap-2"><CalendarClock size={16} className="text-amber-400" /> متابعة اليوم ({mineForFollow.length})
+                {lateCount > 0 && <Badge label={`${lateCount} متأخر`} color="red" />}</p>
               <FollowUps items={mineForFollow} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
             </div>
 
+            <p className="text-sm font-bold text-gray-100 flex items-center gap-2 !-mb-2"><KanbanSquare size={16} className="text-blue-400" /> رحلة العملاء</p>
             <div data-tour="board" className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {columns.map(col => (
                 <Column key={col} title={col} role={role} onDrop={onDrop} showOwner={showOwner} columns={columns}
@@ -293,6 +392,19 @@ export default function MyRequestsPage() {
                   items={items.filter(it => columnOf(it, role) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
               ))}
+            </div>
+
+            <div data-tour="clients" ref={clientsRef} className="rounded-2xl border border-gray-800 bg-gray-900 p-4 scroll-mt-20">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold text-gray-100 flex items-center gap-2"><Users size={16} className="text-blue-400" /> عملائي ({clientRows.length})</p>
+                {activeKpi && (
+                  <button type="button" onClick={() => setKpi('')} title="شيل هالفلتر"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 text-blue-400 px-3 py-1 text-xs font-semibold hover:bg-blue-500/25">{activeKpi.label} <X size={12} /></button>
+                )}
+              </div>
+              {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب العملاء — حدّث الصفحة</p>
+                : !clientsData ? <Loading />
+                : <ClientsTable key={`${role}-${employeeId}-${kpi}-${search}`} rows={clientRows} role={role} showOwner={showOwner} onOpen={r => setOpenLead(r.lead.id)} />}
             </div>
           </>
         )}

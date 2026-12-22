@@ -943,7 +943,7 @@ function TabFollowupAutomation() {
           <input type="checkbox" className="mt-1" checked={form.digest_enabled} onChange={e => set('digest_enabled', e.target.checked)} />
           <span>
             <span className="block text-sm text-gray-200 font-semibold">ملخص صباحي لكل موظف</span>
-            <span className="block text-xs text-gray-500">"متابعاتك اليوم: مستحقة 3 — متأخرة 2" مع رابط لصفحة طلباتي</span>
+            <span className="block text-xs text-gray-500">"متابعاتك اليوم: مستحقة 3 — متأخرة 2" مع رابط لصفحة لوحتي</span>
           </span>
         </label>
 

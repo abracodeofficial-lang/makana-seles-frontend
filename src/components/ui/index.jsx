@@ -526,8 +526,8 @@ export function BoxSection({ icon, title, children, plain }) {
 
 // لوحة التوزيعات (البوكسات) — بتنفتح وبتتسكّر، والحالة بتنحفظ بالمتصفح.
 // وهي مسكّرة بتبيّن الاختيارات الفعّالة منها كشرائح بتنشال بضغطة
-export function BreakdownPanel({ title, hint, storageKey, active = [], onClearAll, children }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(storageKey) === '1'; } catch { return false; } });
+export function BreakdownPanel({ title, hint, storageKey, active = [], onClearAll, defaultOpen = false, children }) {
+  const [open, setOpen] = useState(() => { try { return (localStorage.getItem(storageKey) ?? (defaultOpen ? '1' : '0')) === '1'; } catch { return defaultOpen; } });
   const toggle = () => setOpen(o => { try { localStorage.setItem(storageKey, o ? '0' : '1'); } catch { /* ignore */ } return !o; });
   const bodyId = `${storageKey}-body`;
   return (

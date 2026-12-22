@@ -23,7 +23,7 @@ const formatDate = (str) => {
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
 const CLASS_COLOR  = { جاد: 'green', استفسار: 'blue', بحث: 'gray' };
-const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
+export const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
 const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
 
@@ -35,7 +35,7 @@ const followUpStatus = (date) => {
   return d === today ? 'اليوم' : d > today ? 'قادم' : 'متأخر';
 };
 
-const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal', 'اقتراحات أخرى': 'gray' };
+export const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal', 'اقتراحات أخرى': 'gray' };
 
 // ليبل ملوّن فيه سهم — قائمة منسدلة لتغيير القيمة من الجدول مباشرة
 function BadgeSelect(props) {

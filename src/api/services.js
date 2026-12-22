@@ -95,6 +95,7 @@ export const teamDashboardApi = {
 
 export const leadRequestsApi = {
   board:             (params)       => client.get('/lead-requests/board', { params }),
+  clients:           (params)       => client.get('/lead-requests/clients', { params }),
   create:            (leadId, data) => client.post(`/leads/${leadId}/requests`, data),
   addUpdate:         (id, data)     => client.post(`/lead-requests/${id}/updates`, data),
   editUpdate:        (updateId, data) => client.put(`/lead-request-updates/${updateId}`, data),
