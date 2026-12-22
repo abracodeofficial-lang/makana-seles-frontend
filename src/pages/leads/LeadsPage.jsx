@@ -22,7 +22,6 @@ const formatDate = (str) => {
 
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
-const CLASS_COLOR  = { جاد: 'green', استفسار: 'blue', بحث: 'gray' };
 const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
 const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
@@ -111,13 +110,12 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
             {row('الأخصائي', lead.broker_employee?.full_name)}
             {row('فئة العقار', lead.property_type?.name)}
             {row('فئة السعر', lead.price_category && ltrNums(lead.price_category))}
-            {row('التصنيف', lead.classification && <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]} />)}
             {row('المتابعة', follow && <span className="inline-flex items-center gap-2">{formatDate(lead.follow_up_date)} <FollowUpBadge date={lead.follow_up_date} /></span>)}
             {row('صفة المتقدم', <BadgeSelect label="صفة المتقدم" value={lead.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
               onChange={v => onQuick({ applicant_type: v })} />)}
             {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
               onChange={v => onQuick({ request_status: v })} />)}
-            {row('حالة التحديث', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+            {row('درجة الاهتمام', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
               onChange={v => onQuick({ update_status: v, update_date: todayISO() })} />)}
             {row('تاريخ التحديث', lead.update_date && formatDate(lead.update_date))}
           </dl>
@@ -146,13 +144,13 @@ function LeadMobileCard({ lead, onOpen, onEdit, onDelete, onQuick }) {
 
 const LEAD_COLUMNS = {
   created: 'تاريخ الإضافة', name: 'اسم المهتم', operation: 'الأوبريشن', applicant: 'صفة المتقدم', phone: 'رقم التواصل',
-  ptype: 'فئة العقار', code: 'كود العقار', price: 'فئة السعر', classification: 'التصنيف', status: 'حالة الطلب',
-  follow_date: 'تاريخ المتابعة', follow_status: 'حالة المتابعة', update_status: 'حالة التحديث', update_date: 'تاريخ التحديث',
+  ptype: 'فئة العقار', code: 'كود العقار', price: 'فئة السعر', status: 'حالة الطلب',
+  follow_date: 'تاريخ المتابعة', follow_status: 'حالة المتابعة', update_status: 'درجة الاهتمام', update_date: 'تاريخ التحديث',
   notes: 'تحديث حالة الطلب', actions: '',
 };
 const REST_COLUMNS    = ['status', 'follow_date', 'follow_status', 'update_status', 'update_date', 'notes', 'actions'];
-const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', 'classification', ...REST_COLUMNS];
-const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'classification', 'status', 'actions'];
+const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'price', ...REST_COLUMNS];
+const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'status', 'actions'];
 
 export default function LeadsPage() {
   const qc = useQueryClient();
@@ -202,7 +200,7 @@ export default function LeadsPage() {
     onSuccess: () => { toast.success('تم حذف المهتم'); qc.invalidateQueries(['leads']); },
   });
 
-  // تعديل سريع من الجدول (حالة الطلب / حالة التحديث)
+  // تعديل سريع من الجدول (حالة الطلب / درجة الاهتمام)
   const quickMut = useMutation({
     mutationFn: ({ id, ...data }) => leadsApi.update(id, data),
     onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['leads'] }); },
@@ -252,8 +250,7 @@ export default function LeadsPage() {
         'تاريخ الإضافة التجريبي': l.trial_added_date ? String(l.trial_added_date).slice(0, 10) : '—',
         'الميزانية':        l.budget,
         'فئة السعر':        l.price_category || '—',
-        'درجة الاهتمام':    l.seriousness_level ? `${l.seriousness_level}/4` : '—',
-        'التصنيف':          l.classification,
+        'درجة الاهتمام':    l.update_status || '—',
         'حالة الطلب':       l.request_status,
         'الأوبريشن':        l.operation_employee?.full_name || '—',
         'الأخصائي':         l.broker_employee?.full_name || '—',
@@ -404,7 +401,6 @@ export default function LeadsPage() {
                     phone: <Td key="phone" className="text-gray-400"><PhoneText value={lead.phone} /></Td>,
                     ptype: <Td key="ptype" className="text-xs">{lead.property_type?.name || dash}</Td>,
                     price: <Td key="price" className="text-xs whitespace-nowrap">{lead.price_category ? ltrNums(lead.price_category) : dash}</Td>,
-                    classification: <Td key="classification">{lead.classification ? <Badge label={lead.classification} color={CLASS_COLOR[lead.classification]}/> : dash}</Td>,
                     status: <Td key="status">
                       <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, request_status: v })} />
@@ -719,11 +715,9 @@ function LeadForm({ open, onClose, editing }) {
           <Select label="موظف الأوبريشن"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
         )}
-        <Select label="التصنيف"          value={form.classification}   onChange={e => set('classification', e.target.value)}
-          options={['جاد','استفسار','بحث'].map(v => ({ value: v, label: v }))} />
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
-        <Select label="حالة التحديث"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
+        <Select label="درجة الاهتمام"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
           options={UPDATE_STATUSES.map(v => ({ value: v, label: v }))} />
         {editing ? (
           <p className="sm:col-span-2 text-xs text-gray-500 p-3 rounded-xl bg-gray-800 border border-gray-700">
@@ -1196,7 +1190,7 @@ export function LeadDetail({ id, onClose, nav }) {
 
   const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: ['lead', id] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
 
-  // تعديل مباشر من التفاصيل: الاسم، الصفة، حالة التحديث
+  // تعديل مباشر من التفاصيل: الاسم، الصفة، درجة الاهتمام
   const editMut = useMutation({
     mutationFn: (data) => leadsApi.update(id, data),
     onSuccess: () => { toast.success('تم الحفظ'); return invalidate(); },
@@ -1244,7 +1238,7 @@ export function LeadDetail({ id, onClose, nav }) {
       <InfoRow label="الميزانية"       value={l.budget ? `${Number(l.budget).toLocaleString('en-US')} ريال` : '—'} valueClass="text-blue-400" />
       <InfoRow label="هدف الشراء"     value={l.purchase_goal} />
       <InfoRow label="تاريخ الإضافة التجريبي" value={l.trial_added_date ? formatDate(l.trial_added_date) : null} />
-      <InfoRow label="حالة التحديث"   value={
+      <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
           <BadgeSelect value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
