@@ -864,8 +864,8 @@ function UpdateItem({ u, last, onSaved }) {
   );
 }
 
-const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع', 'قيد المراجعة'];
-const PROPERTY_STATUS_COLOR = { متاح: 'green', محجوز: 'amber', مباع: 'red', 'قيد المراجعة': 'purple' };
+const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
+const PROPERTY_STATUS_COLOR = { متاح: 'green', محجوز: 'amber', مباع: 'red' };
 
 function RequestPanel({ lead, r, onChanged }) {
   const [showHandover, setShowHandover] = useState(false);

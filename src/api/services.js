@@ -65,6 +65,7 @@ export const publishingApi = {
   list:          (params)  => client.get('/publishing', { params }),
   show:          (id)      => client.get(`/publishing/properties/${id}`),
   publish:       (id, platforms) => client.post(`/publishing/properties/${id}/publish`, { platforms }),
+  approve:       (id)      => client.post(`/publishing/properties/${id}/approve`),
   unpublish:     (id, platforms) => client.post(`/publishing/properties/${id}/unpublish`, { platforms }),
   returnToEntry: (id, note) => client.post(`/publishing/properties/${id}/return`, { note }),
   confirmManual: (id, platform, url) => client.post(`/publishing/properties/${id}/confirm/${platform}`, { url }),

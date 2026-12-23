@@ -2,21 +2,23 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { CheckCircle2, ChevronRight, Copy, Download, ExternalLink, Package, RefreshCw, Send, Undo2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Copy, Download, ExternalLink, Package, RefreshCw, Send, XCircle } from 'lucide-react';
 import { publishingApi } from '../../api/services';
-import { PageHeader } from '../../components/layout/Layout';
+import { PageHeader, useIsAdmin } from '../../components/layout/Layout';
 import { Btn, Card, InfoRow, Input, Loading, Modal, Table, Td, Textarea, Tr, formatArea, formatMoney } from '../../components/ui';
 import useAuthStore from '../../store/authStore';
-import { PublicationBadge, formatDate, formatDateTime } from './shared';
+import { PublicationBadge, PublishStateBadge, formatDate, formatDateTime } from './shared';
 
 const ACTION_LABEL = { publish: 'نشر', update: 'تحديث', unpublish: 'إيقاف', retry: 'إعادة محاولة' };
 const IN_FLIGHT    = ['queued', 'publishing'];
-const LIVE         = ['published', 'needs_update', 'failed', 'pending'];
+const LIVE         = ['published', 'needs_update', 'failed', 'pending', 'mock'];
 
 export default function PublishDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
-  const canAct = useAuthStore(s => s.can('publishing', 'edit'));
+  const { isAdmin } = useIsAdmin();
+  const canEdit = useAuthStore(s => s.can('publishing', 'edit'));
+  const canApprove = useAuthStore(s => s.can('publishing', 'approve')) || isAdmin;
   const [selected, setSelected] = useState([]);
   const [showReturn, setShowReturn] = useState(false);
   const [packFor, setPackFor] = useState(null);
@@ -31,7 +33,13 @@ export default function PublishDetailPage() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['publishing-property', id] });
     qc.invalidateQueries({ queryKey: ['publishing'] });
+    qc.invalidateQueries({ queryKey: ['properties'] });
   };
+
+  const approveMut = useMutation({
+    mutationFn: () => publishingApi.approve(id),
+    onSuccess: (res) => { toast.success(res.data.message); refresh(); },
+  });
 
   const publishMut = useMutation({
     mutationFn: (platforms) => publishingApi.publish(id, platforms),
@@ -50,6 +58,10 @@ export default function PublishDetailPage() {
   if (isLoading || !data) return <Loading />;
 
   const { property: p, platforms, logs } = data;
+  const state    = p.publish_state || {};
+  const inReview = state.key === 'review';
+  const canAct   = canEdit && state.key === 'published'; // النشر على المنصات بعد موافقة المدير بس
+  const warnings = platforms.find(x => x.key === 'wordpress')?.warnings || [];
   const ready = platforms.filter(x => x.missing.length === 0 && !IN_FLIGHT.includes(x.status));
   const toggle = (key) => setSelected(s => s.includes(key) ? s.filter(k => k !== key) : [...s, key]);
 
@@ -59,9 +71,29 @@ export default function PublishDetailPage() {
         actions={<Link to="/publishing" className="inline-flex items-center gap-1 text-sm text-blue-400 hover:underline"><ChevronRight size={15} /> رجوع للقائمة</Link>} />
 
       <div className="p-4 sm:p-6 space-y-4">
-        {p.workflow_status === 'returned' && p.return_note && (
-          <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-sm text-gray-200">رجع لمدخل البيانات: {p.return_note}</div>
-        )}
+        <div className="p-4 rounded-xl border border-gray-700 bg-gray-800 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-semibold text-gray-300">تصنيف النشر</span>
+            {state.key === 'none' ? <span className="text-sm text-gray-400">{state.label}</span> : <PublishStateBadge state={state} />}
+            <Link to={`/properties?open=${p.id}`} className="text-sm text-blue-400 hover:underline sm:ms-auto">عرض كل بيانات العقار</Link>
+          </div>
+          {state.key === 'rejected' && p.return_note && <p className="text-sm text-gray-200 break-words">ملاحظات المدير: {p.return_note}</p>}
+          {inReview && canApprove && (
+            <>
+              {warnings.length > 0 && (
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-gray-200">
+                  <AlertTriangle size={15} className="text-amber-400 shrink-0" />
+                  <p>بيانات ناقصة (ما بتمنع النشر): {warnings.join('، ')}</p>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Btn loading={approveMut.isPending} onClick={() => confirm('الموافقة ونشر العقار على الموقع؟') && approveMut.mutate()}><CheckCircle2 size={14} /> موافقة ونشر</Btn>
+                <Btn variant="outline" disabled={approveMut.isPending} onClick={() => setShowReturn(true)}><XCircle size={14} /> رفض مع ملاحظات</Btn>
+              </div>
+            </>
+          )}
+          {inReview && !canApprove && <p className="text-xs text-gray-400">بانتظار موافقة المدير</p>}
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card title="ملخص العقار">
@@ -144,7 +176,6 @@ export default function PublishDetailPage() {
           <div className="flex flex-wrap gap-2">
             <Btn disabled={!selected.length} loading={publishMut.isPending} onClick={() => publishMut.mutate(selected)}><Send size={14} /> نشر المحدد</Btn>
             <Btn variant="outline" disabled={!ready.length} onClick={() => publishMut.mutate(ready.map(x => x.key))}>نشر على الكل ({ready.length})</Btn>
-            <Btn variant="outline" onClick={() => setShowReturn(true)}><Undo2 size={14} /> إرجاع لمدخل البيانات</Btn>
           </div>
         )}
 
@@ -176,16 +207,16 @@ function ReturnModal({ id, onClose, onDone }) {
   const [note, setNote] = useState('');
   const mut = useMutation({
     mutationFn: () => publishingApi.returnToEntry(id, note),
-    onSuccess: () => { toast.success('تم إرجاع العقار'); onDone(); onClose(); },
+    onSuccess: () => { toast.success('تم رفض النشر وإرجاع العقار للموظف'); onDone(); onClose(); },
   });
 
   return (
-    <Modal open onClose={onClose} title="إرجاع لمدخل البيانات"
+    <Modal open onClose={onClose} title="رفض النشر"
       footer={<>
-        <Btn disabled={!note.trim()} loading={mut.isPending} onClick={() => mut.mutate()}>إرجاع</Btn>
+        <Btn disabled={!note.trim()} loading={mut.isPending} onClick={() => mut.mutate()}>رفض وإرجاع للموظف</Btn>
         <Btn variant="outline" onClick={onClose}>إلغاء</Btn>
       </>}>
-      <Textarea label="الملاحظة *" rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="شو لازم يتعدل؟" />
+      <Textarea label="ملاحظات الرفض *" rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="شو لازم يتعدل؟" />
     </Modal>
   );
 }

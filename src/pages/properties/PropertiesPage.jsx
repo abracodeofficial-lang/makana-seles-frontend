@@ -17,12 +17,14 @@ import {
   Table, Tr, Td, CountBars, BreakdownPanel, FilterPanel,
   InlineSelect,
 } from '../../components/ui';
+import { useNavigate } from 'react-router-dom';
+import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
 const RichTextEditor = lazy(() => import('../../components/ui/RichTextEditor'));
 import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Image as ImageIcon, UploadCloud, ExternalLink, Star } from 'lucide-react';
 
-const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red', 'قيد المراجعة': 'purple' };
+const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
 const todayISO      = () => new Date().toISOString().slice(0, 10);
 
@@ -75,17 +77,19 @@ function MediaBar({ photo, design, video }) {
   );
 }
 
-const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع', 'قيد المراجعة'];
+const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
 
 export default function PropertiesPage() {
   const priceCategories = usePriceCategories();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [filters, setFilters]       = useState({});
   const [showForm, setShowForm]     = useState(false);
   const [showDetail, setShowDetail] = useState(null);
   useOpenParam(setShowDetail);
   const canAuth = useAuthStore(s => s.can);
   const canWrite = canAuth('properties', 'edit');
+  const canApprove = canAuth('publishing', 'approve');
   const seesOwners = canAuth('owners', 'view') || canWrite;
   const [editing, setEditing]       = useState(null);
   const [exporting, setExporting]   = useState(false);
@@ -125,13 +129,13 @@ export default function PropertiesPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const activeFilters = ['status', 'property_type_id', 'direction', 'price_range', 'code'].filter(k => filters[k]).length;
+  const activeFilters = ['status', 'publish_state', 'property_type_id', 'direction', 'price_range', 'code'].filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
 
   const readyMut = useMutation({
     mutationFn: propertiesApi.markReady,
-    onSuccess: () => { toast.success('تم تحويل العقار لجاهز للنشر'); qc.invalidateQueries({ queryKey: ['properties'] }); },
+    onSuccess: () => { toast.success('تم إرسال العقار لمراجعة المدير'); qc.invalidateQueries({ queryKey: ['properties'] }); },
   });
 
   // تغيير الحالة مباشرة من الكرت
@@ -148,9 +152,10 @@ export default function PropertiesPage() {
   const stats       = data?.stats        || {};
   const byType      = data?.by_type      || [];
   const byDirection = data?.by_direction || [];
+  const byPublish   = data?.by_publish   || [];
 
   // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
-  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه']];
+  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه'], ['publish_state', 'النشر', () => byPublish.map(x => ({ ...x, id: x.key }))]];
   const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
     key: k, group, onClear: () => setF(k, ''),
     label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
@@ -193,6 +198,7 @@ export default function PropertiesPage() {
         'عرض الشارع':     Number(p.street_width) || '—',
         'التقييم العام (من 5)': isEmpty(p.rating_overall) ? '—' : Number(p.rating_overall),
         'الحالة':         p.status,
+        'تصنيف النشر':    p.publish_state?.note || p.publish_state?.label || '—',
         'السعر المعروض':  p.listed_price,
         'المساحة':        formatArea(p),
         'تاريخ الإضافة':  p.created_at?.slice(0, 10),
@@ -262,22 +268,26 @@ export default function PropertiesPage() {
             <span className="text-xs text-gray-500">من أصل {stats.total ?? '—'} عقار</span>
           </div>
           <BreakdownPanel title="داش بورد العقارات" storageKey="properties-breakdown-open"
-            hint="نوع العقارات واتجاهاتها — اضغط لعرضها"
+            hint="نوع العقارات واتجاهاتها وتصنيف النشر — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 py-3">
               <CountBars icon={<Building2 size={14}/>} title="نوع العقارات" items={byType}
                 isActive={t => String(filters.property_type_id) === String(t.id)} onPick={t => toggleF('property_type_id', t.id)} />
               <CountBars icon={<Compass size={14}/>} title="اتجاهات العقارات" items={byDirection} emptyText="ما في اتجاهات معبّاية"
                 isActive={d => filters.direction === d.label} onPick={d => toggleF('direction', d.label)} />
+              <CountBars icon={<Send size={14}/>} title="تصنيف النشر" items={byPublish}
+                isActive={x => filters.publish_state === x.key} onPick={x => toggleF('publish_state', x.key)} />
             </div>
           </BreakdownPanel>
         </div>
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Select label="الحالة" value={filters.status || ''} onChange={e => setF('status', e.target.value)}
               options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
+            <Select label="تصنيف النشر" value={filters.publish_state || ''} onChange={e => setF('publish_state', e.target.value)}
+              options={byPublish.map(x => ({ value: x.key, label: x.label }))} />
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
@@ -314,6 +324,7 @@ export default function PropertiesPage() {
                       <Badge label={prop.property_type?.name || '—'} color="blue" />
                       <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canWrite}
                         onChange={v => statusMut.mutateAsync({ id: prop.id, status: v })} />
+                      <PublishStateBadge state={prop.publish_state} />
                       {prop.is_verified && <Badge label="محقق" color="green" />}
                     </div>
                     <h3 className="font-bold text-gray-100 text-sm">{prop.name}</h3>
@@ -372,9 +383,8 @@ export default function PropertiesPage() {
                 </div>}
 
                 {prop.workflow_status === 'returned' && prop.return_note && (
-                  <p className="mt-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-gray-200">رجع من الناشر: {prop.return_note}</p>
+                  <p className="mt-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-gray-200">ملاحظات المدير: {prop.return_note}</p>
                 )}
-                {prop.workflow_status === 'ready_for_publish' && <p className="mt-3 text-xs text-blue-400">بانتظار الناشر</p>}
 
                 {/* Usage + Action Buttons */}
                 <div className="flex items-center justify-between mt-3">
@@ -386,12 +396,17 @@ export default function PropertiesPage() {
                     <Btn size="sm" onClick={() => detail.open(prop.id)}>
                       <Eye size={12}/> عرض
                     </Btn>
+                    {canApprove && prop.publish_state?.key === 'review' && (
+                      <Btn size="sm" onClick={() => navigate(`/publishing/${prop.id}`)}>
+                        <CheckCircle size={12}/> مراجعة
+                      </Btn>
+                    )}
                     {canWrite && (
                       <>
                         {['draft', 'returned'].includes(prop.workflow_status) && (
                           <Btn size="sm" variant="outline" loading={readyMut.isPending && readyMut.variables === prop.id}
                             onClick={() => readyMut.mutate(prop.id)}>
-                            <Send size={12}/> جاهز للنشر
+                            <Send size={12}/> {prop.workflow_status === 'returned' ? 'إعادة الإرسال للمراجعة' : 'إرسال للمراجعة'}
                           </Btn>
                         )}
                         <Btn size="sm" variant="outline" onClick={() => { setEditing(prop); setShowForm(true); }}>
@@ -1019,7 +1034,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" type="date" value={publishISO(form.trial_publish_date)} onChange={e => set('trial_publish_date', e.target.value)} />
           <Select error={errors.status} label="الحالة *"         value={form.status} onChange={e => set('status', e.target.value)}
-            options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
+            options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
         </div>
       )}
 
@@ -1410,6 +1425,7 @@ function PropertyDetail({ id, onClose, nav }) {
             <div className="flex gap-2 mb-1 flex-wrap">
               <Badge label={p.property_type?.name || '—'} color="blue" />
               <Badge label={p.status} color={STATUS_COLOR[p.status]} />
+              <PublishStateBadge state={p.publish_state} />
               {p.is_verified && <Badge label="محقق" color="green" />}
               {p.usage_type?.name && <Badge label={p.usage_type.name} color="gray" />}
             </div>

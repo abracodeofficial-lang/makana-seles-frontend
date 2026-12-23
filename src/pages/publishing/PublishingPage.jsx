@@ -6,11 +6,12 @@ import { AlertTriangle, Building2, RefreshCw, Settings } from 'lucide-react';
 import { publishingApi } from '../../api/services';
 import { PageHeader, useIsAdmin } from '../../components/layout/Layout';
 import { Btn, Card, Input, Loading, Modal, SearchBox, Select, Table, Td, Tr } from '../../components/ui';
-import { PublicationBadge, formatDate } from './shared';
+import { PublicationBadge, PublishStateBadge, formatDate } from './shared';
 
 const TABS = [
-  ['ready', 'جاهز للنشر'],
+  ['ready', 'قيد المراجعة للنشر'],
   ['published', 'منشور'],
+  ['rejected', 'مرفوض النشر'],
   ['needs_update', 'يحتاج تحديث'],
   ['failed', 'فشل'],
   ['all', 'الكل'],
@@ -38,7 +39,7 @@ export default function PublishingPage() {
 
   return (
     <div className="font-[Cairo]" dir="rtl">
-      <PageHeader title="النشر" subtitle="نشر العقارات الجاهزة على الموقع والمنصات"
+      <PageHeader title="النشر" subtitle="مراجعة العقارات والموافقة على نشرها على الموقع"
         actions={isAdmin && (
           <Btn variant="outline" onClick={() => setShowSettings(true)}><Settings size={14} /> إعدادات الربط</Btn>
         )} />
@@ -81,7 +82,7 @@ export default function PublishingPage() {
               <p className="text-sm">ما في عقارات هون</p>
             </div>
           ) : (
-            <Table headers={['', 'العقار', 'المدخل', 'تاريخ الجاهزية', ...platforms.map(p => p.label)]}>
+            <Table headers={['', 'العقار', 'التصنيف', 'المدخل', 'تاريخ الإرسال', ...platforms.map(p => p.label)]}>
               {rows.map(r => (
                 <Tr key={r.id} onClick={() => navigate(`/publishing/${r.id}`)}>
                   <Td>
@@ -92,7 +93,10 @@ export default function PublishingPage() {
                   <Td>
                     <p className="text-xs font-semibold text-gray-100">{r.name}</p>
                     <p className="text-xs text-gray-500 font-mono" dir="ltr">{r.property_code}</p>
-                    {r.workflow_status === 'returned' && <p className="text-xs text-amber-400">رجع لمدخل البيانات</p>}
+                  </Td>
+                  <Td>
+                    <PublishStateBadge state={r.publish_state} />
+                    {r.publish_state?.key === 'rejected' && r.return_note && <p className="text-xs text-gray-400 mt-1 max-w-[220px] break-words">{r.return_note}</p>}
                   </Td>
                   <Td className="text-xs">{r.entered_by || '—'}</Td>
                   <Td className="text-xs whitespace-nowrap">{formatDate(r.ready_at)}</Td>
