@@ -998,6 +998,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
             <Select label="العمولة ضمن سعر البيع" value={yesNo(form.commission_included)}
               onChange={e => set('commission_included', e.target.value === '' ? null : e.target.value === 'نعم')}
               options={['نعم','لا'].map(v => ({ value: v, label: v }))} />
+            {boolSelect('sign_suitable', 'هل العقار ملائم لتركيب لوحة', 'نعم')}
+            <Select label="اللوحة على العقار" value={form.sign_status || ''} onChange={e => set('sign_status', e.target.value)}
+              options={SIGN_STATUSES.map(v => ({ value: v, label: v }))} />
             <Select label="حالة الرهن"   value={form.mortgage_status}   onChange={e => set('mortgage_status', e.target.value)}
               options={['مرهون','غير مرهون'].map(v => ({ value: v, label: v }))} />
             {form.mortgage_status === 'مرهون' && (
@@ -1094,9 +1097,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {tab === 'marketing' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {boolSelect('sign_suitable', 'هل العقار ملائم لتركيب لوحة', 'نعم')}
-            <Select label="اللوحة على العقار" value={form.sign_status || ''} onChange={e => set('sign_status', e.target.value)}
-              options={SIGN_STATUSES.map(v => ({ value: v, label: v }))} />
             <Select label="حالة التصوير"  value={form.photo_status}     onChange={e => set('photo_status',     e.target.value)} options={mediaOpts} />
             <Select label="حالة التصميم"  value={form.design_status}    onChange={e => set('design_status',    e.target.value)} options={mediaOpts} />
             <Select label="حالة الفيديو"  value={form.video_status}     onChange={e => set('video_status',     e.target.value)} options={mediaOpts} />
