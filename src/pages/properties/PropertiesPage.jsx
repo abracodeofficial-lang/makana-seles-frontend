@@ -441,7 +441,7 @@ const FORM_DEFAULTS = {
   photos_url: '', video_url: '', commission_rate: 0,
 };
 
-const TAB_KEYS = ['basic', 'location', 'owner', 'details', 'media'];
+const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
 
 // ── فحص فورم العقار تاب تاب (نفس قواعد السيرفر) ─────────────────
 const isEmpty   = (v) => v === '' || v === null || v === undefined;
@@ -501,11 +501,6 @@ const TAB_RULES = {
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
   }),
-  location: (f) => ({
-    street_width: negative(f.street_width) && 'عرض الشارع ما بيصير سالب',
-    latitude:     outOf(f.latitude, -90, 90) && 'خط الطول لازم يكون بين -90 و 90',
-    longitude:    outOf(f.longitude, -180, 180) && 'خط العرض لازم يكون بين -180 و 180',
-  }),
   owner: (f) => ({
     deed_number:     tooLong(f.deed_number, 100) && 'رقم الصك طويل (100 حرف كحد أقصى)',
     brokerage_contract_number: tooLong(f.brokerage_contract_number, 100) && 'رقم العقد طويل (100 حرف كحد أقصى)',
@@ -514,13 +509,16 @@ const TAB_RULES = {
     annual_income:   negative(f.annual_income) && 'الإيراد ما بيصير سالب',
   }),
   details: (f) => ({
+    street_width: negative(f.street_width) && 'عرض الشارع ما بيصير سالب',
+    latitude:     outOf(f.latitude, -90, 90) && 'خط الطول لازم يكون بين -90 و 90',
+    longitude:    outOf(f.longitude, -180, 180) && 'خط العرض لازم يكون بين -180 و 180',
     rooms_count:     badInt(f.rooms_count) && 'لازم رقم صحيح (0 أو أكتر)',
     bathrooms_count: badInt(f.bathrooms_count) && 'لازم رقم صحيح (0 أو أكتر)',
     halls_count:     badInt(f.halls_count) && 'لازم رقم صحيح (0 أو أكتر)',
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
-  media: (f) => ({
+  marketing: (f) => ({
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
     photos_url:      !isEmpty(f.photos_url) && !isUrl(f.photos_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
@@ -736,10 +734,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
   const tabIdx = TAB_KEYS.indexOf(tab);
   const tabs = [
     { key: 'basic',    label: 'معلومات العقار' },
-    { key: 'location', label: 'الموقع' },
     { key: 'owner',    label: 'معلومات المالك' },
     { key: 'details',  label: 'التفاصيل' },
     { key: 'media',    label: 'المميزات' },
+    { key: 'marketing', label: 'التسويق' },
   ];
 
   const mediaOpts = ['جديد','تم','جاري','معلق','ملغي'].map(v => ({ value: v, label: v }));
@@ -747,10 +745,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
   // مؤشر اكتمال التابات — فقط الحقول الإلزامية
   const tabComplete = {
     basic:    !!form.name && !!form.property_type_id,
-    location: true,
     owner:    true,
     details:  true,
     media:    true,
+    marketing: true,
   };
 
   return (
@@ -828,38 +826,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <MoneyInput error={errors.net_price} label="السعر الصافي (ريال)"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال)" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
           <Input error={errors.commission_rate}  label="عمولة مكانة (%)"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
-        </div>
-      )}
-
-      {/* Tab: الموقع */}
-      {tab === 'location' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input error={errors.street_width} label="عرض الشارع (متر)" value={form.street_width || ''} onChange={e => set('street_width', e.target.value)}
-            type="number" min="0" step="0.5" placeholder="مثلاً 20" />
-          <Select label="الاتجاه" value={form.direction || ''} onChange={e => set('direction', e.target.value)}
-            options={['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية','وسطى'].map(v => ({ value: v, label: v }))} />
-          <div className="sm:col-span-2 space-y-1">
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">
-              واجهة العقار <span className="normal-case font-normal text-gray-500">(اختار أكتر من وحدة إذا العقار زاوية)</span>
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {FACADES.map(f => {
-                const on = parseFacade(form.facade).includes(f);
-                return (
-                  <button key={f} type="button" onClick={() => set('facade', toggleFacade(form.facade, f))}
-                    className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-colors
-                      ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'}`}>
-                    {f}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <Input error={errors.latitude} label="خط الطول" value={form.latitude  || ''} onChange={e => set('latitude',  e.target.value)} type="number" />
-          <Input error={errors.longitude} label="خط العرض" value={form.longitude || ''} onChange={e => set('longitude', e.target.value)} type="number" />
-          <div className="sm:col-span-2">
-            <Textarea label="المواقع القريبة" value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} placeholder="مدارس، مساجد، أسواق..." />
-          </div>
         </div>
       )}
 
@@ -1004,12 +970,52 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <Select label="مصعد"          value={form.has_elevator? 'نعم' : 'لا'} onChange={e => set('has_elevator', e.target.value === 'نعم')}
             options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
         </div>
+        {/* الموقع: الشارع والاتجاه والإحداثيات */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input error={errors.street_width} label="عرض الشارع (متر)" value={form.street_width || ''} onChange={e => set('street_width', e.target.value)}
+            type="number" min="0" step="0.5" placeholder="مثلاً 20" />
+          <Select label="الاتجاه" value={form.direction || ''} onChange={e => set('direction', e.target.value)}
+            options={['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية','وسطى'].map(v => ({ value: v, label: v }))} />
+          <div className="sm:col-span-2 space-y-1">
+            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">
+              واجهة العقار <span className="normal-case font-normal text-gray-500">(اختار أكتر من وحدة إذا العقار زاوية)</span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {FACADES.map(f => {
+                const on = parseFacade(form.facade).includes(f);
+                return (
+                  <button key={f} type="button" onClick={() => set('facade', toggleFacade(form.facade, f))}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-colors
+                      ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'}`}>
+                    {f}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Input error={errors.latitude} label="خط الطول" value={form.latitude  || ''} onChange={e => set('latitude',  e.target.value)} type="number" />
+          <Input error={errors.longitude} label="خط العرض" value={form.longitude || ''} onChange={e => set('longitude', e.target.value)} type="number" />
+          <div className="sm:col-span-2">
+            <Textarea label="المواقع القريبة" value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} placeholder="مدارس، مساجد، أسواق..." />
+          </div>
+        </div>
         <ProjectFiles propertyId={editing?.id} pending={pendingFiles} onPendingChange={setPendingFiles} />
         </div>
       )}
 
-      {/* Tab: المميزات والوسائط */}
+      {/* Tab: المميزات */}
       {tab === 'media' && (
+        <div className="space-y-4">
+          <Suspense fallback={<Loading />}>
+            <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
+            <RichTextEditor label="مميزات العقار" value={form.features    || ''} onChange={v => set('features',    v)} minHeight={110} />
+            <RichTextEditor label="مكونات العقار" value={form.components  || ''} onChange={v => set('components',  v)} minHeight={110} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Tab: التسويق */}
+      {tab === 'marketing' && (
         <div className="space-y-4">
           {/* حالة العقار وبيانات الترخيص والنشر */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1030,11 +1036,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
             <UrlField error={errors.photos_url} label="رابط الصور"   value={form.photos_url} onChange={e => set('photos_url', e.target.value)} />
             <UrlField error={errors.video_url}  label="رابط الفيديو" value={form.video_url}  onChange={e => set('video_url',  e.target.value)} />
           </div>
-          <Suspense fallback={<Loading />}>
-            <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
-            <RichTextEditor label="مميزات العقار" value={form.features    || ''} onChange={v => set('features',    v)} minHeight={110} />
-            <RichTextEditor label="مكونات العقار" value={form.components  || ''} onChange={v => set('components',  v)} minHeight={110} />
-          </Suspense>
         </div>
       )}
     </Modal>
