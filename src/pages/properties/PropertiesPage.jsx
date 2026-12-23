@@ -428,7 +428,7 @@ const FORM_DEFAULTS = {
   name: '', property_type_id: '', marketing_type_id: '', usage_type_id: '',
   status: 'متاح', listed_price: 0, net_price: 0, total_area_text: '',
   marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null,
-  license_number: '', listing_purpose: '', ad_license_expiry: '', fal_license_number: '',
+  ad_license_expiry: '',
   city_id: '', neighborhood_id: '', location_category: '', price_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
   map_url: '', latitude: '', longitude: '', nearby_places: '',
   owner_id: '', advertiser_role: 'مالك', mortgage_status: 'غير مرهون',
@@ -552,6 +552,7 @@ const TAB_RULES = {
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
     commission_rate: outOf(f.commission_rate, 0, 100) && 'العمولة لازم تكون بين 0 و 100',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
+    trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
   }),
   owner: (f) => ({
@@ -573,8 +574,6 @@ const TAB_RULES = {
   }),
   media: (f) => Object.fromEntries(RATINGS.map(([k]) => [k, outOf(f[k], 0, 5) && 'التقييم من 0 إلى 5'])),
   marketing: (f) => ({
-    trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
-    license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
     photos_url:      !isEmpty(f.photos_url) && !isUrl(f.photos_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     video_url:       !isEmpty(f.video_url) && !isUrl(f.video_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
   }),
@@ -880,6 +879,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <MoneyInput error={errors.net_price} label="السعر الصافي (ريال)"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال)" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
           <Input error={errors.commission_rate}  label="عمولة مكانة (%)"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
+          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
+          <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
+            options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
         </div>
       )}
 
@@ -1085,16 +1087,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {/* Tab: التسويق */}
       {tab === 'marketing' && (
         <div className="space-y-4">
-          {/* حالة العقار وبيانات الترخيص والنشر */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
-            <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
-              options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
-            <Select label="الغرض" value={form.listing_purpose || ''} onChange={e => set('listing_purpose', e.target.value)}
-              options={['بيع', 'إيجار'].map(v => ({ value: v, label: v }))} />
-            <Input label="رقم رخصة فال" value={form.fal_license_number || ''} onChange={e => set('fal_license_number', e.target.value)} dir="ltr" />
-            <Input error={errors.license_number} label="رقم الترخيص (رخصة الإعلان)" value={form.license_number || ''} onChange={e => set('license_number', e.target.value)} dir="ltr" />
-          </div>
           <PropertyImages propertyId={editing?.id} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select label="حالة التصوير"  value={form.photo_status}     onChange={e => set('photo_status',     e.target.value)} options={mediaOpts} />
