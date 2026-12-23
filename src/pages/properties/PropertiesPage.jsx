@@ -440,6 +440,8 @@ const FORM_DEFAULTS = {
   rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد', marketing_status: 'جديد',
+  sign_suitable: null, sign_status: '', published_site: null, published_aqar: null, published_bayut: null,
+  designs_url: '', brochure_url: '', tiktok_url: '',
   photos_url: '', video_url: '', commission_rate: 0,
 };
 
@@ -540,6 +542,11 @@ function FeatureList({ value, onChange }) {
   );
 }
 
+// قسم التسويق
+const SIGN_STATUSES  = ['توجد لوحة مكانة', 'توجد لوحة وسيط', 'لا توجد لوحة'];
+const PLATFORM_FLAGS = [['published_site', 'النشر على الموقع'], ['published_aqar', 'النشر على منصة عقار'], ['published_bayut', 'النشر على منصة بيوت']];
+const CONTENT_LINKS  = [['designs_url', 'رابط محتوى التصاميم'], ['photos_url', 'رابط محتوى التصوير'], ['brochure_url', 'رابط محتوى البروشور']];
+
 const TAB_RULES = {
   basic: (f) => ({
     name:             !String(f.name || '').trim() && 'اختار اسم العقار',
@@ -574,8 +581,8 @@ const TAB_RULES = {
   }),
   media: (f) => Object.fromEntries(RATINGS.map(([k]) => [k, outOf(f[k], 0, 5) && 'التقييم من 0 إلى 5'])),
   marketing: (f) => ({
-    photos_url:      !isEmpty(f.photos_url) && !isUrl(f.photos_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
-    video_url:       !isEmpty(f.video_url) && !isUrl(f.video_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
+    ...Object.fromEntries([...CONTENT_LINKS.map(([k]) => k), 'tiktok_url', 'video_url'].map(k =>
+      [k, !isEmpty(f[k]) && !isUrl(f[k]) && 'الرابط لازم يكون كامل ويبلّش بـ https://'])),
   }),
 };
 
@@ -803,6 +810,13 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
     media:    true,
     marketing: true,
   };
+
+  // قائمة نعم/لا أو تم/لا: بتنحفظ صح/خطأ، وفاضية = ما تحدد
+  const boolSelect = (key, label, yes) => (
+    <Select label={label} value={yesNo(form[key]) && (form[key] ? yes : 'لا')}
+      onChange={e => set(key, e.target.value === '' ? null : e.target.value === yes)}
+      options={[yes, 'لا'].map(v => ({ value: v, label: v }))} />
+  );
 
   return (
     <Modal open={open} onClose={handleClose}
@@ -1087,15 +1101,34 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {/* Tab: التسويق */}
       {tab === 'marketing' && (
         <div className="space-y-4">
-          <PropertyImages propertyId={editing?.id} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {boolSelect('sign_suitable', 'هل العقار ملائم لتركيب لوحة', 'نعم')}
+            <Select label="اللوحة على العقار" value={form.sign_status || ''} onChange={e => set('sign_status', e.target.value)}
+              options={SIGN_STATUSES.map(v => ({ value: v, label: v }))} />
             <Select label="حالة التصوير"  value={form.photo_status}     onChange={e => set('photo_status',     e.target.value)} options={mediaOpts} />
             <Select label="حالة التصميم"  value={form.design_status}    onChange={e => set('design_status',    e.target.value)} options={mediaOpts} />
             <Select label="حالة الفيديو"  value={form.video_status}     onChange={e => set('video_status',     e.target.value)} options={mediaOpts} />
             <Select label="حالة النشر"    value={form.marketing_status} onChange={e => set('marketing_status', e.target.value)} options={mediaOpts} />
-            <UrlField error={errors.photos_url} label="رابط الصور"   value={form.photos_url} onChange={e => set('photos_url', e.target.value)} />
-            <UrlField error={errors.video_url}  label="رابط الفيديو" value={form.video_url}  onChange={e => set('video_url',  e.target.value)} />
           </div>
+          <p className="text-sm font-bold text-gray-200 pt-2">متابعة النشر في المنصات</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {PLATFORM_FLAGS.map(([key, label]) => <div key={key}>{boolSelect(key, label, 'تم')}</div>)}
+          </div>
+          <p className="text-sm font-bold text-gray-200 pt-2">روابط المحتوى</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {CONTENT_LINKS.map(([key, label]) => (
+              <UrlField key={key} error={errors[key]} label={label} value={form[key]} onChange={e => set(key, e.target.value)} />
+            ))}
+          </div>
+          <p className="text-sm font-bold text-gray-200 pt-2">للنشر على الموقع</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PropertyImageSlot propertyId={editing?.id} kind="cover"  label="صورة الكفر" />
+            <PropertyImageSlot propertyId={editing?.id} kind="poster" label="صورة البوستر" />
+          </div>
+          <UrlField error={errors.tiktok_url} label="رابط فيديو التيك توك" value={form.tiktok_url} onChange={e => set('tiktok_url', e.target.value)} />
+          <p className="text-sm font-bold text-gray-200 pt-2">إضافي</p>
+          <PropertyImages propertyId={editing?.id} />
+          <UrlField error={errors.video_url} label="رابط الفيديو" value={form.video_url} onChange={e => set('video_url', e.target.value)} />
         </div>
       )}
     </Modal>
@@ -1113,11 +1146,12 @@ const fmt = (n) => n ? Number(n).toLocaleString('en-US') : '—';
 // معرض صور العقار (للنشر): بينرفع بعد ما ينحفظ العقار
 function PropertyImages({ propertyId }) {
   const qc = useQueryClient();
-  const { data: images = [] } = useQuery({
+  const { data: all = [] } = useQuery({
     queryKey: ['property-images', propertyId],
     queryFn:  () => propertiesApi.show(propertyId).then(r => r.data.data.images || []),
     enabled:  !!propertyId,
   });
+  const images = all.filter(i => !i.kind); // الكفر والبوستر إلهم خاناتهم
   const refresh = () => qc.invalidateQueries({ queryKey: ['property-images', propertyId] });
 
   const uploadMut = useMutation({
@@ -1151,7 +1185,7 @@ function PropertyImages({ propertyId }) {
       </div>
       {!propertyId ? (
         <p className="text-xs text-gray-500">احفظ العقار أول، وبعدين افتحه للتعديل وارفع الصور.</p>
-      ) : images.length === 0 ? (
+      ) : all.length < 3 && images.length === 0 ? (
         <p className="text-xs text-gray-500">النشر بيحتاج 3 صور على الأقل.</p>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -1164,6 +1198,52 @@ function PropertyImages({ propertyId }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// صورة وحدة محددة (كفر / بوستر): رفع صورة جديدة بيستبدل القديمة
+function PropertyImageSlot({ propertyId, kind, label }) {
+  const qc = useQueryClient();
+  const { data: all = [] } = useQuery({
+    queryKey: ['property-images', propertyId],
+    queryFn:  () => propertiesApi.show(propertyId).then(r => r.data.data.images || []),
+    enabled:  !!propertyId,
+  });
+  const image   = all.find(i => i.kind === kind);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['property-images', propertyId] });
+  const uploadMut = useMutation({
+    mutationFn: (file) => {
+      const fd = new FormData();
+      fd.append('images[]', file);
+      fd.append('kind', kind);
+      return propertiesApi.uploadImages(propertyId, fd);
+    },
+    onSuccess: () => { toast.success(`تم رفع ${label}`); refresh(); },
+    onError: (err) => toast.error(uploadError(err)),
+  });
+  const deleteMut = useMutation({ mutationFn: (id) => propertiesApi.deleteImage(propertyId, id), onSuccess: refresh });
+
+  return (
+    <div className="p-3 rounded-xl border border-gray-700 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-gray-200">{label}</p>
+        {propertyId && (
+          <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-600 text-gray-300 hover:border-blue-500 cursor-pointer ${uploadMut.isPending ? 'opacity-50 pointer-events-none' : ''}`}>
+            <UploadCloud size={13}/> {uploadMut.isPending ? 'جاري الرفع...' : image ? 'تغيير' : 'رفع صورة'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+              onChange={e => { if (e.target.files[0]) uploadMut.mutate(e.target.files[0]); e.target.value = ''; }} />
+          </label>
+        )}
+      </div>
+      {!propertyId ? <p className="text-xs text-gray-500">احفظ العقار أول، وبعدين افتحه للتعديل وارفع الصورة.</p>
+        : !image ? <p className="text-xs text-gray-500">ما في صورة.</p> : (
+          <div className="relative">
+            <img src={image.url} alt={label} loading="lazy" className="w-full h-32 object-cover rounded-lg" />
+            <button type="button" title="حذف" onClick={() => confirm('حذف الصورة؟') && deleteMut.mutate(image.id)}
+              className="absolute top-1 left-1 p-1 rounded-md bg-black/60 text-white hover:bg-red-600"><X size={12}/></button>
+          </div>
+        )}
     </div>
   );
 }
@@ -1408,7 +1488,10 @@ function PropertyDetail({ id, onClose, nav }) {
               <Badge label={val || 'جديد'} color={MEDIA_COLOR[val] || 'blue'} />
             </div>
           ))}
-          {p.photos_url && <InfoRow label="رابط الصور"   value={<LinkValue url={p.photos_url} />} />}
+          <InfoRow label="ملائم لتركيب لوحة" value={yesNo(p.sign_suitable) || null} />
+          <InfoRow label="اللوحة على العقار" value={p.sign_status} />
+          {PLATFORM_FLAGS.map(([key, label]) => <InfoRow key={key} label={label} value={yesNo(p[key]) && (p[key] ? 'تم' : 'لا')} />)}
+          {[...CONTENT_LINKS, ['tiktok_url', 'رابط فيديو التيك توك']].map(([key, label]) => p[key] && <InfoRow key={key} label={label} value={<LinkValue url={p[key]} />} />)}
           {p.video_url  && <InfoRow label="رابط الفيديو" value={<LinkValue url={p.video_url} />} />}
         </div>
 
