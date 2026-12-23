@@ -19,6 +19,7 @@ const useAuthStore = create(
       token:       null,
       employee:    null,
       permissions: {},
+      limited:     false, // أخصائي: تحديث وحالة بس، وبدون معلومات الأوبريشن
 
       login: async (credentials, remember = true) => {
         const { data } = await authApi.login(credentials);
@@ -29,6 +30,7 @@ const useAuthStore = create(
           token:       data.data.token,
           employee:    data.data.employee,
           permissions: data.data.permissions,
+          limited:     !!data.data.limited,
         });
         return data;
       },
@@ -37,7 +39,7 @@ const useAuthStore = create(
         await disablePush();
         try { await authApi.logout(); } catch {}
         localStorage.removeItem('token');
-        set({ token: null, employee: null, permissions: {} });
+        set({ token: null, employee: null, permissions: {}, limited: false });
       },
 
       refreshMe: async () => {
@@ -45,6 +47,7 @@ const useAuthStore = create(
         set({
           employee:    data.data.employee,
           permissions: data.data.permissions,
+          limited:     !!data.data.limited,
         });
       },
 
@@ -64,6 +67,7 @@ can: (page, action = 'view') => {
         token:       state.token,
         employee:    state.employee,
         permissions: state.permissions,
+        limited:     state.limited,
       }),
     }
   )

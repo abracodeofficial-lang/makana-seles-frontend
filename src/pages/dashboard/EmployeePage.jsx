@@ -260,6 +260,7 @@ function AuditTab({ items }) {
 }
 
 export default function EmployeePage() {
+  const limited = useAuthStore(s => s.limited);
   const params = useParams();
   const myId = useAuthStore(s => s.employee?.id);
   const mine = params.id === 'me' || String(params.id) === String(myId);
@@ -414,8 +415,8 @@ export default function EmployeePage() {
             </button>
           ))}
         </div>
-        <Link to={`/leads?${showSp && !showOp ? 'specialist_id' : 'employee_id'}=${e.id}&request_status=${encodeURIComponent('مفتوح')}`}
-          className="mr-auto inline-flex items-center gap-1 text-xs text-gray-400 hover:text-blue-300"><ExternalLink size={13} /> افتح طلباته بصفحة المهتمين</Link>
+        <Link to={limited ? '/my-requests' : `/leads?${showSp && !showOp ? 'specialist_id' : 'employee_id'}=${e.id}&request_status=${encodeURIComponent('مفتوح')}`}
+          className="mr-auto inline-flex items-center gap-1 text-xs text-gray-400 hover:text-blue-300"><ExternalLink size={13} /> {limited ? 'افتح لوحتي' : 'افتح طلباته بصفحة المهتمين'}</Link>
       </div>
 
       {tab === 'requests' && <RequestsTab items={data.requests} today={data.today} />}

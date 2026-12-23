@@ -1,3 +1,4 @@
+import { useOpenParam } from '../../lib/useOpenParam';
 import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -220,13 +221,13 @@ const opts = (list) => list.map(v => ({ value: v, label: v }));
 const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).map(x => [String(x.id), { value: String(x.id), label: label === 'full_name' ? shortName(x[label]) : x[label] }])).values()]
   .sort((a, b) => String(a.label).localeCompare(String(b.label), 'ar'));
 
-function ClientFilters({ rows, value, onChange, onClear }) {
+function ClientFilters({ rows, value, onChange, onClear, limited }) {
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Select label="الأوبريشن" {...field('operation')} options={uniq(rows, r => r.operation_employee, 'full_name')} />
-        <Select label="الأخصائي" {...field('specialist')} options={uniq(rows, r => r.broker_employee, 'full_name')} />
+        {!limited && <Select label="الأوبريشن" {...field('operation')} options={uniq(rows, r => r.operation_employee, 'full_name')} />}
+        {!limited && <Select label="الأخصائي" {...field('specialist')} options={uniq(rows, r => r.broker_employee, 'full_name')} />}
         <Select label="الصفة" {...field('applicant_type')} options={opts(APPLICANT_TYPES)} />
         <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
         <Select label="درجة الاهتمام" {...field('update_status')} options={opts(UPDATE_STATUSES)} />
@@ -294,12 +295,12 @@ function useSections() {
 
 // جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
 const CLIENTS_STEP = 15;
-function ClientsTable({ rows, onOpen }) {
+function ClientsTable({ rows, onOpen, limited }) {
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   const dash = <span className="text-gray-600">—</span>;
   // نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي، بالقسمين
-  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'];
+  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'].filter(h => !limited || h !== 'الأوبريشن');
   return (
     <>
       <Table headers={headers}>
@@ -308,7 +309,7 @@ function ClientsTable({ rows, onOpen }) {
           return (
             <Tr key={r.id} onClick={() => onOpen(r)}>
               <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
-              <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
+              {!limited && <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>}
               <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>
               <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
               <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
@@ -341,6 +342,7 @@ export default function MyRequestsPage() {
   const visitsRef  = useRef(null);
   const [employeeId, setEmployee] = useState('');
   const [openLead, setOpenLead]   = useState(null);
+  useOpenParam(setOpenLead); // رابط الإشعار: /my-requests?lead=12
   const [handover, setHandover]   = useState(null); // item
   const [booking, setBooking]     = useState(null); // item
   const [transfer, setTransfer]   = useState(false);
@@ -396,6 +398,7 @@ export default function MyRequestsPage() {
   const allItems = data?.data || [];
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const manager = data?.manager;
+  const limited = !!data?.limited; // أخصائي: بدون أي معلومات عن الأوبريشن
   const readonly = role === 'specialist' && !!data?.readonly; // أوبريشن بيتفرّج على عملائه اللي عند الأخصائي
   const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
@@ -451,14 +454,14 @@ export default function MyRequestsPage() {
                 {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{shortName(e.full_name)}</option>)}
               </select>
             )}
-            <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
+            {!limited && <div data-tour="roles" className="flex p-1 rounded-xl bg-gray-800 border border-gray-700">
               {[['specialist', 'الأخصائي'], ['operation', 'الأوبريشن']].map(([k, label]) => (
                 <button key={k} type="button" onClick={() => { setRole(k); setEmployee(''); setKpi(''); setFilters({}); setVisitState(''); }}
                   className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${role === k ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
                   {label}
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
         } />
 
@@ -503,7 +506,7 @@ export default function MyRequestsPage() {
               </div>
               {search && (
                 <span className="text-xs text-gray-400">
-                  {items.length ? `${items.length} طلب` : `ما في نتيجة هون — جرّب تبويب ${role === 'specialist' ? 'الأوبريشن' : 'الأخصائي'}${manager && employeeId ? ' أو "الكل"' : ''}`}
+                  {items.length ? `${items.length} طلب` : limited ? 'ما في نتيجة' : `ما في نتيجة هون — جرّب تبويب ${role === 'specialist' ? 'الأوبريشن' : 'الأخصائي'}${manager && employeeId ? ' أو "الكل"' : ''}`}
                 </span>
               )}
             </div>
@@ -551,7 +554,7 @@ export default function MyRequestsPage() {
                 {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب العملاء — حدّث الصفحة</p>
                   : !clientsData ? <Loading /> : (
                     <div className="space-y-3">
-                      <ClientFilters rows={clients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
+                      <ClientFilters limited={limited} rows={clients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
                       {(activeKpi || filters.follow) && (
                         <div className="flex flex-wrap gap-2">
                           {[activeKpi && [activeKpi.label, () => setKpi('')], filters.follow && [`المتابعة: ${filters.follow}`, () => setFilter('follow', '')]].filter(Boolean).map(([label, clear]) => (
@@ -560,7 +563,7 @@ export default function MyRequestsPage() {
                           ))}
                         </div>
                       )}
-                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
+                      <ClientsTable limited={limited} key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
                     </div>
                   )}
               </SectionTab>

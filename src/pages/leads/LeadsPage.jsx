@@ -788,6 +788,7 @@ export function AddUpdateForm({ requestId, onSaved }) {
 function UpdateItem({ u, last, onSaved }) {
   const [editing, setEditing]   = useState(false);
   const [showRevs, setShowRevs] = useState(false);
+  const { limited, employee: me } = useAuthStore();
   const [form, setForm]         = useState(null);
   const mut = useMutation({
     mutationFn: () => leadRequestsApi.editUpdate(u.id, { ...form, next_follow_up_date: form.next_follow_up_date || null }),
@@ -810,7 +811,7 @@ function UpdateItem({ u, last, onSaved }) {
         <span className="font-semibold text-gray-300">{formatDateTime(u.created_at)}</span>
         <span>· {shortName(u.employee?.full_name) || '—'}</span>
         {!isSystem && u.channel && <span>· {u.channel}</span>}
-        {!isSystem && !editing && (
+        {!isSystem && !editing && (!limited || String(u.employee_id) === String(me?.id)) && (
           <button type="button" title="تعديل" className="mr-auto text-gray-500 hover:text-blue-300"
             onClick={() => { setForm({ body: u.body, channel: u.channel === 'سابق' ? 'ملاحظة داخلية' : u.channel, next_follow_up_date: u.next_follow_up_date || '' }); setEditing(true); }}>
             <Pencil size={12} />
@@ -863,6 +864,9 @@ function UpdateItem({ u, last, onSaved }) {
   );
 }
 
+const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع', 'قيد المراجعة'];
+const PROPERTY_STATUS_COLOR = { متاح: 'green', محجوز: 'amber', مباع: 'red', 'قيد المراجعة': 'purple' };
+
 function RequestPanel({ lead, r, onChanged }) {
   const [showHandover, setShowHandover] = useState(false);
   const [showAmount, setShowAmount]     = useState(false);
@@ -870,6 +874,7 @@ function RequestPanel({ lead, r, onChanged }) {
   const closed = r.request_status === 'مغلق';
   // بس الأوبريشن اللي الطلب عنده بيقدر ينقله
   const myId = useAuthStore(s => s.employee?.id);
+  const limited = useAuthStore(s => s.limited);
   // وبعد التسليم للأخصائي الأوبريشن بيثبت
   const canMoveOp = !r.broker_employee_id && (!r.operation_employee_id || String(myId) === String(r.operation_employee_id));
 
@@ -917,7 +922,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
       {/* المسؤولين والحالة */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div className="p-2.5 rounded-xl bg-gray-800">
+        {!limited && <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأوبريشن</p>
           {changingOp ? (
             <select autoFocus className="w-full bg-gray-900 border border-gray-700 rounded-md text-xs py-1" defaultValue=""
@@ -934,7 +939,14 @@ function RequestPanel({ lead, r, onChanged }) {
               )}
             </p>
           )}
-        </div>
+        </div>}
+        {limited && r.property && (
+          <div className="p-2.5 rounded-xl bg-gray-800">
+            <p className="text-gray-500 mb-0.5">حالة العقار</p>
+            <BadgeSelect value={r.property.status} options={PROPERTY_STATUSES} colors={PROPERTY_STATUS_COLOR}
+              onChange={status => run.mutateAsync({ fn: leadRequestsApi.propertyStatus, data: { status } })} />
+          </div>
+        )}
         <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأخصائي</p>
           {r.broker_employee_id || closed ? (
@@ -968,10 +980,10 @@ function RequestPanel({ lead, r, onChanged }) {
         <div className="p-3 bg-gray-800 rounded-xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
-            <p className="text-[11px] text-gray-500">
+            {!limited && <p className="text-[11px] text-gray-500">
               سلّمه {shortName(r.handover_employee?.full_name) || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
               {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
-            </p>
+            </p>}
           </div>
           <SpecialistStepper current={r.specialist_stage || SPECIALIST_STAGES[0]}
             onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
@@ -1010,6 +1022,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
 // تبويب لكل طلب (عقار) + فتح طلب جديد لعقار تاني
 function LeadRequests({ lead, onChanged }) {
+  const limited = useAuthStore(s => s.limited);
   const requests = lead.requests || [];
   const firstOpen = requests.find(r => r.request_status !== 'مغلق') || requests[0];
   const [activeId, setActiveId] = useState(firstOpen?.id);
@@ -1056,7 +1069,7 @@ function LeadRequests({ lead, onChanged }) {
                   {r.request_status === 'مغلق' ? 'مغلق' : stageText} · {(r.updates || []).length} تحديث
                 </p>
               </button>
-              {requests.length > 1 && (
+              {!limited && requests.length > 1 && (
                 <button type="button" title="إلغاء هاد الطلب" onClick={() => setCancelling(r)}
                   className="absolute left-1.5 top-1.5 w-6 h-6 flex items-center justify-center rounded-lg text-gray-500 hover:text-red-400 hover:bg-red-500/10">
                   <X size={13} />
@@ -1065,7 +1078,7 @@ function LeadRequests({ lead, onChanged }) {
             </div>
           );
         })}
-        {!adding ? (
+        {limited ? null : !adding ? (
           <button type="button" onClick={() => setAdding(true)}
             className="px-3 py-2 rounded-xl border border-dashed border-gray-600 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 inline-flex items-center gap-1">
             <Plus size={13} /> طلب لعقار تاني
@@ -1135,6 +1148,7 @@ function EditableName({ value, onSave, saving }) {
 
 export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
+  const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
   const [visitForm, setVisitForm]         = useState({ location: '', visit_date: '', visit_time: '', notes: '' });
 
@@ -1176,7 +1190,7 @@ export function LeadDetail({ id, onClose, nav }) {
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
-          <Btn onClick={() => setShowVisitForm(true)}><Calendar size={14}/> حجز زيارة</Btn>
+          {!limited && <Btn onClick={() => setShowVisitForm(true)}><Calendar size={14}/> حجز زيارة</Btn>}
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </>
       }>
@@ -1184,7 +1198,7 @@ export function LeadDetail({ id, onClose, nav }) {
       <div className="flex items-center gap-4 mb-5 pb-4 border-b border-gray-800">
         <Avatar name={l.name} size="lg" />
         <div>
-          <EditableName value={l.name} saving={editMut.isPending} onSave={(name, done) => editMut.mutate({ name }, { onSuccess: done })} />
+          {limited ? <p className={l.name ? 'text-lg font-bold text-gray-100' : 'text-lg text-gray-500'}>{l.name || 'بدون اسم'}</p> : <EditableName value={l.name} saving={editMut.isPending} onSave={(name, done) => editMut.mutate({ name }, { onSuccess: done })} />}
           <p className="text-xs text-gray-500 font-mono">{l.lead_code} · <PhoneText value={l.phone} /></p>
           <div className="flex gap-2 mt-1">
             {l.update_status && <Badge label={l.update_status} color={UPDATE_COLOR[l.update_status]}/>}
@@ -1193,7 +1207,7 @@ export function LeadDetail({ id, onClose, nav }) {
         </div>
       </div>
       <InfoRow label="صفة المتقدم"     value={
-        <BadgeSelect value={l.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
+        <BadgeSelect disabled={limited} value={l.applicant_type} options={APPLICANT_TYPES} colors={APPLICANT_COLOR}
           onChange={applicant_type => editMut.mutateAsync({ applicant_type })} />} />
       <InfoRow label="المصدر"          value={l.source} />
       <InfoRow label="الميزانية"       value={l.budget ? `${Number(l.budget).toLocaleString('en-US')} ريال` : '—'} valueClass="text-blue-400" />
@@ -1202,7 +1216,7 @@ export function LeadDetail({ id, onClose, nav }) {
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
-          <BadgeSelect value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+          <BadgeSelect disabled={limited} value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       <LeadRequests key={l.id} lead={l} onChanged={invalidate} />

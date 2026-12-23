@@ -65,7 +65,7 @@ export function useIsAdmin() {
     queryKey: ['is-admin', employeeId],
     queryFn:  () => authApi.me().then(r => {
       // الصلاحيات المحفوظة من الدخول ممكن تكون قديمة (مثلاً صفحة جديدة بالنظام)
-      useAuthStore.setState({ permissions: r.data.data.permissions });
+      useAuthStore.setState({ permissions: r.data.data.permissions, limited: !!r.data.data.limited });
       return r.data.data.is_admin === true;
     }),
     enabled:  !!employeeId,
@@ -93,7 +93,7 @@ class PageErrorBoundary extends Component {
 }
 
 export default function Layout() {
-  const { employee, permissions, logout } = useAuthStore();
+  const { employee, permissions, limited, logout } = useAuthStore();
   const navigate   = useNavigate();
   const location   = useLocation();
   const [collapsed,  setCollapsed]  = useState(false);
@@ -108,6 +108,7 @@ export default function Layout() {
 
   const visibleNav = NAV.filter(item => {
     if (item.adminOnly) return isAdmin;
+    if (limited && item.path === '/leads') return false; // الأخصائي شغله كله من لوحتي
     if (!item.perm) return true;
     // perm ممكن تكون مصفوفة: يظهر إذا عنده صلاحية على وحدة منهم
     return [].concat(item.perm).some(p => permissions?.[p]?.view === true);
