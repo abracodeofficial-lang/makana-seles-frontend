@@ -30,6 +30,12 @@ const todayISO      = () => new Date().toISOString().slice(0, 10);
 const publishISO  = (v) => String(v || '').trim().replace(/\//g, '-');
 const publishDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(publishISO(v)); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
 
+// المساحة بالفورم رقم بس: "1,975" بتصير 1975، والنص القديم اللي مش رقم ("205 - 285") بيرجع فاضي
+const areaNumber = (p) => {
+  const t = String(p?.total_area_text || (Number(p?.total_area) ? Number(p.total_area) : '')).replace(/,/g, '').trim();
+  return t && !isNaN(Number(t)) ? t : '';
+};
+
 // واجهة العقار: بتنحفظ كنص "شمالية، شرقية" (عقار زاوية = أكتر من واجهة)
 const FACADES = ['شمالية', 'جنوبية', 'شرقية', 'غربية'];
 const parseFacade  = (s) => (s || '').split(/[،,]/).map(x => x.trim()).filter(Boolean);
@@ -580,7 +586,7 @@ const BASIC_REQUIRED = {
   trial_publish_date: 'تاريخ النشر التجريبي', status: 'الحالة',
 };
 const missingBasic = (f) => Object.fromEntries(Object.entries(BASIC_REQUIRED)
-  .filter(([k]) => !String(f[k] ?? '').trim() || (['net_price', 'listed_price', 'commission_rate'].includes(k) && Number(f[k]) === 0))
+  .filter(([k]) => !String(f[k] ?? '').trim() || (['total_area_text', 'net_price', 'listed_price', 'commission_rate'].includes(k) && Number(f[k]) === 0))
   .map(([k, label]) => [k, `${label}: حقل مطلوب`]));
 
 const TAB_RULES = {
@@ -704,11 +710,11 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       setNewOwner(null);
       setPendingFiles([]);
       if (editing) {
-        setForm({ ...editing, total_area_text: formatArea(editing) });
+        setForm({ ...editing, total_area_text: areaNumber(editing) });
         setSelectedOwner(editing.owner || null);
         setOwnerSearch(editing.owner?.name || '');
       } else if (draft) {
-        setForm({ ...draft, total_area_text: draft.total_area_text ?? formatArea(draft) });
+        setForm({ ...draft, total_area_text: areaNumber(draft) });
         setSelectedOwner(draftOwner || null);
         setOwnerSearch(draftOwner?.name || '');
       } else {
@@ -750,7 +756,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   // إغلاق: عقار جديد بيضل محفوظ مؤقتاً بالصفحة، والمسودة بترجع لآخر نسخة محفوظة
   const handleClose = () => {
     if (draftId) {
-      const changed = JSON.stringify(form) !== JSON.stringify({ ...draft, total_area_text: draft.total_area_text ?? formatArea(draft) });
+      const changed = JSON.stringify(form) !== JSON.stringify({ ...draft, total_area_text: areaNumber(draft) });
       if (changed && !confirm('في تعديلات ما انحفظت بالمسودة. تسكّر بدون حفظ؟')) return;
       onClearDraft?.();
     } else if (!editing) onSaveDraft?.(form, selectedOwner);
@@ -972,7 +978,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <Select error={errors.name} label="اسم العقار *" value={form.name || ''} onChange={e => pickName(e.target.value)} options={nameOptions} />
           <Select error={errors.property_type_id} label="نوع العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => pickType(e.target.value)}
             options={propertyTypeOptions} />
-          <Input error={errors.total_area_text} label="المساحة (م²) *" placeholder="مثال: 565,56" value={form.total_area_text ?? ''} onChange={e => set('total_area_text', e.target.value)} />
+          <MoneyInput error={errors.total_area_text} label="المساحة (م²) *" value={form.total_area_text ?? ''}
+            placeholder={editing?.total_area_text && !areaNumber(editing) ? `المحفوظ: ${editing.total_area_text} — اكتب رقم واحد` : 'مثال: 565.56'} onChange={e => set('total_area_text', e.target.value)} />
           <Select error={errors.city_id} label="المدينة *" value={form.city_id}
             onChange={e => { set('city_id', e.target.value); set('neighborhood_id', ''); }}
             options={(citiesData || []).map(c => ({ value: String(c.id), label: c.name }))} />
