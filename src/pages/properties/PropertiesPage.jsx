@@ -700,6 +700,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const [tab, setTab]               = useState('basic');
   const [loading, setLoading]       = useState(false);
   const [pendingFiles, setPendingFiles] = useState([]); // ملفات مشروع عقار جديد — بتنرفع بعد الحفظ
+  const [pendingImages, setPendingImages] = useState({}); // { cover: File, poster: File } لعقار جديد — بتنرفع بعد الحفظ
   const [ownerSearch, setOwnerSearch] = useState('');
   const [selectedOwner, setSelectedOwner] = useState(null);
   const [form, setForm]             = useState(FORM_DEFAULTS);
@@ -713,7 +714,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       setTriedSave(false);
       setErrors({});
       setNewOwner(null);
-      setPendingFiles([]);
+      // فورم إضافة تسكّر ورجع انفتح: الملفات المختارة بتضل مع باقي البيانات
+      if (editing || !draft || draftId) { setPendingFiles([]); setPendingImages({}); }
       if (editing) {
         setForm({ ...editing, total_area_text: areaNumber(editing) });
         setSelectedOwner(editing.owner || null);
@@ -777,7 +779,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 
   const saveDraft = async () => {
     if (JSON.stringify(form) === JSON.stringify(FORM_DEFAULTS)) { toast.error('عبّي حقل واحد على الأقل'); return; }
-    if (pendingFiles.length && !confirm('الملفات اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
+    if ((pendingFiles.length || Object.values(pendingImages).some(Boolean)) && !confirm('الملفات والصور اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
     setSavingDraft(true);
     try {
       await propertyDraftsApi.save(draftId, { ...form, owner_id: selectedOwner?.id || null });
@@ -884,6 +886,11 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
         for (const file of pendingFiles) {
           try { await uploadProjectFile(created.id, file); }
           catch (err) { toast.error(`انحفظ العقار بس ما انرفع ${file.name}: ${uploadError(err)}`); }
+        }
+        for (const [kind, label] of IMAGE_SLOTS) {
+          if (!pendingImages[kind]) continue;
+          try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }
+          catch (err) { toast.error(`انحفظ العقار بس ما انرفعت ${label}: ${uploadError(err)}`); }
         }
       }
       toast.success(editing ? 'تم التحديث' : 'تم إضافة العقار');
@@ -1253,8 +1260,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           </div>
           <p className="text-sm font-bold text-gray-200 pt-2">للنشر على الموقع</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <PropertyImageSlot propertyId={editing?.id} kind="cover"  label="صورة الكفر" />
-            <PropertyImageSlot propertyId={editing?.id} kind="poster" label="صورة البوستر" />
+            {IMAGE_SLOTS.map(([kind, label]) => (
+              <PropertyImageSlot key={kind} propertyId={editing?.id} kind={kind} label={label}
+                pending={pendingImages[kind]} onPendingChange={file => setPendingImages(p => ({ ...p, [kind]: file }))} />
+            ))}
           </div>
           <UrlField error={errors.tiktok_url} label="رابط فيديو التيك توك" value={form.tiktok_url} onChange={e => set('tiktok_url', e.target.value)} />
         </div>
@@ -1271,8 +1280,17 @@ const SectionTitle = ({ children }) => (
 const yn = (v) => v ? 'نعم' : 'لا';
 const fmt = (n) => n ? Number(n).toLocaleString('en-US') : '—';
 
-// صورة وحدة محددة (كفر / بوستر): رفع صورة جديدة بيستبدل القديمة
-function PropertyImageSlot({ propertyId, kind, label }) {
+const IMAGE_SLOTS = [['cover', 'صورة الكفر'], ['poster', 'صورة البوستر']];
+const IMAGE_MAX_MB = 10;
+const uploadSlotImage = (propertyId, kind, file) => {
+  const fd = new FormData();
+  fd.append('images[]', file);
+  fd.append('kind', kind);
+  return propertiesApi.uploadImages(propertyId, fd);
+};
+
+// صورة وحدة محددة (كفر / بوستر): رفع صورة جديدة بيستبدل القديمة. بعقار جديد بتنختار هلأ وبتنرفع مع الحفظ
+function PropertyImageSlot({ propertyId, kind, label, pending, onPendingChange }) {
   const qc = useQueryClient();
   const { data: all = [] } = useQuery({
     queryKey: ['property-images', propertyId],
@@ -1282,34 +1300,46 @@ function PropertyImageSlot({ propertyId, kind, label }) {
   const image   = all.find(i => i.kind === kind);
   const refresh = () => qc.invalidateQueries({ queryKey: ['property-images', propertyId] });
   const uploadMut = useMutation({
-    mutationFn: (file) => {
-      const fd = new FormData();
-      fd.append('images[]', file);
-      fd.append('kind', kind);
-      return propertiesApi.uploadImages(propertyId, fd);
-    },
+    mutationFn: (file) => uploadSlotImage(propertyId, kind, file),
     onSuccess: () => { toast.success(`تم رفع ${label}`); refresh(); },
     onError: (err) => toast.error(uploadError(err)),
   });
   const deleteMut = useMutation({ mutationFn: (id) => propertiesApi.deleteImage(propertyId, id), onSuccess: refresh });
 
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!pending) { setPreview(null); return; }
+    const url = URL.createObjectURL(pending);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pending]);
+  const src = propertyId ? image?.url : preview;
+
+  const pick = (file) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast.error('الصورة لازم تكون JPG أو PNG أو WEBP'); return; }
+    if (file.size > IMAGE_MAX_MB * 1024 * 1024) { toast.error(`حجم الصورة أكبر من ${IMAGE_MAX_MB}MB`); return; }
+    if (propertyId) uploadMut.mutate(file); else onPendingChange(file);
+  };
+  const remove = () => {
+    if (!propertyId) onPendingChange(null);
+    else if (confirm('حذف الصورة؟')) deleteMut.mutate(image.id);
+  };
+
   return (
     <div className="p-3 rounded-xl border border-gray-700 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-gray-200">{label}</p>
-        {propertyId && (
           <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-600 text-gray-300 hover:border-blue-500 cursor-pointer ${uploadMut.isPending ? 'opacity-50 pointer-events-none' : ''}`}>
-            <UploadCloud size={13}/> {uploadMut.isPending ? 'جاري الرفع...' : image ? 'تغيير' : 'رفع صورة'}
+            <UploadCloud size={13}/> {uploadMut.isPending ? 'جاري الرفع...' : src ? 'تغيير' : 'رفع صورة'}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
-              onChange={e => { if (e.target.files[0]) uploadMut.mutate(e.target.files[0]); e.target.value = ''; }} />
+              onChange={e => { pick(e.target.files[0]); e.target.value = ''; }} />
           </label>
-        )}
       </div>
-      {!propertyId ? <p className="text-xs text-gray-500">احفظ العقار أول، وبعدين افتحه للتعديل وارفع الصورة.</p>
-        : !image ? <p className="text-xs text-gray-500">ما في صورة.</p> : (
+      {!src ? <p className="text-xs text-gray-500">اختيارية — JPG أو PNG أو WEBP لحد {IMAGE_MAX_MB}MB</p> : (
           <div className="relative">
-            <img src={image.url} alt={label} loading="lazy" className="w-full h-32 object-cover rounded-lg" />
-            <button type="button" title="حذف" onClick={() => confirm('حذف الصورة؟') && deleteMut.mutate(image.id)}
+            <img src={src} alt={label} loading="lazy" className="w-full h-32 object-cover rounded-lg" />
+            <button type="button" title="حذف" onClick={remove}
               className="absolute top-1 left-1 p-1 rounded-md bg-black/60 text-white hover:bg-red-600"><X size={12}/></button>
           </div>
         )}
