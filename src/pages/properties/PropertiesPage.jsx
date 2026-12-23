@@ -13,7 +13,7 @@ import { propertiesApi, propertyDraftsApi, ownersApi, lookupApi } from '../../ap
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, Card, Modal, Input, Select,
-  Textarea, Loading, ErrorMsg, InfoRow, Avatar,
+  Loading, ErrorMsg, InfoRow, Avatar,
   Table, Tr, Td, CountBars, BreakdownPanel, FilterPanel,
   InlineSelect,
 } from '../../components/ui';
@@ -699,7 +699,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const qc = useQueryClient();
   const [tab, setTab]               = useState('basic');
   const [loading, setLoading]       = useState(false);
-  const [pendingFiles, setPendingFiles] = useState([]); // ملفات مشروع عقار جديد — بتنرفع بعد الحفظ
   const [pendingImages, setPendingImages] = useState({}); // { cover: File, poster: File } لعقار جديد — بتنرفع بعد الحفظ
   const [ownerSearch, setOwnerSearch] = useState('');
   const [selectedOwner, setSelectedOwner] = useState(null);
@@ -714,8 +713,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       setTriedSave(false);
       setErrors({});
       setNewOwner(null);
-      // فورم إضافة تسكّر ورجع انفتح: الملفات المختارة بتضل مع باقي البيانات
-      if (editing || !draft || draftId) { setPendingFiles([]); setPendingImages({}); }
+      // فورم إضافة تسكّر ورجع انفتح: الصور المختارة بتضل مع باقي البيانات
+      if (editing || !draft || draftId) setPendingImages({});
       if (editing) {
         setForm({ ...editing, total_area_text: areaNumber(editing) });
         setSelectedOwner(editing.owner || null);
@@ -779,7 +778,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 
   const saveDraft = async () => {
     if (JSON.stringify(form) === JSON.stringify(FORM_DEFAULTS)) { toast.error('عبّي حقل واحد على الأقل'); return; }
-    if ((pendingFiles.length || Object.values(pendingImages).some(Boolean)) && !confirm('الملفات والصور اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
+    if (Object.values(pendingImages).some(Boolean) && !confirm('الصور اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
     setSavingDraft(true);
     try {
       await propertyDraftsApi.save(draftId, { ...form, owner_id: selectedOwner?.id || null });
@@ -883,10 +882,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       if (editing) await propertiesApi.update(editing.id, form);
       else {
         const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
-        for (const file of pendingFiles) {
-          try { await uploadProjectFile(created.id, file); }
-          catch (err) { toast.error(`انحفظ العقار بس ما انرفع ${file.name}: ${uploadError(err)}`); }
-        }
         for (const [kind, label] of IMAGE_SLOTS) {
           if (!pendingImages[kind]) continue;
           try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }
@@ -1197,11 +1192,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           </div>
           <Input error={errors.latitude} label="خط الطول" value={form.latitude  || ''} onChange={e => set('latitude',  e.target.value)} type="number" />
           <Input error={errors.longitude} label="خط العرض" value={form.longitude || ''} onChange={e => set('longitude', e.target.value)} type="number" />
-          <div className="sm:col-span-2">
-            <Textarea label="المواقع القريبة" value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} placeholder="مدارس، مساجد، أسواق..." />
-          </div>
         </div>
-        <ProjectFiles propertyId={editing?.id} pending={pendingFiles} onPendingChange={setPendingFiles} />
+        <Suspense fallback={<Loading />}>
+          <RichTextEditor label="وصف العقار" value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
+        </Suspense>
         </div>
       )}
 
@@ -1234,9 +1228,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             ) : boolSelect('is_opportunity', 'هل العقار يعتبر فرصة؟', 'نعم')}
           </div>
           <FeatureList value={form.features} onChange={v => set('features', v)} />
-          <Suspense fallback={<Loading />}>
-            <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
-          </Suspense>
         </div>
       )}
 
@@ -1348,15 +1339,7 @@ function PropertyImageSlot({ propertyId, kind, label, pending, onPendingChange }
 }
 
 const PROJECT_FILE = 'ملف المشروع';
-const PROJECT_FILE_EXT = /\.(pdf|jpe?g|png|webp)$/i;
-const PROJECT_FILE_MAX_MB = 20;
 
-const uploadProjectFile = (propertyId, file) => {
-  const fd = new FormData();
-  fd.append('file', file);
-  fd.append('type', PROJECT_FILE);
-  return propertiesApi.uploadDocument(propertyId, fd);
-};
 const uploadError = (err) => {
   const errors = err.response?.data?.errors;
   if (errors) return Object.values(errors).flat()[0];
@@ -1380,104 +1363,6 @@ function DocIcon({ name }) {
   return /\.pdf$/i.test(name || '')
     ? <FileText size={14} className="text-red-400 flex-shrink-0" />
     : <ImageIcon size={14} className="text-blue-400 flex-shrink-0" />;
-}
-
-// ملف المشروع: سحب وإفلات، PDF وصور بس
-function ProjectFiles({ propertyId, pending, onPendingChange }) {
-  const qc = useQueryClient();
-  const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(0);
-
-  const { data: files = [] } = useQuery({
-    queryKey: ['property-project-files', propertyId],
-    queryFn:  () => propertiesApi.show(propertyId).then(r => (r.data.data.documents || []).filter(d => d.type === PROJECT_FILE)),
-    enabled:  !!propertyId,
-  });
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['property-project-files', propertyId] });
-    qc.invalidateQueries({ queryKey: ['property', propertyId] });
-  };
-  const deleteMut = useMutation({
-    mutationFn: (docId) => propertiesApi.deleteDocument(propertyId, docId),
-    onSuccess: refresh,
-  });
-
-  // إفلات ملف برّا المربع كان بيفتحه المتصفح وبيضيّع الفورم
-  useEffect(() => {
-    const block = (e) => e.preventDefault();
-    window.addEventListener('dragover', block);
-    window.addEventListener('drop', block);
-    return () => {
-      window.removeEventListener('dragover', block);
-      window.removeEventListener('drop', block);
-    };
-  }, []);
-
-  const addFiles = async (list) => {
-    const accepted = [];
-    for (const file of list) {
-      if (!PROJECT_FILE_EXT.test(file.name)) toast.error(`${file.name}: مسموح PDF وصور (JPG, PNG, WEBP) بس`);
-      else if (file.size > PROJECT_FILE_MAX_MB * 1024 * 1024) toast.error(`${file.name}: الحد الأقصى ${PROJECT_FILE_MAX_MB}MB`);
-      else accepted.push(file);
-    }
-    if (!accepted.length) return;
-    if (!propertyId) { onPendingChange([...pending, ...accepted]); return; }
-
-    setUploading(accepted.length);
-    for (const file of accepted) {
-      try { await uploadProjectFile(propertyId, file); }
-      catch (err) { toast.error(`${file.name}: ${uploadError(err)}`); }
-      setUploading(n => n - 1);
-    }
-    refresh();
-  };
-
-  const onDrop = (e) => {
-    e.preventDefault();
-    setDragging(false);
-    addFiles([...e.dataTransfer.files]);
-  };
-
-  return (
-    <div className="space-y-2">
-      <p className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">{PROJECT_FILE}</p>
-      <label
-        onDragOver={e => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
-        onDrop={onDrop}
-        className={`flex flex-col items-center justify-center gap-1 p-5 rounded-xl border-2 border-dashed text-center cursor-pointer transition-colors focus-within:border-blue-500 ${
-          dragging ? 'border-blue-500 bg-blue-500/10' : 'border-gray-700 hover:border-gray-600'
-        } ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
-        <UploadCloud size={22} className={dragging ? 'text-blue-400' : 'text-gray-500'} />
-        <span className="text-sm font-semibold text-gray-300">
-          {uploading ? `جاري الرفع... (باقي ${uploading})` : dragging ? 'أفلت الملفات هون' : 'اسحب الملفات هون أو اضغط للاختيار'}
-        </span>
-        <span className="text-xs text-gray-500">PDF وصور (JPG, PNG, WEBP) — لحد {PROJECT_FILE_MAX_MB}MB للملف</span>
-        <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" className="sr-only"
-          onChange={e => { addFiles([...e.target.files]); e.target.value = ''; }} />
-      </label>
-
-      {(files.length > 0 || pending.length > 0) && (
-        <div className="space-y-1.5">
-          {files.map(doc => (
-            <div key={doc.id} className="flex items-center gap-2 p-2 bg-gray-800 rounded-lg">
-              <DocIcon name={doc.file_name} />
-              <button type="button" onClick={() => openDocument(propertyId, doc)} className="flex-1 min-w-0 text-right text-xs text-gray-200 hover:text-blue-400 truncate">{doc.file_name}</button>
-              <button type="button" title="حذف" onClick={() => confirm(`حذف ${doc.file_name}؟`) && deleteMut.mutate(doc.id)} className="p-1 text-gray-500 hover:text-red-400"><X size={13}/></button>
-            </div>
-          ))}
-          {pending.map((file, i) => (
-            <div key={`${file.name}-${i}`} className="flex items-center gap-2 p-2 bg-gray-800 rounded-lg">
-              <DocIcon name={file.name} />
-              <span className="flex-1 min-w-0 text-xs text-gray-200 truncate">{file.name}</span>
-              <span className="text-xs text-gray-500 shrink-0">بينرفع مع الحفظ</span>
-              <button type="button" title="إزالة" onClick={() => onPendingChange(pending.filter((_, j) => j !== i))} className="p-1 text-gray-500 hover:text-red-400"><X size={13}/></button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 function PropertyDetail({ id, onClose, nav }) {
