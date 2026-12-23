@@ -40,7 +40,7 @@ const ago = (str) => {
   return d === 1 ? 'مبارح' : `قبل ${d} يوم`;
 };
 const fmtDay = (s) => s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' }) : '';
-const itemLabel = (it) => it.property ? (it.property.name || it.property.property_code) : 'طلب عام';
+const itemLabel = (it) => it.property ? [it.property.name, it.property.property_code].filter(Boolean).join(' · ') : 'طلب عام';
 // بحث وحدة بكل شي: اسم المهتم، كوده، جواله، كود العقار أو اسمه
 const norm = (s = '') => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 const digits = (s = '') => String(s).replace(/\D/g, '').replace(/^(966|0)/, '');
@@ -255,7 +255,7 @@ function VisitsTable({ rows, empty, onOpen, onStatus, busy }) {
             <Td><span className="font-mono text-xs text-blue-400">{v.visit_code}</span></Td>
             <Td className="font-semibold text-gray-100">{v.lead?.name || 'بدون اسم'}</Td>
             <Td>{v.lead?.phone ? <PhoneText value={v.lead.phone} /> : '—'}</Td>
-            <Td className="text-xs">{v.property?.name || v.location || '—'}</Td>
+            <Td className="text-xs">{[v.property?.name, v.property?.property_code].filter(Boolean).join(' · ') || v.location || '—'}</Td>
             <Td className="text-xs whitespace-nowrap">{formatDate(v.visit_date)}</Td>
             <Td className="text-xs">{v.visit_time || '—'}</Td>
             <Td className="text-xs">{shortName(v.assigned_employee?.full_name) || '—'}</Td>

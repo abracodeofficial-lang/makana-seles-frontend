@@ -715,7 +715,7 @@ const formatDateTime = (str) => {
   const d = new Date(str);
   return isNaN(d) ? str : d.toLocaleString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
-const requestLabel = (r) => r.property ? (r.property.name || r.property.property_code) : 'طلب عام (بدون عقار)';
+const requestLabel = (r) => r.property ? [r.property.name, r.property.property_code].filter(Boolean).join(' · ') : 'طلب عام (بدون عقار)';
 const showErrors = (err) => {
   const errors = err.response?.data?.errors;
   if (errors) Object.values(errors).flat().forEach(e => toast.error(e));

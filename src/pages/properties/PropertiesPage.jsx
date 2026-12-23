@@ -125,7 +125,7 @@ export default function PropertiesPage() {
   const byDirection = data?.by_direction || [];
 
   // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
-  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه']];
+  const BREAKDOWN = [['property_type_id', 'الفئة', () => byType], ['direction', 'الاتجاه']];
   const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
     key: k, group, onClear: () => setF(k, ''),
     label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
@@ -149,7 +149,7 @@ export default function PropertiesPage() {
         'الكود التجريبي': p.trial_property_code || '—',
         'تاريخ النشر التجريبي': p.trial_publish_date || '—',
         'الاسم':          p.name,
-        'نوع العقار':      p.property_type?.name || '—',
+        'فئة العقار':      p.property_type?.name || '—',
         ...(seesOwners && { 'المالك': p.owner?.name || '—' }),
         'المدينة':        p.city?.name || '—',
         'الحي':           p.neighborhood?.name || '—',
@@ -223,9 +223,9 @@ export default function PropertiesPage() {
           </div>
 
           <BreakdownPanel title="توزيع العقارات" storageKey="properties-breakdown-open"
-            hint="الأعداد حسب نوع العقار والاتجاه — اضغط لعرضها"
+            hint="الأعداد حسب فئة العقار والاتجاه — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
-            <BoxSection plain icon={<Building2 size={13}/>} title="حسب النوع">
+            <BoxSection plain icon={<Building2 size={13}/>} title="حسب الفئة">
               {byType.map(t => (
                 <CountBox key={t.id} label={t.label} count={t.count}
                   color="amber" active={String(filters.property_type_id) === String(t.id)}
@@ -247,7 +247,7 @@ export default function PropertiesPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <Select label="الحالة" value={filters.status || ''} onChange={e => setF('status', e.target.value)}
               options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
-            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
+            <Select label="فئة العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
               options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
@@ -482,8 +482,8 @@ const outOf     = (v, min, max) => !isEmpty(v) && (isNaN(Number(v)) || Number(v)
 
 const TAB_RULES = {
   basic: (f) => ({
-    name:             !String(f.name || '').trim() && 'اسم العقار مطلوب',
-    property_type_id: !f.property_type_id && 'اختار نوع العقار',
+    name:             !String(f.name || '').trim() && 'اختار اسم العقار',
+    property_type_id: !f.property_type_id && 'اختار فئة العقار',
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
@@ -526,6 +526,9 @@ const tabErrors = (tab, form) =>
   Object.fromEntries(Object.entries(TAB_RULES[tab]?.(form) || {}).filter(([, msg]) => msg));
 
 
+
+// اسم العقار بيتركّب من الفئة: "أدوار للبيع"، "فلة للبيع"
+const saleName = (type) => (type ? `${type} للبيع` : '');
 
 function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, onClearDraft }) {
   const qc = useQueryClient();
@@ -662,6 +665,24 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
     .filter(t => t.is_active !== false || String(t.id) === String(form.property_type_id))
     .map(t => ({ value: String(t.id), label: t.name }));
 
+  // قائمة الأسماء من الفئات، والاسم القديم المكتوب بالإيد بيضل خيار لحد ما ينتغيّر
+  const typeName = (id) => propertyTypeOptions.find(o => o.value === String(id))?.label;
+  const [oldName, setOldName] = useState('');
+  useEffect(() => { if (open) setOldName((editing || draft)?.name || ''); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saleNames = propertyTypeOptions.map(o => saleName(o.label));
+  const nameOptions = [...new Set([oldName, form.name, ...saleNames].filter(Boolean))].map(n => ({ value: n, label: n }));
+
+  // الاسم والفئة بيعبّوا بعض: الفاضي بيتعبّى، والاسم المركّب بيلحق الفئة. الاسم القديم ما بينلمس
+  const pickName = (name) => {
+    set('name', name);
+    const type = propertyTypeOptions.find(o => saleName(o.label) === name);
+    if (type && !form.property_type_id) set('property_type_id', type.value);
+  };
+  const pickType = (id) => {
+    set('property_type_id', id);
+    if (id && (!form.name || form.name === saleName(typeName(form.property_type_id)))) set('name', saleName(typeName(id)));
+  };
+
   const handleSave = async () => {
     // فحص كل التابات، وبيوقف على أول تاب فيه غلط
     setTriedSave(true);
@@ -696,7 +717,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
 
   const tabIdx = TAB_KEYS.indexOf(tab);
   const tabs = [
-    { key: 'basic',    label: 'معلومات أساسية' },
+    { key: 'basic',    label: 'معلومات العقار' },
     { key: 'location', label: 'الموقع' },
     { key: 'owner',    label: 'المالك' },
     { key: 'details',  label: 'التفاصيل' },
@@ -761,11 +782,11 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
         ))}
       </div>
 
-      {/* Tab: المعلومات الأساسية */}
+      {/* Tab: معلومات العقار */}
       {tab === 'basic' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input error={errors.name} label="اسم العقار *"    value={form.name}        onChange={e => set('name', e.target.value)} />
-          <Select error={errors.property_type_id} label="نوع العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => set('property_type_id', e.target.value)}
+          <Select error={errors.name} label="اسم العقار *" value={form.name || ''} onChange={e => pickName(e.target.value)} options={nameOptions} />
+          <Select error={errors.property_type_id} label="فئة العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => pickType(e.target.value)}
             options={propertyTypeOptions} />
           <Input error={errors.trial_property_code} label="الكود التجريبي" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
