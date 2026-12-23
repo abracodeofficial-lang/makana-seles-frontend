@@ -612,9 +612,9 @@ const TAB_RULES = {
     brokerage_contract_number: tooLong(f.brokerage_contract_number, 100) && 'رقم العقد طويل (100 حرف كحد أقصى)',
     ad_license_url:  !isEmpty(f.ad_license_url) && !isUrl(f.ad_license_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     mortgage_amount: f.mortgage_status === 'مرهون' && negative(f.mortgage_amount) && 'مبلغ الرهن ما بيصير سالب',
-    annual_income:   negative(f.annual_income) && 'الإيراد ما بيصير سالب',
   }),
   details: (f) => ({
+    annual_income:   negative(f.annual_income) && 'الإيراد ما بيصير سالب',
     street_width: negative(f.street_width) && 'عرض الشارع ما بيصير سالب',
     latitude:     outOf(f.latitude, -90, 90) && 'خط الطول لازم يكون بين -90 و 90',
     longitude:    outOf(f.longitude, -180, 180) && 'خط العرض لازم يكون بين -180 و 180',
@@ -1138,11 +1138,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             {form.mortgage_status === 'مرهون' && (
               <MoneyInput error={errors.mortgage_amount} label="مبلغ الرهن" value={form.mortgage_amount} onChange={e => set('mortgage_amount', e.target.value)} />
             )}
-            <Select label="حالة التأجير" value={form.rental_status}    onChange={e => set('rental_status', e.target.value)}
-              options={['مؤجر','غير مؤجر','جزئي'].map(v => ({ value: v, label: v }))} />
-            {form.rental_status !== 'غير مؤجر' && (
-              <MoneyInput error={errors.annual_income} label="الإيراد السنوي" value={form.annual_income} onChange={e => set('annual_income', e.target.value)} />
-            )}
           </div>
         </div>
       )}
@@ -1166,6 +1161,11 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
           <Select label="مصعد"          value={form.has_elevator? 'نعم' : 'لا'} onChange={e => set('has_elevator', e.target.value === 'نعم')}
             options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
+          <Select label="حالة التأجير" value={form.rental_status}    onChange={e => set('rental_status', e.target.value)}
+            options={['مؤجر','غير مؤجر','جزئي'].map(v => ({ value: v, label: v }))} />
+          {form.rental_status !== 'غير مؤجر' && (
+            <MoneyInput error={errors.annual_income} label="الإيراد السنوي" value={form.annual_income} onChange={e => set('annual_income', e.target.value)} />
+          )}
         </div>
         {/* الموقع: الشارع والاتجاه والإحداثيات */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
