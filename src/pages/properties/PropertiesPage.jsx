@@ -125,7 +125,7 @@ export default function PropertiesPage() {
   const byDirection = data?.by_direction || [];
 
   // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
-  const BREAKDOWN = [['property_type_id', 'الفئة', () => byType], ['direction', 'الاتجاه']];
+  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه']];
   const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
     key: k, group, onClear: () => setF(k, ''),
     label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
@@ -149,7 +149,7 @@ export default function PropertiesPage() {
         'الكود التجريبي': p.trial_property_code || '—',
         'تاريخ النشر التجريبي': p.trial_publish_date || '—',
         'الاسم':          p.name,
-        'فئة العقار':      p.property_type?.name || '—',
+        'نوع العقار':      p.property_type?.name || '—',
         ...(seesOwners && { 'المالك': p.owner?.name || '—' }),
         'المدينة':        p.city?.name || '—',
         'الحي':           p.neighborhood?.name || '—',
@@ -223,9 +223,9 @@ export default function PropertiesPage() {
           </div>
 
           <BreakdownPanel title="توزيع العقارات" storageKey="properties-breakdown-open"
-            hint="الأعداد حسب فئة العقار والاتجاه — اضغط لعرضها"
+            hint="الأعداد حسب نوع العقار والاتجاه — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
-            <BoxSection plain icon={<Building2 size={13}/>} title="حسب الفئة">
+            <BoxSection plain icon={<Building2 size={13}/>} title="حسب النوع">
               {byType.map(t => (
                 <CountBox key={t.id} label={t.label} count={t.count}
                   color="amber" active={String(filters.property_type_id) === String(t.id)}
@@ -247,7 +247,7 @@ export default function PropertiesPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <Select label="الحالة" value={filters.status || ''} onChange={e => setF('status', e.target.value)}
               options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
-            <Select label="فئة العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
+            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
               options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
@@ -483,9 +483,10 @@ const outOf     = (v, min, max) => !isEmpty(v) && (isNaN(Number(v)) || Number(v)
 const TAB_RULES = {
   basic: (f) => ({
     name:             !String(f.name || '').trim() && 'اختار اسم العقار',
-    property_type_id: !f.property_type_id && 'اختار فئة العقار',
+    property_type_id: !f.property_type_id && 'اختار نوع العقار',
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
+    commission_rate: outOf(f.commission_rate, 0, 100) && 'العمولة لازم تكون بين 0 و 100',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
@@ -513,7 +514,6 @@ const TAB_RULES = {
   media: (f) => ({
     photos_url:      !isEmpty(f.photos_url) && !isUrl(f.photos_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     video_url:       !isEmpty(f.video_url) && !isUrl(f.video_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
-    commission_rate: outOf(f.commission_rate, 0, 100) && 'العمولة لازم تكون بين 0 و 100',
   }),
 };
 
@@ -527,7 +527,7 @@ const tabErrors = (tab, form) =>
 
 
 
-// اسم العقار بيتركّب من الفئة: "أدوار للبيع"، "فلة للبيع"
+// اسم العقار بيتركّب من النوع: "أدوار للبيع"، "فلة للبيع"
 const saleName = (type) => (type ? `${type} للبيع` : '');
 
 function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, onClearDraft }) {
@@ -665,14 +665,14 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
     .filter(t => t.is_active !== false || String(t.id) === String(form.property_type_id))
     .map(t => ({ value: String(t.id), label: t.name }));
 
-  // قائمة الأسماء من الفئات، والاسم القديم المكتوب بالإيد بيضل خيار لحد ما ينتغيّر
+  // قائمة الأسماء من الأنواع، والاسم القديم المكتوب بالإيد بيضل خيار لحد ما ينتغيّر
   const typeName = (id) => propertyTypeOptions.find(o => o.value === String(id))?.label;
   const [oldName, setOldName] = useState('');
   useEffect(() => { if (open) setOldName((editing || draft)?.name || ''); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const saleNames = propertyTypeOptions.map(o => saleName(o.label));
   const nameOptions = [...new Set([oldName, form.name, ...saleNames].filter(Boolean))].map(n => ({ value: n, label: n }));
 
-  // الاسم والفئة بيعبّوا بعض: الفاضي بيتعبّى، والاسم المركّب بيلحق الفئة. الاسم القديم ما بينلمس
+  // الاسم والنوع بيعبّوا بعض: الفاضي بيتعبّى، والاسم المركّب بيلحق النوع. الاسم القديم ما بينلمس
   const pickName = (name) => {
     set('name', name);
     const type = propertyTypeOptions.find(o => saleName(o.label) === name);
@@ -786,19 +786,20 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {tab === 'basic' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select error={errors.name} label="اسم العقار *" value={form.name || ''} onChange={e => pickName(e.target.value)} options={nameOptions} />
-          <Select error={errors.property_type_id} label="فئة العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => pickType(e.target.value)}
+          <Select error={errors.property_type_id} label="نوع العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => pickType(e.target.value)}
             options={propertyTypeOptions} />
-          <Input error={errors.trial_property_code} label="الكود التجريبي" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
-          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
-          <Select label="نوع التسويق"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
-            options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
+          <Input error={errors.total_area_text} label="المساحة (م²)" placeholder="مثال: 565,56" value={form.total_area_text ?? ''} onChange={e => set('total_area_text', e.target.value)} />
           <Select label="الاستخدام"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
             options={[{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}]} />
+          <Input error={errors.trial_property_code} label="الكود التجريبي" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
+          <Select label="فئة العقارات"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
+            options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
+          <MoneyInput error={errors.net_price} label="السعر الصافي (ريال)"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
+          <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال)" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
+          <Input error={errors.commission_rate}  label="عمولة مكانة (%)"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
+          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
           <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
             options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
-          <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال)" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
-          <MoneyInput error={errors.net_price} label="السعر الصافي (ريال)"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
-          <Input error={errors.total_area_text} label="المساحة (م²)" placeholder="مثال: 565,56" value={form.total_area_text ?? ''} onChange={e => set('total_area_text', e.target.value)} />
           <Select label="هل انعمل عقد وساطة؟" clearable={false}
             value={form.has_brokerage_contract ? 'نعم' : 'لا'}
             onChange={e => set('has_brokerage_contract', e.target.value === 'نعم')}
@@ -992,7 +993,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
             <Select label="حالة النشر"    value={form.marketing_status} onChange={e => set('marketing_status', e.target.value)} options={mediaOpts} />
             <UrlField error={errors.photos_url} label="رابط الصور"   value={form.photos_url} onChange={e => set('photos_url', e.target.value)} />
             <UrlField error={errors.video_url}  label="رابط الفيديو" value={form.video_url}  onChange={e => set('video_url',  e.target.value)} />
-            <Input error={errors.commission_rate}  label="العمولة (%)"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
           </div>
           <Suspense fallback={<Loading />}>
             <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
@@ -1281,7 +1281,7 @@ function PropertyDetail({ id, onClose, nav }) {
           {p.map_url && <InfoRow label="رابط الموقع" value={<LinkValue url={p.map_url} />} />}
 
           <SectionTitle>تفاصيل العقار</SectionTitle>
-          <InfoRow label="نوع التسويق"  value={p.marketing_type?.name} />
+          <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
           <InfoRow label="عقد الوساطة"   value={p.has_brokerage_contract ? 'تم ✓' : 'لا'}
             valueClass={p.has_brokerage_contract ? 'text-green-400' : 'text-gray-400'} />
           <InfoRow label="الكود التجريبي" value={p.trial_property_code} />
@@ -1363,7 +1363,7 @@ function PropertyDetail({ id, onClose, nav }) {
           <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
           <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
           <InfoRow label="سعر المتر"      value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
-          {p.commission_rate > 0 && <InfoRow label="العمولة" value={`${p.commission_rate}%`} />}
+          {p.commission_rate > 0 && <InfoRow label="عمولة مكانة" value={`${p.commission_rate}%`} />}
           {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}
           {p.discount_amount > 0 && <InfoRow label="الخصم" value={`${fmt(p.discount_amount)} ريال`} />}
 

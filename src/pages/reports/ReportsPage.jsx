@@ -228,7 +228,7 @@ function SalesReports() {
       'الكود التجريبي': p.trial_property_code || '—',
       'تاريخ النشر التجريبي': p.trial_publish_date || '—',
       'الاسم':         p.name,
-      'فئة العقار':    p.property_type?.name || '—',
+      'نوع العقار':    p.property_type?.name || '—',
       'المالك':        p.owner?.name || '—',
       'المدينة':       p.city?.name || '—',
       'الحي':          p.neighborhood?.name || '—',
