@@ -1,3 +1,4 @@
+import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -22,7 +23,6 @@ const OWNER_TYPES        = ['مالك', 'وكيل', 'وسيط', 'مكتب', 'م�
 const CLASSIFICATIONS    = ['جاد', 'استفسار', 'بحث'];
 const REQUEST_STATUSES   = ['مفتوح', 'مغلق'];
 const OPERATION_STATUSES = ['يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي'];
-const DIRECTIONS         = ['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية','وسطى'];
 const opts = (arr) => arr.map(v => ({ value: v, label: v }));
 
 const DAILY_SAFE_LIMIT = 50;
@@ -287,6 +287,7 @@ function GatewayModal({ open, onClose }) {
 
 // ── إنشاء حملة: اختيار المستلمين + كتابة الرسالة ───────────────────
 function Composer({ audience, onCreated }) {
+  const directions = useDirections();
   const qc = useQueryClient();
   const [filters, setFilters]   = useState({});
   const [debounced, setDebounced] = useState({});
@@ -407,7 +408,7 @@ function Composer({ audience, onCreated }) {
                 <Select label="حالة الأوبريشن" value={filters.operation_status || ''} onChange={e => setF('operation_status', e.target.value)} options={opts(OPERATION_STATUSES)} />
               </>
             )}
-            <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)} options={opts(DIRECTIONS)} />
+            <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)} options={directions} />
           </div>
 
           {/* شريط التحديد */}

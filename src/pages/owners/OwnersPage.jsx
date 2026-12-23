@@ -1,3 +1,4 @@
+import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -19,7 +20,6 @@ import { Plus, Pencil, Trash2, Building2, Users, Star, MessageCircle, X, Downloa
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 const waPhone = (p = '') => { const d = p.replace(/\D/g,''); return d.startsWith('966') ? d : d.startsWith('0') ? '966'+d.slice(1) : '966'+d; };
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const DIRECTIONS = ['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية','وسطى'];
 
 const STATUS_COLOR = { تم: 'green', لا: 'gray', جاري: 'amber', ملغي: 'red' };
 const TYPE_COLOR   = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
@@ -28,6 +28,7 @@ const DEAL_STATUSES = ['لا', 'جاري', 'تم', 'ملغي'];
 const GROUPS = [{ value: 'A', label: 'المجموعة A' }, { value: 'B', label: 'المجموعة B' }, { value: 'C', label: 'المجموعة C' }];
 
 export default function OwnersPage() {
+  const directions = useDirections();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   const [filters, setFilters]       = useState({});
@@ -225,7 +226,7 @@ export default function OwnersPage() {
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byPropertyType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
-              options={DIRECTIONS.map(v => ({ value: v, label: v }))} />
+              options={directions} />
             <Select label="سعر العقار" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)}
               options={byPrice.map(p => ({ value: p.value, label: p.label }))} />
           </div>

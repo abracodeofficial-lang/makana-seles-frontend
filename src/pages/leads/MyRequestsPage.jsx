@@ -1,3 +1,4 @@
+import { useDirections } from '../../lib/useDirections';
 import { useOpenParam } from '../../lib/useOpenParam';
 import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
@@ -204,7 +205,6 @@ function KpiCard({ kpi, count, total, active, onPick, note }) {
 }
 
 const FOLLOW_STATES = ['اليوم', 'قادم', 'متأخر'];
-const DIRECTIONS = ['شمالية', 'جنوبية', 'شرقية', 'غربية', 'شمالية شرقية', 'وسطى'];
 const PRICES = ['أقل من 4M', 'بين 4-10M', 'أعلى من 10M'];
 // فلاتر جدول عملائي: كل مفتاح كيف بينقرا من الطلب
 const FILTER_VALUE = {
@@ -222,6 +222,7 @@ const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).m
   .sort((a, b) => String(a.label).localeCompare(String(b.label), 'ar'));
 
 function ClientFilters({ rows, value, onChange, onClear, limited }) {
+  const directions = useDirections();
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
@@ -232,7 +233,7 @@ function ClientFilters({ rows, value, onChange, onClear, limited }) {
         <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
         <Select label="درجة الاهتمام" {...field('update_status')} options={opts(UPDATE_STATUSES)} />
         <Select label="نوع العقار" {...field('property_type')} options={uniq(rows, r => r.lead?.property_type, 'name')} />
-        <Select label="الاتجاه" {...field('direction')} options={opts(DIRECTIONS)} />
+        <Select label="الاتجاه" {...field('direction')} options={directions} />
         <Select label="السعر" {...field('price')} options={PRICES.map(v => ({ value: v, label: ltrNums(v) }))} />
         <Select label="حالة الطلب" {...field('request_status')} options={[{ value: 'مفتوح', label: 'طلب مفتوح' }, { value: 'مغلق', label: 'طلب مغلق' }]} />
       </div>
