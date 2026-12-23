@@ -15,10 +15,10 @@ import {
   Table, Tr, Td, CountBox, BoxSection, BreakdownPanel, FilterPanel,
   InlineSelect,
 } from '../../components/ui';
-import { RichText } from '../../components/ui/RichText';
+import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
 const RichTextEditor = lazy(() => import('../../components/ui/RichTextEditor'));
-import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Image as ImageIcon, UploadCloud, ExternalLink } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Image as ImageIcon, UploadCloud, ExternalLink, Star } from 'lucide-react';
 
 const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red', 'قيد المراجعة': 'purple' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
@@ -166,6 +166,7 @@ export default function PropertiesPage() {
         'العمولة ضمن سعر البيع': yesNo(p.commission_included) || '—',
         'رقم الترخيص':    p.license_number || '—',
         'عرض الشارع':     Number(p.street_width) || '—',
+        'التقييم العام (من 5)': isEmpty(p.rating_overall) ? '—' : Number(p.rating_overall),
         'الحالة':         p.status,
         'السعر المعروض':  p.listed_price,
         'المساحة':        formatArea(p),
@@ -435,7 +436,8 @@ const FORM_DEFAULTS = {
   rooms_count: 0, bathrooms_count: 0, halls_count: 0, floors_count: 0,
   building_age: 0, is_furnished: false, has_pool: false, has_garden: false,
   has_elevator: false, parking: 'غير متوفر',
-  description: '', features: '', components: '',
+  description: '', features: '',
+  rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد', marketing_status: 'جديد',
   photos_url: '', video_url: '', commission_rate: 0,
@@ -487,6 +489,57 @@ const badInt    = (v) => !isEmpty(v) && (!Number.isInteger(Number(v)) || Number(
 const tooLong   = (v, n) => String(v ?? '').length > n;
 const outOf     = (v, min, max) => !isEmpty(v) && (isNaN(Number(v)) || Number(v) < min || Number(v) > max);
 
+// تقييم العقار من 5 — العام معدّل المعبّى منهم (السيرفر بيحسبه بنفس الطريقة وبيحفظه)
+const RATINGS = [['rating_location', 'تقييم الموقع'], ['rating_specs', 'تقييم المواصفات'], ['rating_price', 'تقييم السعر']];
+const overallRating = (f) => {
+  const filled = RATINGS.map(([k]) => f[k]).filter(v => !isEmpty(v) && !isNaN(Number(v))).map(Number);
+  return filled.length ? Math.round(filled.reduce((a, b) => a + b, 0) / filled.length * 10) / 10 : null;
+};
+const Rating = ({ value }) => (isEmpty(value)
+  ? <span className="text-sm text-gray-500">—</span>
+  : <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-300"><Star size={14} fill="currentColor" /> {Number(value)} من 5</span>);
+
+// المميزات: كل ميزة بسطر لحالها. بتنحفظ كقائمة HTML بنفس الحقل، فالعرض والنشر بيضلوا شغالين عليها
+const FEATURES_MIN = 3, FEATURES_MAX = 5;
+const parseFeatures = (value) => {
+  if (!value) return [];
+  const doc = new DOMParser().parseFromString(toHtml(value), 'text/html');
+  const blocks = [...doc.querySelectorAll('li, p, h2, h3')].filter(el => !el.querySelector('li, p'));
+  return (blocks.length ? blocks.map(el => el.textContent) : [doc.body.textContent]).map(t => t.trim()).filter(Boolean);
+};
+const buildFeatures = (rows) => {
+  const items = rows.map(r => r.trim()).filter(Boolean);
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return items.length ? `<ul>${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+};
+
+function FeatureList({ value, onChange }) {
+  const [rows, setRows] = useState(() => {
+    const items = parseFeatures(value);
+    return [...items, ...Array(Math.max(0, FEATURES_MIN - items.length)).fill('')];
+  });
+  const update = (next) => { setRows(next); onChange(buildFeatures(next)); };
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-bold text-gray-200">مميزات العقار <span className="text-xs font-normal text-gray-500">(من {FEATURES_MIN} إلى {FEATURES_MAX} ميزات)</span></p>
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <span className="w-6 text-center text-xs font-bold text-gray-500">{i + 1}</span>
+          <input value={row} maxLength={150} placeholder="اكتب ميزة وحدة" aria-label={`الميزة ${i + 1}`}
+            onChange={e => update(rows.map((r, x) => (x === i ? e.target.value : r)))}
+            className="flex-1 min-w-0 h-[42px] bg-gray-800 border border-gray-700 rounded-lg px-3 text-sm text-gray-100 outline-none focus:border-blue-500" />
+          <button type="button" title="حذف الميزة" aria-label={`حذف الميزة ${i + 1}`}
+            onClick={() => update(rows.length > FEATURES_MIN ? rows.filter((_, x) => x !== i) : rows.map((r, x) => (x === i ? '' : r)))}
+            className="p-2 text-gray-500 hover:text-red-400"><X size={15} /></button>
+        </div>
+      ))}
+      {rows.length < FEATURES_MAX && (
+        <Btn size="sm" variant="outline" onClick={() => setRows([...rows, ''])}><Plus size={14} /> إضافة ميزة</Btn>
+      )}
+    </div>
+  );
+}
+
 const TAB_RULES = {
   basic: (f) => ({
     name:             !String(f.name || '').trim() && 'اختار اسم العقار',
@@ -518,7 +571,7 @@ const TAB_RULES = {
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
-  media: () => ({}), // نصوص حرة، بدون فحص
+  media: (f) => Object.fromEntries(RATINGS.map(([k]) => [k, outOf(f[k], 0, 5) && 'التقييم من 0 إلى 5'])),
   marketing: (f) => ({
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
@@ -1006,11 +1059,25 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
 
       {/* Tab: المميزات */}
       {tab === 'media' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-gray-200">تقييم العقار <span className="text-xs font-normal text-gray-500">(من 0 إلى 5)</span></p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-start">
+              {RATINGS.map(([key, label]) => (
+                <Input key={key} type="number" min="0" max="5" step="0.5" placeholder="من 5" label={label} error={errors[key]}
+                  value={form[key] ?? ''} onChange={e => set(key, e.target.value)} />
+              ))}
+              <div className="space-y-1">
+                <p className="block text-xs font-semibold text-gray-400">التقييم العام</p>
+                <div className="h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 flex items-center" title="معدّل التقييمات المعبّاية">
+                  <Rating value={overallRating(form)} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <FeatureList value={form.features} onChange={v => set('features', v)} />
           <Suspense fallback={<Loading />}>
             <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
-            <RichTextEditor label="مميزات العقار" value={form.features    || ''} onChange={v => set('features',    v)} minHeight={110} />
-            <RichTextEditor label="مكونات العقار" value={form.components  || ''} onChange={v => set('components',  v)} minHeight={110} />
           </Suspense>
         </div>
       )}
@@ -1425,8 +1492,17 @@ function PropertyDetail({ id, onClose, nav }) {
         </div>
       </div>
 
+      {/* ─── التقييم ─── */}
+      {!isEmpty(p.rating_overall) && (
+        <div className="mt-4">
+          <SectionTitle>تقييم العقار</SectionTitle>
+          {RATINGS.map(([key, label]) => <InfoRow key={key} label={label} value={isEmpty(p[key]) ? null : `${Number(p[key])} من 5`} />)}
+          <InfoRow label="التقييم العام" value={<Rating value={p.rating_overall} />} />
+        </div>
+      )}
+
       {/* ─── الوصف والمميزات ─── */}
-      {(p.description || p.features || p.components) && (
+      {(p.description || p.features) && (
         <div className="mt-4 space-y-3">
           {p.description && (
             <div>
@@ -1438,12 +1514,6 @@ function PropertyDetail({ id, onClose, nav }) {
             <div>
               <SectionTitle>المميزات</SectionTitle>
               <RichText html={p.features} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
-            </div>
-          )}
-          {p.components && (
-            <div>
-              <SectionTitle>المكونات</SectionTitle>
-              <RichText html={p.components} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
             </div>
           )}
         </div>
