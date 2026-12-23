@@ -958,9 +958,12 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
                 <FileText size={14}/> حفظ كمسودة
               </Btn>
             )}
-            <Btn onClick={handleSave} loading={loading} disabled={savingDraft} className="flex-1 sm:flex-none justify-center">
-              💾 {editing ? 'حفظ التعديلات' : 'إضافة العقار'}
-            </Btn>
+            {/* بالإضافة: زر الحفظ بآخر تاب بس. بالتعديل: ظاهر دايماً */}
+            {(editing || tabIdx === TAB_KEYS.length - 1) && (
+              <Btn onClick={handleSave} loading={loading} disabled={savingDraft} className="flex-1 sm:flex-none justify-center">
+                💾 {editing ? 'حفظ التعديلات' : 'إضافة العقار'}
+              </Btn>
+            )}
             <Btn variant="outline" onClick={handleClose}>إلغاء</Btn>
           </div>
         </div>
