@@ -534,6 +534,11 @@ const SIGN_STATUSES  = ['توجد لوحة مكانة', 'توجد لوحة وس�
 const PLATFORM_FLAGS = [['published_site', 'النشر على الموقع'], ['published_aqar', 'النشر على منصة عقار'], ['published_bayut', 'النشر على منصة بيوت']];
 const CONTENT_LINKS  = [['designs_url', 'رابط محتوى التصاميم'], ['photos_url', 'رابط محتوى التصوير'], ['brochure_url', 'رابط محتوى البروشور']];
 
+// نسبة عمولة مكانة — نفس الشرط بالسيرفر (PropertyController::requireBasicInfo). القيمة المحفوظة بترجع "40.00"
+const COMMISSION_RATES = [40, 50, 60, 70, 80, 90, 100];
+const commissionOptions = COMMISSION_RATES.map(v => ({ value: String(v), label: `${v}%` }));
+const commissionValue = (v) => (Number(v) > 0 ? String(Number(v)) : '');
+
 // كل حقول "معلومات العقار" إجبارية بالإضافة والتعديل (نفس القائمة بالسيرفر: PropertyController::BASIC_REQUIRED)
 const BASIC_REQUIRED = {
   name: 'اسم العقار', property_type_id: 'نوع العقار', total_area_text: 'المساحة', city_id: 'المدينة', neighborhood_id: 'الحي',
@@ -543,7 +548,7 @@ const BASIC_REQUIRED = {
   trial_publish_date: 'تاريخ النشر التجريبي', status: 'الحالة',
 };
 const missingBasic = (f) => Object.fromEntries(Object.entries(BASIC_REQUIRED)
-  .filter(([k]) => !String(f[k] ?? '').trim() || (['net_price', 'listed_price'].includes(k) && Number(f[k]) === 0))
+  .filter(([k]) => !String(f[k] ?? '').trim() || (['net_price', 'listed_price', 'commission_rate'].includes(k) && Number(f[k]) === 0))
   .map(([k, label]) => [k, `${label}: حقل مطلوب`]));
 
 const TAB_RULES = {
@@ -553,7 +558,7 @@ const TAB_RULES = {
     map_url:      !isEmpty(f.map_url) && !isUrl(f.map_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
-    commission_rate: outOf(f.commission_rate, 0, 100) && 'العمولة لازم تكون بين 0 و 100',
+    commission_rate: !isEmpty(f.commission_rate) && !COMMISSION_RATES.includes(Number(f.commission_rate)) && 'اختار النسبة من القائمة',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
@@ -890,7 +895,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <UrlField error={errors.map_url} label="رابط موقع العقار *" value={form.map_url} onChange={e => set('map_url', e.target.value)} />
           <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
-          <Input error={errors.commission_rate}  label="عمولة مكانة (%) *"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
+          <Select error={errors.commission_rate} label="عمولة مكانة (%) *" value={commissionValue(form.commission_rate)} onChange={e => set('commission_rate', e.target.value)} options={commissionOptions} />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
           <Select error={errors.status} label="الحالة *"         value={form.status} onChange={e => set('status', e.target.value)}
             options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
@@ -995,7 +1000,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
               options={['مالك','وكيل','وسيط','مطور'].map(v => ({ value: v, label: v }))} />
             <Select label="نوع التسويق" value={form.marketing_agreement || ''} onChange={e => set('marketing_agreement', e.target.value)}
               options={['عقد وساطة','اتفاق مرن'].map(v => ({ value: v, label: v }))} />
-            <Input error={errors.commission_rate} label="نسبة عمولة مكانة (%)" value={form.commission_rate} onChange={e => set('commission_rate', e.target.value)} type="number" />
+            <Select error={errors.commission_rate} label="نسبة عمولة مكانة (%) *" value={commissionValue(form.commission_rate)} onChange={e => set('commission_rate', e.target.value)} options={commissionOptions} />
             <Input error={errors.deed_number} label="رقم السجل العقاري أو الصك" value={form.deed_number || ''} onChange={e => set('deed_number', e.target.value)} dir="ltr" />
             <Input error={errors.brokerage_contract_number} label="رقم عقد الوساطة" value={form.brokerage_contract_number || ''} onChange={e => set('brokerage_contract_number', e.target.value)} dir="ltr" />
             <Input type="date" label="تاريخ انتهاء عقد الوساطة" value={String(form.brokerage_contract_expiry || '').slice(0, 10)} onChange={e => set('brokerage_contract_expiry', e.target.value)} />
@@ -1483,7 +1488,7 @@ function PropertyDetail({ id, onClose, nav }) {
           <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
           <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
           <InfoRow label="سعر المتر"      value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
-          {p.commission_rate > 0 && <InfoRow label="عمولة مكانة" value={`${p.commission_rate}%`} />}
+          {p.commission_rate > 0 && <InfoRow label="عمولة مكانة" value={`${Number(p.commission_rate)}%`} />}
           {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}
           {p.discount_amount > 0 && <InfoRow label="الخصم" value={`${fmt(p.discount_amount)} ريال`} />}
 
