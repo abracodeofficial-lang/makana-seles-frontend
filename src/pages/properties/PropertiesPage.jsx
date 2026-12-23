@@ -309,7 +309,8 @@ export default function PropertiesPage() {
               <div className="p-4">
                 <div className="flex items-start justify-between mb-2">
                   <div>
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      {prop.is_opportunity && <OpportunityBadge />}
                       <Badge label={prop.property_type?.name || '—'} color="blue" />
                       <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canWrite}
                         onChange={v => statusMut.mutateAsync({ id: prop.id, status: v })} />
@@ -522,6 +523,10 @@ const overallRating = (f) => {
   const filled = RATINGS.map(([k]) => f[k]).filter(v => !isEmpty(v) && !isNaN(Number(v))).map(Number);
   return filled.length ? Math.round(filled.reduce((a, b) => a + b, 0) / filled.length * 10) / 10 : null;
 };
+// تقييم عام 4.3 وأعلى = فرصة تلقائياً (نفس الرقم بالسيرفر: Property::OPPORTUNITY_RATING)
+const OPPORTUNITY_RATING = 4.3;
+const autoOpportunity = (f) => (overallRating(f) ?? 0) >= OPPORTUNITY_RATING;
+const OpportunityBadge = () => <Badge color="amber" label={<span className="inline-flex items-center gap-1"><Star size={11} fill="currentColor" /> فرصة</span>} />;
 const Rating = ({ value }) => (isEmpty(value)
   ? <span className="text-sm text-gray-500">—</span>
   : <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-300"><Star size={14} fill="currentColor" /> {Number(value)} من 5</span>);
@@ -731,6 +736,13 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     setErrors(e => (e[k] ? { ...e, [k]: undefined } : e));
   };
   const [errors, setErrors] = useState({});
+
+  // لما التقييم يوصل حد الفرصة بيصير "نعم"، ولما ينزل عنه بيرجع بدون اختيار
+  const setRating = (k, v) => {
+    set(k, v);
+    const was = autoOpportunity(form), now = autoOpportunity({ ...form, [k]: v });
+    if (was !== now) set('is_opportunity', now ? true : null);
+  };
 
   // بيفحص تاب (أو مجموعة تابات) وبيعرض الأخطاء تحت الحقول. بيرجّع أول تاب فيه غلط (أو null)
   const validateTabs = (tabs) => {
@@ -1191,7 +1203,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-start">
               {RATINGS.map(([key, label]) => (
                 <Input key={key} type="number" min="0" max="5" step="0.5" placeholder="من 5" label={label} error={errors[key]}
-                  value={form[key] ?? ''} onChange={e => set(key, e.target.value)} />
+                  value={form[key] ?? ''} onChange={e => setRating(key, e.target.value)} />
               ))}
               <div className="space-y-1">
                 <p className="block text-xs font-semibold text-gray-400">التقييم العام</p>
@@ -1202,7 +1214,14 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {boolSelect('is_opportunity', 'هل العقار يعتبر فرصة؟', 'نعم')}
+            {autoOpportunity(form) ? (
+              <div className="space-y-1">
+                <p className="block text-xs font-semibold text-gray-400">هل العقار يعتبر فرصة؟</p>
+                <div className="h-[42px] px-3 rounded-lg border border-amber-500/40 bg-amber-500/10 flex items-center gap-2 text-sm font-bold text-amber-300">
+                  نعم <span className="text-xs font-normal text-gray-500">تلقائي لأن التقييم {OPPORTUNITY_RATING} أو أعلى</span>
+                </div>
+              </div>
+            ) : boolSelect('is_opportunity', 'هل العقار يعتبر فرصة؟', 'نعم')}
           </div>
           <FeatureList value={form.features} onChange={v => set('features', v)} />
           <Suspense fallback={<Loading />}>
@@ -1534,7 +1553,7 @@ function PropertyDetail({ id, onClose, nav }) {
               <Badge label={val || 'جديد'} color={MEDIA_COLOR[val] || 'blue'} />
             </div>
           ))}
-          <InfoRow label="هل العقار فرصة" value={yesNo(p.is_opportunity) || null} />
+          <InfoRow label="هل العقار فرصة" value={p.is_opportunity ? <OpportunityBadge /> : yesNo(p.is_opportunity) || null} />
           <InfoRow label="ملائم لتركيب لوحة" value={yesNo(p.sign_suitable) || null} />
           <InfoRow label="اللوحة على العقار" value={p.sign_status} />
           {PLATFORM_FLAGS.map(([key, label]) => <InfoRow key={key} label={label} value={yesNo(p[key]) && (p[key] ? 'تم' : 'لا')} />)}
