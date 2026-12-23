@@ -1279,6 +1279,19 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 }
 
 // ── Property Detail ───────────────────────────────────────────
+const IMAGE_LABEL = { cover: 'الكفر', poster: 'البوستر' };
+
+// قسم بشاشة التفاصيل: عنوان واضح وحقول بعمودين (تنين بكل سطر بنفس ترتيب الفورم)
+function DetailSection({ title, top, children }) {
+  return (
+    <section className="mt-6">
+      <h3 className="text-sm font-bold text-blue-400 border-r-4 border-blue-400 pr-2.5 mb-2">{title}</h3>
+      {top}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">{children}</div>
+    </section>
+  );
+}
+
 const SectionTitle = ({ children }) => (
   <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 mt-4 first:mt-0">{children}</p>
 );
@@ -1441,157 +1454,148 @@ function PropertyDetail({ id, onClose, nav }) {
         <MediaBar photo={p.photo_status} design={p.design_status} video={p.video_status} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+      {/* نفس أقسام وترتيب فورم إضافة العقار */}
+      <DetailSection title="معلومات العقار">
+        <InfoRow label="اسم العقار"    value={p.name} />
+        <InfoRow label="نوع العقار"    value={p.property_type?.name} />
+        <InfoRow label="المساحة"       value={formatArea(p) ? `${formatArea(p)} م²` : null} />
+        <InfoRow label="المدينة"       value={p.city?.name} />
+        <InfoRow label="الحي"          value={p.neighborhood?.name} />
+        <InfoRow label="الاستخدام"     value={p.usage_type?.name} />
+        <InfoRow label="الكود"         value={p.trial_property_code} />
+        <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
+        <InfoRow label="فئة السعر"     value={p.price_category} />
+        <InfoRow label="فئة المواقع"   value={p.location_category} />
+        <InfoRow label="رقم القطعة"    value={p.plot_number} />
+        <InfoRow label="رقم المخطط"    value={p.plan_number} />
+        <InfoRow label="رابط موقع العقار" value={p.map_url && <LinkValue url={p.map_url} />} />
+        <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
+        <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
+        <InfoRow label="تاريخ النشر التجريبي" value={publishDate(p.trial_publish_date)} />
+        <InfoRow label="الحالة"        value={p.status} />
+      </DetailSection>
 
-        {/* ─── العمود الأيمن ─── */}
-        <div>
-          <SectionTitle>الموقع</SectionTitle>
-          <InfoRow label="المدينة"       value={p.city?.name} />
-          <InfoRow label="الحي"          value={p.neighborhood?.name} />
-          <InfoRow label="رقم المخطط"    value={p.plan_number} />
-          <InfoRow label="رقم القطعة"    value={p.plot_number} />
-          {p.street && <InfoRow label="الشارع" value={p.street} />}
-          <InfoRow label="عرض الشارع"    value={Number(p.street_width) ? `${Number(p.street_width)} م` : null} />
-          <InfoRow label="الاتجاه"       value={p.direction} />
-          <InfoRow label="الواجهة"       value={p.facade} />
-          {p.nearby_places && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
-          {p.map_url && <InfoRow label="رابط الموقع" value={<LinkValue url={p.map_url} />} />}
-
-          <SectionTitle>تفاصيل العقار</SectionTitle>
-          <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
-          <InfoRow label="فئة السعر"     value={p.price_category} />
-          <InfoRow label="فئة المواقع"   value={p.location_category} />
-          <InfoRow label="الكود التجريبي" value={p.trial_property_code} />
-          <InfoRow label="تاريخ النشر التجريبي" value={publishDate(p.trial_publish_date)} />
-          <InfoRow label="رقم الترخيص"   value={p.license_number} />
-          <InfoRow label="المساحة"       value={formatArea(p) ? `${formatArea(p)} م²` : null} />
-          <InfoRow label="الغرف"         value={p.rooms_count} />
-          <InfoRow label="الحمامات"      value={p.bathrooms_count} />
-          <InfoRow label="الصالات"       value={p.halls_count} />
-          <InfoRow label="الأدوار"       value={p.floors_count} />
-          <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
-          <InfoRow label="موقف سيارات"   value={p.parking} />
-          <InfoRow label="مفروش"         value={p.rooms_count !== null ? yn(p.is_furnished) : null} />
-          <InfoRow label="مسبح"          value={yn(p.has_pool)} />
-          <InfoRow label="حديقة"         value={yn(p.has_garden)} />
-          <InfoRow label="مصعد"          value={yn(p.has_elevator)} />
-
-          <SectionTitle>التجهيز الإعلامي</SectionTitle>
-          {[
-            ['التصوير', p.photo_status],
-            ['التصميم', p.design_status],
-            ['الفيديو',  p.video_status],
-          ].map(([label, val]) => (
-            <div key={label} className="flex items-center justify-between py-1 border-b border-gray-800 text-xs">
-              <span className="text-gray-500">{label}</span>
-              <Badge label={val || 'جديد'} color={MEDIA_COLOR[val] || 'blue'} />
-            </div>
-          ))}
-          <InfoRow label="هل العقار فرصة" value={p.is_opportunity ? <OpportunityBadge /> : yesNo(p.is_opportunity) || null} />
-          <InfoRow label="ملائم لتركيب لوحة" value={yesNo(p.sign_suitable) || null} />
-          <InfoRow label="اللوحة على العقار" value={p.sign_status} />
-          {PLATFORM_FLAGS.map(([key, label]) => <InfoRow key={key} label={label} value={yesNo(p[key]) && (p[key] ? 'تم' : 'لا')} />)}
-          {[...CONTENT_LINKS, ['tiktok_url', 'رابط فيديو التيك توك']].map(([key, label]) => p[key] && <InfoRow key={key} label={label} value={<LinkValue url={p[key]} />} />)}
-        </div>
-
-        {/* ─── العمود الأيسر ─── */}
-        <div>
-          <SectionTitle>{seesOwners ? 'المالك' : 'حالة العقار'}</SectionTitle>
-          {!seesOwners ? null : !p.owner ? (
-            <p className="bg-gray-800 rounded-xl p-3 mb-3 text-sm text-gray-500">لم يُحدَّد مالك لهذا العقار</p>
-          ) : (
-          <div className="bg-gray-800 rounded-xl p-3 mb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Avatar name={p.owner?.name || ''} size="md" />
-                <div>
-                  <p className="font-bold text-gray-100 text-sm">{p.owner?.name}</p>
-                  <p className="text-xs text-gray-500 font-mono">{p.owner?.owner_code}</p>
-                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
-                    <Phone size={10}/> <PhoneText value={p.owner?.phone} />
-                  </p>
-                  {p.owner?.whatsapp && p.owner.whatsapp !== p.owner.phone && (
-                    <p className="text-xs text-green-400 flex items-center gap-1">
-                      <MessageCircle size={10}/> <PhoneText value={p.owner.whatsapp} />
-                    </p>
-                  )}
-                </div>
-              </div>
-              {p.owner?.phone && (
-                <a
-                  href={`https://wa.me/${waPhone(p.owner.phone)}?text=${waMsg}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-2 py-1.5 rounded-lg transition-colors"
-                >
-                  <MessageCircle size={11}/> واتساب
-                </a>
+      <DetailSection title={seesOwners ? 'معلومات المالك' : 'بيانات التسويق والعقد'} top={
+        !seesOwners ? null : !p.owner ? (
+        <p className="bg-gray-800 rounded-xl p-3 mb-3 text-sm text-gray-500">لم يُحدَّد مالك لهذا العقار</p>
+      ) : (
+      <div className="bg-gray-800 rounded-xl p-3 mb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Avatar name={p.owner?.name || ''} size="md" />
+            <div>
+              <p className="font-bold text-gray-100 text-sm">{p.owner?.name}</p>
+              <p className="text-xs text-gray-500 font-mono">{p.owner?.owner_code}</p>
+              <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
+                <Phone size={10}/> <PhoneText value={p.owner?.phone} />
+              </p>
+              {p.owner?.whatsapp && p.owner.whatsapp !== p.owner.phone && (
+                <p className="text-xs text-green-400 flex items-center gap-1">
+                  <MessageCircle size={10}/> <PhoneText value={p.owner.whatsapp} />
+                </p>
               )}
             </div>
           </div>
+          {p.owner?.phone && (
+            <a
+              href={`https://wa.me/${waPhone(p.owner.phone)}?text=${waMsg}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-2 py-1.5 rounded-lg transition-colors"
+            >
+              <MessageCircle size={11}/> واتساب
+            </a>
           )}
-          <InfoRow label="الصفة"          value={p.advertiser_role} />
-          <InfoRow label="نوع التسويق"    value={p.marketing_agreement} />
-          <InfoRow label="رقم السجل العقاري أو الصك" value={p.deed_number} />
-          <InfoRow label="رقم عقد الوساطة" value={p.brokerage_contract_number} />
-          <InfoRow label="انتهاء عقد الوساطة" value={p.brokerage_contract_expiry?.slice(0, 10)} />
-          {p.ad_license_url && <InfoRow label="رابط الترخيص الإعلاني" value={<LinkValue url={p.ad_license_url} />} />}
-          <InfoRow label="انتهاء الترخيص الإعلاني" value={p.ad_license_expiry?.slice(0, 10)} />
-          <InfoRow label="العمولة ضمن سعر البيع" value={yesNo(p.commission_included) || null} />
-          <InfoRow label="حالة الرهن"     value={p.mortgage_status} />
-          {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
-          <InfoRow label="حالة التأجير"   value={p.rental_status} />
-          {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
-          {p.tenants_count > 0 && <InfoRow label="عدد المستأجرين" value={p.tenants_count} />}
-          {p.contract_end_date  && <InfoRow label="نهاية العقد"   value={p.contract_end_date} />}
-
-          <SectionTitle>المعلومات المالية</SectionTitle>
-          <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
-          <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
-          <InfoRow label="سعر المتر"      value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
-          {p.commission_rate > 0 && <InfoRow label="عمولة مكانة" value={`${Number(p.commission_rate)}%`} />}
-          {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}
-          {p.discount_amount > 0 && <InfoRow label="الخصم" value={`${fmt(p.discount_amount)} ريال`} />}
-
-          {p.assignedEmployee && (
-            <>
-              <SectionTitle>الموظف المسؤول</SectionTitle>
-              <InfoRow label="الاسم"  value={shortName(p.assignedEmployee.full_name)} />
-              <InfoRow label="الهاتف" value={<PhoneText value={p.assignedEmployee.phone} />} />
-            </>
-          )}
-
-          <SectionTitle>أُنشئ بواسطة</SectionTitle>
-          <InfoRow label="الموظف" value={shortName(p.createdBy?.full_name)} />
         </div>
       </div>
+      )
+      }>
+        <InfoRow label="الصفة"          value={p.advertiser_role} />
+        <InfoRow label="نوع التسويق"    value={p.marketing_agreement} />
+        <InfoRow label="نسبة عمولة مكانة" value={p.commission_rate > 0 ? `${Number(p.commission_rate)}%` : null} />
+        <InfoRow label="رقم السجل العقاري أو الصك" value={p.deed_number} />
+        <InfoRow label="رقم عقد الوساطة" value={p.brokerage_contract_number} />
+        <InfoRow label="تاريخ انتهاء عقد الوساطة" value={p.brokerage_contract_expiry?.slice(0, 10)} />
+        <InfoRow label="رابط الترخيص الإعلاني" value={p.ad_license_url && <LinkValue url={p.ad_license_url} />} />
+        <InfoRow label="تاريخ انتهاء الترخيص الإعلاني" value={p.ad_license_expiry?.slice(0, 10)} />
+        <InfoRow label="العمولة ضمن سعر البيع" value={yesNo(p.commission_included) || null} />
+        <InfoRow label="ملائم لتركيب لوحة" value={yesNo(p.sign_suitable) || null} />
+        <InfoRow label="اللوحة على العقار" value={p.sign_status} />
+        <InfoRow label="حالة الرهن"     value={p.mortgage_status} />
+        {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
+      </DetailSection>
 
-      {/* ─── التقييم ─── */}
-      {!isEmpty(p.rating_overall) && (
-        <div className="mt-4">
-          <SectionTitle>تقييم العقار</SectionTitle>
-          {RATINGS.map(([key, label]) => <InfoRow key={key} label={label} value={isEmpty(p[key]) ? null : `${Number(p[key])} من 5`} />)}
-          <InfoRow label="التقييم العام" value={<Rating value={p.rating_overall} />} />
+      <DetailSection title="التفاصيل">
+        <InfoRow label="عدد الغرف"     value={p.rooms_count} />
+        <InfoRow label="عدد الحمامات"  value={p.bathrooms_count} />
+        <InfoRow label="عدد الصالات"   value={p.halls_count} />
+        <InfoRow label="عدد الأدوار"   value={p.floors_count} />
+        <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
+        <InfoRow label="موقف سيارات"   value={p.parking} />
+        <InfoRow label="مفروش"         value={p.rooms_count !== null ? yn(p.is_furnished) : null} />
+        <InfoRow label="مسبح"          value={yn(p.has_pool)} />
+        <InfoRow label="حديقة"         value={yn(p.has_garden)} />
+        <InfoRow label="مصعد"          value={yn(p.has_elevator)} />
+        <InfoRow label="حالة التأجير"  value={p.rental_status} />
+        {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
+        <InfoRow label="عرض الشارع"    value={Number(p.street_width) ? `${Number(p.street_width)} م` : null} />
+        <InfoRow label="الاتجاه"       value={p.direction} />
+        <InfoRow label="واجهة العقار"  value={p.facade} />
+        {!isEmpty(p.latitude) && !isEmpty(p.longitude) && <InfoRow label="الإحداثيات" value={<span dir="ltr">{Number(p.latitude)}, {Number(p.longitude)}</span>} />}
+      </DetailSection>
+      {p.description && (
+        <div className="mt-3">
+          <p className="text-xs text-gray-500 mb-1.5">وصف العقار</p>
+          <RichText html={p.description} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
         </div>
       )}
 
-      {/* ─── الوصف والمميزات ─── */}
-      {(p.description || p.features) && (
-        <div className="mt-4 space-y-3">
-          {p.description && (
-            <div>
-              <SectionTitle>الوصف</SectionTitle>
-              <RichText html={p.description} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
-            </div>
-          )}
-          {p.features && (
-            <div>
-              <SectionTitle>المميزات</SectionTitle>
-              <RichText html={p.features} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
-            </div>
-          )}
+      <DetailSection title="المميزات">
+        {RATINGS.map(([key, label]) => <InfoRow key={key} label={label} value={isEmpty(p[key]) ? null : `${Number(p[key])} من 5`} />)}
+        <InfoRow label="التقييم العام" value={isEmpty(p.rating_overall) ? null : <Rating value={p.rating_overall} />} />
+        <InfoRow label="هل العقار يعتبر فرصة؟" value={p.is_opportunity ? <OpportunityBadge /> : yesNo(p.is_opportunity) || null} />
+      </DetailSection>
+      {p.features && (
+        <div className="mt-3">
+          <p className="text-xs text-gray-500 mb-1.5">ميزات العقار</p>
+          <RichText html={p.features} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
         </div>
       )}
+
+      <DetailSection title="التسويق">
+        {[['حالة التصوير', p.photo_status], ['حالة التصميم', p.design_status], ['حالة الفيديو', p.video_status]].map(([label, val]) => (
+          <InfoRow key={label} label={label} value={<Badge label={val || 'جديد'} color={MEDIA_COLOR[val] || 'blue'} />} />
+        ))}
+        {PLATFORM_FLAGS.map(([key, label]) => <InfoRow key={key} label={label} value={yesNo(p[key]) ? (p[key] ? 'تم' : 'لا') : null} />)}
+        {CONTENT_LINKS.map(([key, label]) => <InfoRow key={key} label={label} value={p[key] && <LinkValue url={p[key]} />} />)}
+      </DetailSection>
+      {p.images?.length > 0 && (
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-3">
+          {p.images.map(img => (
+            <a key={img.id} href={img.url} target="_blank" rel="noopener noreferrer" className="block">
+              <img src={img.url} alt="" loading="lazy" className="w-full h-24 object-cover rounded-lg" />
+              {IMAGE_LABEL[img.kind] && <p className="text-xs text-gray-500 text-center mt-1">{IMAGE_LABEL[img.kind]}</p>}
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3"><InfoRow label="رابط فيديو التيك توك" value={p.tiktok_url && <LinkValue url={p.tiktok_url} />} /></div>
+
+      {/* بيانات مش موجودة بالفورم */}
+      <DetailSection title="معلومات إضافية">
+        <InfoRow label="سعر المتر"     value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
+        <InfoRow label="أضافه"         value={shortName(p.created_by?.full_name) || null} />
+        {p.license_number && <InfoRow label="رقم الترخيص" value={p.license_number} />}
+        {p.street && <InfoRow label="الشارع" value={p.street} />}
+        {p.nearby_places && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
+        {p.tenants_count > 0 && <InfoRow label="عدد المستأجرين" value={p.tenants_count} />}
+        {p.contract_end_date && <InfoRow label="نهاية عقد الإيجار" value={p.contract_end_date} />}
+        {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}
+        {p.discount_amount > 0 && <InfoRow label="الخصم" value={`${fmt(p.discount_amount)} ريال`} />}
+        {p.assigned_employee && <InfoRow label="الموظف المسؤول" value={shortName(p.assigned_employee.full_name)} />}
+        {p.assigned_employee?.phone && <InfoRow label="جوال الموظف المسؤول" value={<PhoneText value={p.assigned_employee.phone} />} />}
+      </DetailSection>
 
       {/* ─── المستندات ─── */}
       {[
