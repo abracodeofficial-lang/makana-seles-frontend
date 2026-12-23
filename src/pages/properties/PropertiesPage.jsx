@@ -1,3 +1,4 @@
+import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
@@ -64,15 +65,10 @@ function MediaBar({ photo, design, video }) {
   );
 }
 
-// فئات السعر (نفس تقسيم المهتمين)
-const PRICE_RANGES = [
-  { value: 'lt4',   label: 'أقل من 4M' },
-  { value: '4to10', label: 'بين 4M-10M' },
-  { value: 'gt10',  label: 'أعلى من 10M' },
-];
 const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع', 'قيد المراجعة'];
 
 export default function PropertiesPage() {
+  const priceCategories = usePriceCategories();
   const qc = useQueryClient();
   const [filters, setFilters]       = useState({});
   const [showForm, setShowForm]     = useState(false);
@@ -251,7 +247,7 @@ export default function PropertiesPage() {
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
               options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
             <Select label="سعر العقار" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)}
-              options={PRICE_RANGES} />
+              options={priceCategories} />
             <Input label="بحث بالكود" placeholder="مثال: RE-2026-001" value={filters.code || ''}
               onChange={e => setF('code', e.target.value)} />
           </div>
@@ -545,7 +541,6 @@ const TAB_RULES = {
     plan_number:  tooLong(f.plan_number, 50) && 'رقم المخطط طويل (50 حرف كحد أقصى)',
     plot_number:  tooLong(f.plot_number, 50) && 'رقم القطعة طويل (50 حرف كحد أقصى)',
     map_url:      !isEmpty(f.map_url) && !isUrl(f.map_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
-    location_category: tooLong(f.location_category, 100) && 'فئة الموقع طويلة (100 حرف كحد أقصى)',
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
     commission_rate: outOf(f.commission_rate, 0, 100) && 'العمولة لازم تكون بين 0 و 100',
@@ -590,8 +585,6 @@ const tabErrors = (tab, form) =>
 // نعم / لا / لسا ما تحدد
 const yesNo = (v) => (v === null || v === undefined || v === '' ? '' : v ? 'نعم' : 'لا');
 
-// فئة السعر — اختيار باليد (نفس القائمة بالسيرفر: Property::PRICE_CATEGORIES)
-const PRICE_CATEGORIES = ['أقل من مليون', 'من مليون إلى 2 مليون', 'من 2 إلى 3 مليون', 'من 3 إلى 4 مليون', 'من 4 إلى 5 مليون', 'من 5 إلى 10 مليون', 'أكثر من 10 مليون'];
 
 // اسم العقار بيتركّب من النوع: "أدوار للبيع"، "فلة للبيع"
 const saleName = (type) => (type ? `${type} للبيع` : '');
@@ -673,6 +666,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
 
   // تحميل المدن
   const directions = useDirections(form.direction);
+  const locationCategories = useDirections(form.location_category);
+  const priceCategories = usePriceCategories();
   const { data: citiesData } = useQuery({
     queryKey: ['lookup-cities'],
     queryFn: () => lookupApi.cities().then(r => r.data),
@@ -877,8 +872,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <Select label="فئة العقارات"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
           <Select label="فئة السعر" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
-            options={PRICE_CATEGORIES.map(v => ({ value: v, label: v }))} />
-          <Input error={errors.location_category} label="فئة المواقع" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} />
+            options={priceCategories.map(p => ({ value: p.label, label: p.label }))} />
+          <Select label="فئة المواقع" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} options={locationCategories} />
           <Input error={errors.plot_number} label="رقم القطعة" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
           <Input error={errors.plan_number} label="رقم المخطط" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
           <UrlField error={errors.map_url} label="رابط موقع العقار" value={form.map_url} onChange={e => set('map_url', e.target.value)} />

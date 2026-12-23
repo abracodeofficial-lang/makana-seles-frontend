@@ -210,6 +210,7 @@ export const permissionsApi = {
 export const lookupApi = {
   cities:              ()        => client.get('/lookup/cities'),
   directions:          ()        => client.get('/lookup/directions'),
+  priceCategories:     ()        => client.get('/lookup/price-categories'),
   neighborhoods:       (city_id) => client.get('/lookup/neighborhoods', { params: { city_id } }),
   hr:                  ()        => client.get('/lookup/hr'),
   leaveTypes:          ()        => client.get('/lookups/leave-types'),

@@ -1,3 +1,4 @@
+import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
 import { useOpenParam } from '../../lib/useOpenParam';
 import { shortName } from '../../lib/shortName';
@@ -8,7 +9,7 @@ import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
 import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
-import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, CLASS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES, ltrNums } from './LeadsPage';
+import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, CLASS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
 // الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
@@ -205,7 +206,6 @@ function KpiCard({ kpi, count, total, active, onPick, note }) {
 }
 
 const FOLLOW_STATES = ['اليوم', 'قادم', 'متأخر'];
-const PRICES = ['أقل من 4M', 'بين 4-10M', 'أعلى من 10M'];
 // فلاتر جدول عملائي: كل مفتاح كيف بينقرا من الطلب
 const FILTER_VALUE = {
   operation: r => r.operation_employee?.id, specialist: r => r.broker_employee?.id,
@@ -223,6 +223,7 @@ const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).m
 
 function ClientFilters({ rows, value, onChange, onClear, limited }) {
   const directions = useDirections();
+  const prices = usePriceCategories();
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
@@ -234,7 +235,7 @@ function ClientFilters({ rows, value, onChange, onClear, limited }) {
         <Select label="درجة الاهتمام" {...field('update_status')} options={opts(UPDATE_STATUSES)} />
         <Select label="نوع العقار" {...field('property_type')} options={uniq(rows, r => r.lead?.property_type, 'name')} />
         <Select label="الاتجاه" {...field('direction')} options={directions} />
-        <Select label="السعر" {...field('price')} options={PRICES.map(v => ({ value: v, label: ltrNums(v) }))} />
+        <Select label="السعر" {...field('price')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
         <Select label="حالة الطلب" {...field('request_status')} options={[{ value: 'مفتوح', label: 'طلب مفتوح' }, { value: 'مغلق', label: 'طلب مغلق' }]} />
       </div>
     </FilterPanel>
