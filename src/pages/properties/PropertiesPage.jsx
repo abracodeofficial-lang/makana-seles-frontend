@@ -10,9 +10,9 @@ import * as XLSX from 'xlsx';
 import { propertiesApi, ownersApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
-  PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, StatCard, Card, Modal, Input, Select,
+  PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, Card, Modal, Input, Select,
   Textarea, Loading, ErrorMsg, InfoRow, Avatar,
-  Table, Tr, Td, CountBox, BoxSection, BreakdownPanel, FilterPanel,
+  Table, Tr, Td, CountBars, BreakdownPanel, FilterPanel,
   InlineSelect,
 } from '../../components/ui';
 import { RichText, toHtml } from '../../components/ui/RichText';
@@ -221,31 +221,23 @@ export default function PropertiesPage() {
           </div>
         </div>
 
-        {/* ② العدادات */}
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <StatCard label="العقارات الجاري تسويقها" value={stats.marketing} icon={<TrendingUp size={18}/>} color="purple" />
-            <StatCard label="إجمالي العقارات"          value={stats.total}     icon={<Building2 size={18}/>}  color="blue" />
-            <StatCard label="المتاحة"                  value={stats.available} icon={<CheckCircle size={18}/>} color="green" />
+        {/* ② العدادات — كل رقم بالداش بورد بيفلتر القائمة */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
+            <TrendingUp size={18} className="text-blue-400 shrink-0" />
+            <span className="text-sm font-bold text-gray-300">عدد العقارات الجاري تسويقها</span>
+            <span className="text-2xl font-black tabular-nums text-blue-400">{stats.marketing ?? '—'}</span>
+            <span className="text-xs text-gray-500">من أصل {stats.total ?? '—'} عقار</span>
           </div>
-
-          <BreakdownPanel title="توزيع العقارات" storageKey="properties-breakdown-open"
-            hint="الأعداد حسب نوع العقار والاتجاه — اضغط لعرضها"
+          <BreakdownPanel title="داش بورد العقارات" storageKey="properties-breakdown-open"
+            hint="نوع العقارات واتجاهاتها — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
-            <BoxSection plain icon={<Building2 size={13}/>} title="حسب النوع">
-              {byType.map(t => (
-                <CountBox key={t.id} label={t.label} count={t.count}
-                  color="amber" active={String(filters.property_type_id) === String(t.id)}
-                  onClick={() => toggleF('property_type_id', t.id)} />
-              ))}
-            </BoxSection>
-            <BoxSection plain icon={<Compass size={13}/>} title="حسب الاتجاه">
-              {byDirection.map(d => (
-                <CountBox key={d.label} label={d.label} count={d.count}
-                  color="teal" active={filters.direction === d.label}
-                  onClick={() => toggleF('direction', d.label)} />
-              ))}
-            </BoxSection>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-3">
+              <CountBars icon={<Building2 size={14}/>} title="نوع العقارات" items={byType}
+                isActive={t => String(filters.property_type_id) === String(t.id)} onPick={t => toggleF('property_type_id', t.id)} />
+              <CountBars icon={<Compass size={14}/>} title="اتجاهات العقارات" items={byDirection} emptyText="ما في اتجاهات معبّاية"
+                isActive={d => filters.direction === d.label} onPick={d => toggleF('direction', d.label)} />
+            </div>
           </BreakdownPanel>
         </div>
 
