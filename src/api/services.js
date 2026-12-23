@@ -53,6 +53,13 @@ export const propertiesApi = {
   deleteImage:    (id, imageId) => client.delete(`/properties/${id}/images/${imageId}`),
 };
 
+// ── مسودات العقارات
+export const propertyDraftsApi = {
+  list:   ()         => client.get('/property-drafts'),
+  save:   (id, data) => (id ? client.put(`/property-drafts/${id}`, { data }) : client.post('/property-drafts', { data })),
+  delete: (id)       => client.delete(`/property-drafts/${id}`),
+};
+
 // ── النشر
 export const publishingApi = {
   list:          (params)  => client.get('/publishing', { params }),

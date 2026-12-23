@@ -9,7 +9,7 @@ import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav'
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import useAuthStore from '../../store/authStore';
 import * as XLSX from 'xlsx';
-import { propertiesApi, ownersApi, lookupApi } from '../../api/services';
+import { propertiesApi, propertyDraftsApi, ownersApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, Card, Modal, Input, Select,
@@ -25,6 +25,10 @@ import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, Chev
 const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red', 'قيد المراجعة': 'purple' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
 const todayISO      = () => new Date().toISOString().slice(0, 10);
+
+// تاريخ النشر عمود نصي: القديم محفوظ 2026/11/25 والتقويم بيحفظ 2026-11-25
+const publishISO  = (v) => String(v || '').trim().replace(/\//g, '-');
+const publishDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(publishISO(v)); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
 
 // واجهة العقار: بتنحفظ كنص "شمالية، شرقية" (عقار زاوية = أكتر من واجهة)
 const FACADES = ['شمالية', 'جنوبية', 'شرقية', 'غربية'];
@@ -80,7 +84,26 @@ export default function PropertiesPage() {
   const [editing, setEditing]       = useState(null);
   const [exporting, setExporting]   = useState(false);
 
-  // حفظ مسودة الإضافة بين فتحات الـ popup
+  // المسودات المحفوظة بالسيرفر
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [draftId, setDraftId]       = useState(null);
+  const { data: drafts = [] } = useQuery({
+    queryKey: ['property-drafts'],
+    queryFn: () => propertyDraftsApi.list().then(r => r.data.data),
+    enabled: canWrite,
+    staleTime: 30_000,
+  });
+  const clearDraft = () => { setDraftForm(null); setDraftOwner(null); setDraftId(null); };
+  const openDraft = (d) => {
+    setDraftForm(draftToForm(d));
+    setDraftOwner(d.owner);
+    setDraftId(d.id);
+    setEditing(null);
+    setShowDrafts(false);
+    setShowForm(true);
+  };
+
+  // حفظ مؤقت لفورم الإضافة بين فتحات الـ popup
   const [draftForm, setDraftForm]   = useState(null);
   const [draftOwner, setDraftOwner] = useState(null);
 
@@ -143,7 +166,7 @@ export default function PropertiesPage() {
       const rows = records.map(p => ({
         'الكود':          p.property_code,
         'الكود التجريبي': p.trial_property_code || '—',
-        'تاريخ النشر التجريبي': p.trial_publish_date || '—',
+        'تاريخ النشر التجريبي': publishDate(p.trial_publish_date) || '—',
         'الاسم':          p.name,
         'نوع العقار':      p.property_type?.name || '—',
         ...(seesOwners && { 'المالك': p.owner?.name || '—' }),
@@ -187,9 +210,16 @@ export default function PropertiesPage() {
         title="إدارة العقارات"
         subtitle="عرض وإدارة جميع العقارات المسجلة"
         actions={canWrite && (
-          <Btn onClick={() => { setEditing(null); setShowForm(true); }}>
-            <Plus size={16}/> إضافة عقار جديد
-          </Btn>
+          <div className="flex flex-wrap gap-2">
+            {drafts.length > 0 && (
+              <Btn variant="outline" onClick={() => setShowDrafts(true)}>
+                <FileText size={16}/> المسودات ({drafts.length})
+              </Btn>
+            )}
+            <Btn onClick={() => { setEditing(null); setShowForm(true); }}>
+              <Plus size={16}/> إضافة عقار جديد
+            </Btn>
+          </div>
         )}
       />
 
@@ -402,8 +432,10 @@ export default function PropertiesPage() {
         draft={editing ? null : draftForm}
         draftOwner={editing ? null : draftOwner}
         onSaveDraft={(f, o) => { setDraftForm(f); setDraftOwner(o); }}
-        onClearDraft={() => { setDraftForm(null); setDraftOwner(null); }}
+        draftId={editing ? null : draftId}
+        onClearDraft={clearDraft}
       />
+      <DraftsModal open={showDrafts} onClose={() => setShowDrafts(false)} drafts={drafts} onOpen={openDraft} />
       {showDetail && <PropertyDetail id={showDetail} onClose={detail.close} nav={detail.nav} />}
 
     </div>
@@ -560,7 +592,7 @@ const TAB_RULES = {
     net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
     commission_rate: !isEmpty(f.commission_rate) && !COMMISSION_RATES.includes(Number(f.commission_rate)) && 'اختار النسبة من القائمة',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
-    trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
+    trial_publish_date: !isEmpty(f.trial_publish_date) && !/^\d{4}-\d{2}-\d{2}$/.test(publishISO(f.trial_publish_date)) && 'اختار التاريخ من التقويم',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
     ...missingBasic(f),
   }),
@@ -605,7 +637,53 @@ const yesNo = (v) => (v === null || v === undefined || v === '' ? '' : v ? 'نع
 // اسم العقار بيتركّب من النوع: "أدوار للبيع"، "فلة للبيع"
 const saleName = (type) => (type ? `${type} للبيع` : '');
 
-function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, onClearDraft }) {
+// المسودة بترجع من السيرفر بدون القيم الفاضية، فبنكمّلها من الفورم الفاضي. المالك المحذوف ما بينربط
+const draftToForm = (d) => ({
+  ...FORM_DEFAULTS,
+  ...Object.fromEntries(Object.entries(d.data).filter(([, v]) => v !== null)),
+  owner_id: d.owner?.id || '',
+});
+
+function DraftsModal({ open, onClose, drafts, onOpen }) {
+  const qc = useQueryClient();
+  const deleteMut = useMutation({
+    mutationFn: propertyDraftsApi.delete,
+    onSuccess: () => { toast.success('تم حذف المسودة'); return qc.invalidateQueries({ queryKey: ['property-drafts'] }); },
+  });
+  return (
+    <Modal open={open} onClose={onClose} title="مسودات العقارات" width="max-w-2xl">
+      <div className="space-y-2">
+        {!drafts.length && <p className="py-6 text-center text-sm text-gray-500">ما في مسودات محفوظة</p>}
+        {drafts.map(d => {
+          const missing = Object.keys(missingBasic(draftToForm(d))).map(k => BASIC_REQUIRED[k]);
+          return (
+            <div key={d.id} className="flex flex-col sm:flex-row sm:items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl p-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-gray-100">
+                  {d.data.name || 'عقار بدون اسم'}
+                  {d.data.trial_property_code && <span dir="ltr" className="mr-2 text-xs font-normal text-gray-400">{d.data.trial_property_code}</span>}
+                </p>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {[d.created_by && shortName(d.created_by), `آخر حفظ ${new Date(d.updated_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}`].filter(Boolean).join(' · ')}
+                </p>
+                <p className={`mt-1 text-xs ${missing.length ? 'text-amber-300' : 'text-green-400'}`}>
+                  {missing.length ? `ناقص ${missing.length}: ${missing.slice(0, 4).join('، ')}${missing.length > 4 ? '…' : ''}` : 'معلومات العقار مكتملة'}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Btn size="sm" onClick={() => onOpen(d)} className="flex-1 sm:flex-none justify-center"><Pencil size={13}/> متابعة</Btn>
+                <Btn size="sm" variant="outline" title="حذف المسودة" aria-label="حذف المسودة" disabled={deleteMut.isPending}
+                  onClick={() => confirm('حذف المسودة نهائياً؟') && deleteMut.mutate(d.id)}><Trash2 size={13}/></Btn>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSaveDraft, onClearDraft }) {
   const canAddOwner = useAuthStore(st => st.can('owners', 'add'));
   const qc = useQueryClient();
   const [tab, setTab]               = useState('basic');
@@ -615,6 +693,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
   const [selectedOwner, setSelectedOwner] = useState(null);
   const [form, setForm]             = useState(FORM_DEFAULTS);
   const wasOpen = useRef(false);
+  const [savingDraft, setSavingDraft] = useState(false);
 
   // عند كل فتح للـ modal: نحمّل المسودة أو بيانات التعديل أو نبدأ من جديد
   useEffect(() => {
@@ -630,10 +709,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
         setOwnerSearch(editing.owner?.name || '');
       } else if (draft) {
         setForm({ ...draft, total_area_text: draft.total_area_text ?? formatArea(draft) });
-        if (draftOwner) {
-          setSelectedOwner(draftOwner);
-          setOwnerSearch(draftOwner.name);
-        }
+        setSelectedOwner(draftOwner || null);
+        setOwnerSearch(draftOwner?.name || '');
       } else {
         setForm(FORM_DEFAULTS);
         setSelectedOwner(null);
@@ -667,17 +744,32 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
     return firstBad;
   };
 
-  // التالي / الضغط على تاب لقدّام: لازم التابات اللي قبله تكون سليمة. لورا مسموح دايماً
-  const goToTab = (target) => {
-    const from = TAB_KEYS.indexOf(tab), to = TAB_KEYS.indexOf(target);
-    if (to <= from) { setTab(target); return; }
-    if (!validateTabs(TAB_KEYS.slice(from, to))) setTab(target);
+  // التنقل حر بين التابات حتى تنعبّى المسودة من أي مكان. كل الشروط بتنفحص عند الحفظ
+  const goToTab = setTab;
+
+  // إغلاق: عقار جديد بيضل محفوظ مؤقتاً بالصفحة، والمسودة بترجع لآخر نسخة محفوظة
+  const handleClose = () => {
+    if (draftId) {
+      const changed = JSON.stringify(form) !== JSON.stringify({ ...draft, total_area_text: draft.total_area_text ?? formatArea(draft) });
+      if (changed && !confirm('في تعديلات ما انحفظت بالمسودة. تسكّر بدون حفظ؟')) return;
+      onClearDraft?.();
+    } else if (!editing) onSaveDraft?.(form, selectedOwner);
+    onClose();
   };
 
-  // إغلاق مع حفظ المسودة
-  const handleClose = () => {
-    if (!editing) onSaveDraft?.(form, selectedOwner);
-    onClose();
+  const saveDraft = async () => {
+    if (JSON.stringify(form) === JSON.stringify(FORM_DEFAULTS)) { toast.error('عبّي حقل واحد على الأقل'); return; }
+    if (pendingFiles.length && !confirm('الملفات اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
+    setSavingDraft(true);
+    try {
+      await propertyDraftsApi.save(draftId, { ...form, owner_id: selectedOwner?.id || null });
+      toast.success('انحفظت المسودة');
+      qc.invalidateQueries({ queryKey: ['property-drafts'] });
+      onClearDraft?.();
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'تعذّر حفظ المسودة، حاول مرة تانية');
+    } finally { setSavingDraft(false); }
   };
 
   // تحميل المدن
@@ -770,7 +862,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
     try {
       if (editing) await propertiesApi.update(editing.id, form);
       else {
-        const created = (await propertiesApi.create(form)).data.data;
+        const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
         for (const file of pendingFiles) {
           try { await uploadProjectFile(created.id, file); }
           catch (err) { toast.error(`انحفظ العقار بس ما انرفع ${file.name}: ${uploadError(err)}`); }
@@ -778,6 +870,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       }
       toast.success(editing ? 'تم التحديث' : 'تم إضافة العقار');
       qc.invalidateQueries(['properties']);
+      qc.invalidateQueries({ queryKey: ['property-drafts'] });
       onClearDraft?.();
       onClose();
     } catch (err) {
@@ -823,7 +916,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
 
   return (
     <Modal open={open} onClose={handleClose}
-      title={editing ? 'تعديل بيانات العقار' : 'إضافة عقار جديد'}
+      title={editing ? 'تعديل بيانات العقار' : draftId ? 'متابعة مسودة عقار' : 'إضافة عقار جديد'}
       width="max-w-3xl"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
@@ -841,8 +934,13 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
             )}
           </div>
           {/* أزرار الحفظ والإلغاء */}
-          <div className="flex gap-2">
-            <Btn onClick={handleSave} loading={loading} className="flex-1 sm:flex-none justify-center">
+          <div className="flex flex-wrap gap-2">
+            {!editing && (
+              <Btn variant="outline" onClick={saveDraft} loading={savingDraft} disabled={loading} className="flex-1 sm:flex-none justify-center">
+                <FileText size={14}/> حفظ كمسودة
+              </Btn>
+            )}
+            <Btn onClick={handleSave} loading={loading} disabled={savingDraft} className="flex-1 sm:flex-none justify-center">
               💾 {editing ? 'حفظ التعديلات' : 'إضافة العقار'}
             </Btn>
             <Btn variant="outline" onClick={handleClose}>إلغاء</Btn>
@@ -896,7 +994,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
           <Select error={errors.commission_rate} label="عمولة مكانة (%) *" value={commissionValue(form.commission_rate)} onChange={e => set('commission_rate', e.target.value)} options={commissionOptions} />
-          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
+          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" type="date" value={publishISO(form.trial_publish_date)} onChange={e => set('trial_publish_date', e.target.value)} />
           <Select error={errors.status} label="الحالة *"         value={form.status} onChange={e => set('status', e.target.value)}
             options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
         </div>
@@ -1402,7 +1500,7 @@ function PropertyDetail({ id, onClose, nav }) {
           <InfoRow label="فئة السعر"     value={p.price_category} />
           <InfoRow label="فئة المواقع"   value={p.location_category} />
           <InfoRow label="الكود التجريبي" value={p.trial_property_code} />
-          <InfoRow label="تاريخ النشر التجريبي" value={p.trial_publish_date} />
+          <InfoRow label="تاريخ النشر التجريبي" value={publishDate(p.trial_publish_date)} />
           <InfoRow label="رقم الترخيص"   value={p.license_number} />
           <InfoRow label="المساحة"       value={formatArea(p) ? `${formatArea(p)} م²` : null} />
           <InfoRow label="الغرف"         value={p.rooms_count} />
