@@ -159,7 +159,11 @@ export default function PropertiesPage() {
         'الواجهة':        p.facade || '—',
         'رقم المخطط':     p.plan_number || '—',
         'رقم القطعة':     p.plot_number || '—',
-        'عقد وساطة':      p.has_brokerage_contract ? 'نعم' : 'لا',
+        'نوع التسويق':    p.marketing_agreement || '—',
+        'رقم السجل العقاري أو الصك': p.deed_number || '—',
+        'رقم عقد الوساطة': p.brokerage_contract_number || '—',
+        'انتهاء عقد الوساطة': p.brokerage_contract_expiry?.slice(0, 10) || '—',
+        'العمولة ضمن سعر البيع': yesNo(p.commission_included) || '—',
         'رقم الترخيص':    p.license_number || '—',
         'عرض الشارع':     Number(p.street_width) || '—',
         'الحالة':         p.status,
@@ -422,7 +426,8 @@ export default function PropertiesPage() {
 const FORM_DEFAULTS = {
   name: '', property_type_id: '', marketing_type_id: '', usage_type_id: '',
   status: 'متاح', listed_price: 0, net_price: 0, total_area_text: '',
-  has_brokerage_contract: false, license_number: '', listing_purpose: '', ad_license_expiry: '', fal_license_number: '',
+  marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null,
+  license_number: '', listing_purpose: '', ad_license_expiry: '', fal_license_number: '',
   city_id: '', neighborhood_id: '', location_category: '', price_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
   map_url: '', latitude: '', longitude: '', nearby_places: '',
   owner_id: '', advertiser_role: 'مالك', mortgage_status: 'غير مرهون',
@@ -502,6 +507,9 @@ const TAB_RULES = {
     longitude:    outOf(f.longitude, -180, 180) && 'خط العرض لازم يكون بين -180 و 180',
   }),
   owner: (f) => ({
+    deed_number:     tooLong(f.deed_number, 100) && 'رقم الصك طويل (100 حرف كحد أقصى)',
+    brokerage_contract_number: tooLong(f.brokerage_contract_number, 100) && 'رقم العقد طويل (100 حرف كحد أقصى)',
+    ad_license_url:  !isEmpty(f.ad_license_url) && !isUrl(f.ad_license_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     mortgage_amount: f.mortgage_status === 'مرهون' && negative(f.mortgage_amount) && 'مبلغ الرهن ما بيصير سالب',
     annual_income:   negative(f.annual_income) && 'الإيراد ما بيصير سالب',
   }),
@@ -530,6 +538,9 @@ const tabErrors = (tab, form) =>
 
 
 
+// نعم / لا / لسا ما تحدد
+const yesNo = (v) => (v === null || v === undefined || v === '' ? '' : v ? 'نعم' : 'لا');
+
 // فئة السعر — اختيار باليد (نفس القائمة بالسيرفر: Property::PRICE_CATEGORIES)
 const PRICE_CATEGORIES = ['أقل من مليون', 'من مليون إلى 2 مليون', 'من 2 إلى 3 مليون', 'من 3 إلى 4 مليون', 'من 4 إلى 5 مليون', 'من 5 إلى 10 مليون', 'أكثر من 10 مليون'];
 
@@ -537,6 +548,7 @@ const PRICE_CATEGORIES = ['أقل من مليون', 'من مليون إلى 2 م
 const saleName = (type) => (type ? `${type} للبيع` : '');
 
 function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, onClearDraft }) {
+  const canAddOwner = useAuthStore(st => st.can('owners', 'add'));
   const qc = useQueryClient();
   const [tab, setTab]               = useState('basic');
   const [loading, setLoading]       = useState(false);
@@ -855,7 +867,15 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {tab === 'owner' && (
         <div className="space-y-4">
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">مالك العقار <span className="normal-case font-normal text-gray-500">(اختياري)</span></label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide">مالك العقار <span className="normal-case font-normal text-gray-500">(اختياري)</span></label>
+              {canAddOwner && !selectedOwner && !newOwner && (
+                <button type="button" onClick={() => setNewOwner({ name: ownerSearch, phone: '', whatsapp: '', type: 'مالك' })}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">
+                  <Plus size={13}/> إضافة مالك جديد
+                </button>
+              )}
+            </div>
             {!selectedOwner && (
               <input
                 value={ownerSearch}
@@ -937,8 +957,19 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-            <Select label="صفة المعلن"   value={form.advertiser_role}   onChange={e => set('advertiser_role', e.target.value)}
+            <Select label="الصفة" value={form.advertiser_role || ''} onChange={e => set('advertiser_role', e.target.value)}
               options={['مالك','وكيل','وسيط','مطور'].map(v => ({ value: v, label: v }))} />
+            <Select label="نوع التسويق" value={form.marketing_agreement || ''} onChange={e => set('marketing_agreement', e.target.value)}
+              options={['عقد وساطة','اتفاق مرن'].map(v => ({ value: v, label: v }))} />
+            <Input error={errors.commission_rate} label="نسبة عمولة مكانة (%)" value={form.commission_rate} onChange={e => set('commission_rate', e.target.value)} type="number" />
+            <Input error={errors.deed_number} label="رقم السجل العقاري أو الصك" value={form.deed_number || ''} onChange={e => set('deed_number', e.target.value)} dir="ltr" />
+            <Input error={errors.brokerage_contract_number} label="رقم عقد الوساطة" value={form.brokerage_contract_number || ''} onChange={e => set('brokerage_contract_number', e.target.value)} dir="ltr" />
+            <Input type="date" label="تاريخ انتهاء عقد الوساطة" value={String(form.brokerage_contract_expiry || '').slice(0, 10)} onChange={e => set('brokerage_contract_expiry', e.target.value)} />
+            <UrlField error={errors.ad_license_url} label="رابط الترخيص الإعلاني" value={form.ad_license_url} onChange={e => set('ad_license_url', e.target.value)} />
+            <Input type="date" label="تاريخ انتهاء الترخيص الإعلاني" value={String(form.ad_license_expiry || '').slice(0, 10)} onChange={e => set('ad_license_expiry', e.target.value)} />
+            <Select label="العمولة ضمن سعر البيع" value={yesNo(form.commission_included)}
+              onChange={e => set('commission_included', e.target.value === '' ? null : e.target.value === 'نعم')}
+              options={['نعم','لا'].map(v => ({ value: v, label: v }))} />
             <Select label="حالة الرهن"   value={form.mortgage_status}   onChange={e => set('mortgage_status', e.target.value)}
               options={['مرهون','غير مرهون'].map(v => ({ value: v, label: v }))} />
             {form.mortgage_status === 'مرهون' && (
@@ -985,13 +1016,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
             <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
             <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
               options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
-            <Select label="هل انعمل عقد وساطة؟" clearable={false}
-              value={form.has_brokerage_contract ? 'نعم' : 'لا'}
-              onChange={e => set('has_brokerage_contract', e.target.value === 'نعم')}
-              options={[{ value: 'نعم', label: 'نعم' }, { value: 'لا', label: 'لا' }]} />
             <Select label="الغرض" value={form.listing_purpose || ''} onChange={e => set('listing_purpose', e.target.value)}
               options={['بيع', 'إيجار'].map(v => ({ value: v, label: v }))} />
-            <Input type="date" label="انتهاء رخصة الإعلان" value={String(form.ad_license_expiry || '').slice(0, 10)} onChange={e => set('ad_license_expiry', e.target.value)} />
             <Input label="رقم رخصة فال" value={form.fal_license_number || ''} onChange={e => set('fal_license_number', e.target.value)} dir="ltr" />
             <Input error={errors.license_number} label="رقم الترخيص (رخصة الإعلان)" value={form.license_number || ''} onChange={e => set('license_number', e.target.value)} dir="ltr" />
           </div>
@@ -1294,8 +1320,6 @@ function PropertyDetail({ id, onClose, nav }) {
           <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
           <InfoRow label="فئة السعر"     value={p.price_category} />
           <InfoRow label="فئة المواقع"   value={p.location_category} />
-          <InfoRow label="عقد الوساطة"   value={p.has_brokerage_contract ? 'تم ✓' : 'لا'}
-            valueClass={p.has_brokerage_contract ? 'text-green-400' : 'text-gray-400'} />
           <InfoRow label="الكود التجريبي" value={p.trial_property_code} />
           <InfoRow label="تاريخ النشر التجريبي" value={p.trial_publish_date} />
           <InfoRow label="رقم الترخيص"   value={p.license_number} />
@@ -1363,7 +1387,14 @@ function PropertyDetail({ id, onClose, nav }) {
             </div>
           </div>
           )}
-          <InfoRow label="صفة المعلن"     value={p.advertiser_role} />
+          <InfoRow label="الصفة"          value={p.advertiser_role} />
+          <InfoRow label="نوع التسويق"    value={p.marketing_agreement} />
+          <InfoRow label="رقم السجل العقاري أو الصك" value={p.deed_number} />
+          <InfoRow label="رقم عقد الوساطة" value={p.brokerage_contract_number} />
+          <InfoRow label="انتهاء عقد الوساطة" value={p.brokerage_contract_expiry?.slice(0, 10)} />
+          {p.ad_license_url && <InfoRow label="رابط الترخيص الإعلاني" value={<LinkValue url={p.ad_license_url} />} />}
+          <InfoRow label="انتهاء الترخيص الإعلاني" value={p.ad_license_expiry?.slice(0, 10)} />
+          <InfoRow label="العمولة ضمن سعر البيع" value={yesNo(p.commission_included) || null} />
           <InfoRow label="حالة الرهن"     value={p.mortgage_status} />
           {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
           <InfoRow label="حالة التأجير"   value={p.rental_status} />
