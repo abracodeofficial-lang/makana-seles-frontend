@@ -518,6 +518,7 @@ const TAB_RULES = {
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
+  media: () => ({}), // نصوص حرة، بدون فحص
   marketing: (f) => ({
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
