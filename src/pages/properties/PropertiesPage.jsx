@@ -429,7 +429,7 @@ const FORM_DEFAULTS = {
   video_status: 'جديد',
   sign_suitable: null, sign_status: '', published_site: null, published_aqar: null, published_bayut: null,
   designs_url: '', brochure_url: '', tiktok_url: '',
-  photos_url: '', commission_rate: 0,
+  photos_url: '', commission_rate: '',
 };
 
 const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
@@ -534,10 +534,20 @@ const SIGN_STATUSES  = ['توجد لوحة مكانة', 'توجد لوحة وس�
 const PLATFORM_FLAGS = [['published_site', 'النشر على الموقع'], ['published_aqar', 'النشر على منصة عقار'], ['published_bayut', 'النشر على منصة بيوت']];
 const CONTENT_LINKS  = [['designs_url', 'رابط محتوى التصاميم'], ['photos_url', 'رابط محتوى التصوير'], ['brochure_url', 'رابط محتوى البروشور']];
 
+// كل حقول "معلومات العقار" إجبارية بالإضافة والتعديل (نفس القائمة بالسيرفر: PropertyController::BASIC_REQUIRED)
+const BASIC_REQUIRED = {
+  name: 'اسم العقار', property_type_id: 'نوع العقار', total_area_text: 'المساحة', city_id: 'المدينة', neighborhood_id: 'الحي',
+  usage_type_id: 'الاستخدام', trial_property_code: 'الكود', marketing_type_id: 'فئة العقارات', price_category: 'فئة السعر',
+  location_category: 'فئة المواقع', plot_number: 'رقم القطعة', plan_number: 'رقم المخطط', map_url: 'رابط موقع العقار',
+  net_price: 'السعر الصافي', listed_price: 'السعر المعروض', commission_rate: 'عمولة مكانة',
+  trial_publish_date: 'تاريخ النشر التجريبي', status: 'الحالة',
+};
+const missingBasic = (f) => Object.fromEntries(Object.entries(BASIC_REQUIRED)
+  .filter(([k]) => !String(f[k] ?? '').trim() || (['net_price', 'listed_price'].includes(k) && Number(f[k]) === 0))
+  .map(([k, label]) => [k, `${label}: حقل مطلوب`]));
+
 const TAB_RULES = {
   basic: (f) => ({
-    name:             !String(f.name || '').trim() && 'اختار اسم العقار',
-    property_type_id: !f.property_type_id && 'اختار نوع العقار',
     plan_number:  tooLong(f.plan_number, 50) && 'رقم المخطط طويل (50 حرف كحد أقصى)',
     plot_number:  tooLong(f.plot_number, 50) && 'رقم القطعة طويل (50 حرف كحد أقصى)',
     map_url:      !isEmpty(f.map_url) && !isUrl(f.map_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
@@ -547,6 +557,7 @@ const TAB_RULES = {
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
+    ...missingBasic(f),
   }),
   owner: (f) => ({
     deed_number:     tooLong(f.deed_number, 100) && 'رقم الصك طويل (100 حرف كحد أقصى)',
@@ -791,7 +802,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
 
   // مؤشر اكتمال التابات — فقط الحقول الإلزامية
   const tabComplete = {
-    basic:    !!form.name && !!form.property_type_id,
+    basic:    !Object.keys(tabErrors('basic', form)).length,
     owner:    true,
     details:  true,
     media:    true,
@@ -858,30 +869,30 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <Select error={errors.name} label="اسم العقار *" value={form.name || ''} onChange={e => pickName(e.target.value)} options={nameOptions} />
           <Select error={errors.property_type_id} label="نوع العقار *"   value={form.property_type_id ? String(form.property_type_id) : ''} onChange={e => pickType(e.target.value)}
             options={propertyTypeOptions} />
-          <Input error={errors.total_area_text} label="المساحة (م²)" placeholder="مثال: 565,56" value={form.total_area_text ?? ''} onChange={e => set('total_area_text', e.target.value)} />
-          <Select label="المدينة" value={form.city_id}
+          <Input error={errors.total_area_text} label="المساحة (م²) *" placeholder="مثال: 565,56" value={form.total_area_text ?? ''} onChange={e => set('total_area_text', e.target.value)} />
+          <Select error={errors.city_id} label="المدينة *" value={form.city_id}
             onChange={e => { set('city_id', e.target.value); set('neighborhood_id', ''); }}
             options={(citiesData || []).map(c => ({ value: String(c.id), label: c.name }))} />
-          <Select label="الحي" value={form.neighborhood_id}
+          <Select error={errors.neighborhood_id} label="الحي *" value={form.neighborhood_id}
             onChange={e => set('neighborhood_id', e.target.value)}
             options={(neighborhoodsData || []).map(n => ({ value: String(n.id), label: n.name }))}
             disabled={!form.city_id} />
-          <Select label="الاستخدام"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
+          <Select error={errors.usage_type_id} label="الاستخدام *"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
             options={[{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}]} />
-          <Input error={errors.trial_property_code} label="الكود" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
-          <Select label="فئة العقارات"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
+          <Input error={errors.trial_property_code} label="الكود *" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
+          <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
-          <Select label="فئة السعر" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
+          <Select error={errors.price_category} label="فئة السعر *" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
             options={priceCategories.map(p => ({ value: p.label, label: p.label }))} />
-          <Select label="فئة المواقع" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} options={locationCategories} />
-          <Input error={errors.plot_number} label="رقم القطعة" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
-          <Input error={errors.plan_number} label="رقم المخطط" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
-          <UrlField error={errors.map_url} label="رابط موقع العقار" value={form.map_url} onChange={e => set('map_url', e.target.value)} />
-          <MoneyInput error={errors.net_price} label="السعر الصافي (ريال)"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
-          <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال)" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
-          <Input error={errors.commission_rate}  label="عمولة مكانة (%)"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
-          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
-          <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
+          <Select error={errors.location_category} label="فئة المواقع *" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} options={locationCategories} />
+          <Input error={errors.plot_number} label="رقم القطعة *" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
+          <Input error={errors.plan_number} label="رقم المخطط *" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
+          <UrlField error={errors.map_url} label="رابط موقع العقار *" value={form.map_url} onChange={e => set('map_url', e.target.value)} />
+          <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
+          <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
+          <Input error={errors.commission_rate}  label="عمولة مكانة (%) *"   value={form.commission_rate}  onChange={e => set('commission_rate', e.target.value)} type="number" />
+          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
+          <Select error={errors.status} label="الحالة *"         value={form.status} onChange={e => set('status', e.target.value)}
             options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
         </div>
       )}
