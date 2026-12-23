@@ -505,8 +505,6 @@ const TAB_RULES = {
     annual_income:   negative(f.annual_income) && 'الإيراد ما بيصير سالب',
   }),
   details: (f) => ({
-    trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
-    license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
     rooms_count:     badInt(f.rooms_count) && 'لازم رقم صحيح (0 أو أكتر)',
     bathrooms_count: badInt(f.bathrooms_count) && 'لازم رقم صحيح (0 أو أكتر)',
     halls_count:     badInt(f.halls_count) && 'لازم رقم صحيح (0 أو أكتر)',
@@ -514,6 +512,8 @@ const TAB_RULES = {
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
   media: (f) => ({
+    trial_publish_date: tooLong(f.trial_publish_date, 100) && 'النص طويل (100 حرف كحد أقصى)',
+    license_number:   tooLong(f.license_number, 50) && 'رقم الترخيص طويل (50 حرف كحد أقصى)',
     photos_url:      !isEmpty(f.photos_url) && !isUrl(f.photos_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     video_url:       !isEmpty(f.video_url) && !isUrl(f.video_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
   }),
@@ -957,21 +957,6 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {/* Tab: التفاصيل */}
       {tab === 'details' && (
         <div className="space-y-4">
-        {/* حالة العقار وبيانات الترخيص والنشر */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
-          <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
-            options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
-          <Select label="هل انعمل عقد وساطة؟" clearable={false}
-            value={form.has_brokerage_contract ? 'نعم' : 'لا'}
-            onChange={e => set('has_brokerage_contract', e.target.value === 'نعم')}
-            options={[{ value: 'نعم', label: 'نعم' }, { value: 'لا', label: 'لا' }]} />
-          <Select label="الغرض" value={form.listing_purpose || ''} onChange={e => set('listing_purpose', e.target.value)}
-            options={['بيع', 'إيجار'].map(v => ({ value: v, label: v }))} />
-          <Input type="date" label="انتهاء رخصة الإعلان" value={String(form.ad_license_expiry || '').slice(0, 10)} onChange={e => set('ad_license_expiry', e.target.value)} />
-          <Input label="رقم رخصة فال" value={form.fal_license_number || ''} onChange={e => set('fal_license_number', e.target.value)} dir="ltr" />
-          <Input error={errors.license_number} label="رقم الترخيص (رخصة الإعلان)" value={form.license_number || ''} onChange={e => set('license_number', e.target.value)} dir="ltr" />
-        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           <Input error={errors.rooms_count} label="عدد الغرف"      value={form.rooms_count}     onChange={e => set('rooms_count',     e.target.value)} type="number" />
           <Input error={errors.bathrooms_count} label="عدد الحمامات"   value={form.bathrooms_count} onChange={e => set('bathrooms_count', e.target.value)} type="number" />
@@ -996,6 +981,21 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
       {/* Tab: المميزات والوسائط */}
       {tab === 'media' && (
         <div className="space-y-4">
+          {/* حالة العقار وبيانات الترخيص والنشر */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي" placeholder="مثال: 15/11/2026" value={form.trial_publish_date || ''} onChange={e => set('trial_publish_date', e.target.value)} />
+            <Select label="الحالة"         value={form.status} onChange={e => set('status', e.target.value)}
+              options={['متاح','محجوز','مباع','قيد المراجعة'].map(v => ({ value: v, label: v }))} />
+            <Select label="هل انعمل عقد وساطة؟" clearable={false}
+              value={form.has_brokerage_contract ? 'نعم' : 'لا'}
+              onChange={e => set('has_brokerage_contract', e.target.value === 'نعم')}
+              options={[{ value: 'نعم', label: 'نعم' }, { value: 'لا', label: 'لا' }]} />
+            <Select label="الغرض" value={form.listing_purpose || ''} onChange={e => set('listing_purpose', e.target.value)}
+              options={['بيع', 'إيجار'].map(v => ({ value: v, label: v }))} />
+            <Input type="date" label="انتهاء رخصة الإعلان" value={String(form.ad_license_expiry || '').slice(0, 10)} onChange={e => set('ad_license_expiry', e.target.value)} />
+            <Input label="رقم رخصة فال" value={form.fal_license_number || ''} onChange={e => set('fal_license_number', e.target.value)} dir="ltr" />
+            <Input error={errors.license_number} label="رقم الترخيص (رخصة الإعلان)" value={form.license_number || ''} onChange={e => set('license_number', e.target.value)} dir="ltr" />
+          </div>
           <PropertyImages propertyId={editing?.id} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select label="حالة التصوير"  value={form.photo_status}     onChange={e => set('photo_status',     e.target.value)} options={mediaOpts} />
