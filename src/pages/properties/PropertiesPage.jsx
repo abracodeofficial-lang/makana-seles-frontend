@@ -153,6 +153,7 @@ export default function PropertiesPage() {
         ...(seesOwners && { 'المالك': p.owner?.name || '—' }),
         'المدينة':        p.city?.name || '—',
         'الحي':           p.neighborhood?.name || '—',
+        'فئة السعر':      p.price_category || '—',
         'فئة المواقع':    p.location_category || '—',
         'الاتجاه':        p.direction || '—',
         'الواجهة':        p.facade || '—',
@@ -422,7 +423,7 @@ const FORM_DEFAULTS = {
   name: '', property_type_id: '', marketing_type_id: '', usage_type_id: '',
   status: 'متاح', listed_price: 0, net_price: 0, total_area_text: '',
   has_brokerage_contract: false, license_number: '', listing_purpose: '', ad_license_expiry: '', fal_license_number: '',
-  city_id: '', neighborhood_id: '', location_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
+  city_id: '', neighborhood_id: '', location_category: '', price_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
   map_url: '', latitude: '', longitude: '', nearby_places: '',
   owner_id: '', advertiser_role: 'مالك', mortgage_status: 'غير مرهون',
   mortgage_amount: 0, rental_status: 'غير مؤجر', annual_income: 0,
@@ -529,11 +530,8 @@ const tabErrors = (tab, form) =>
 
 
 
-// فئة السعر — نفس تقسيمة المهتمين والفلاتر، محسوبة من السعر المعروض
-const priceCategory = (price) => {
-  const n = Number(price) || 0;
-  return n <= 0 ? '—' : n < 4_000_000 ? 'أقل من 4M' : n <= 10_000_000 ? 'من 4M إلى 10M' : 'أعلى من 10M';
-};
+// فئة السعر — اختيار باليد (نفس القائمة بالسيرفر: Property::PRICE_CATEGORIES)
+const PRICE_CATEGORIES = ['أقل من مليون', 'من مليون إلى 2 مليون', 'من 2 إلى 3 مليون', 'من 3 إلى 4 مليون', 'من 4 إلى 5 مليون', 'من 5 إلى 10 مليون', 'أكثر من 10 مليون'];
 
 // اسم العقار بيتركّب من النوع: "أدوار للبيع"، "فلة للبيع"
 const saleName = (type) => (type ? `${type} للبيع` : '');
@@ -727,7 +725,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
   const tabs = [
     { key: 'basic',    label: 'معلومات العقار' },
     { key: 'location', label: 'الموقع' },
-    { key: 'owner',    label: 'المالك' },
+    { key: 'owner',    label: 'معلومات المالك' },
     { key: 'details',  label: 'التفاصيل' },
     { key: 'media',    label: 'المميزات' },
   ];
@@ -809,7 +807,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, onSaveDraft, 
           <Input error={errors.trial_property_code} label="الكود" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
           <Select label="فئة العقارات"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
-          <Input label="فئة السعر" value={priceCategory(form.listed_price)} readOnly tabIndex={-1} title="بتنحسب لحالها من السعر المعروض" className="opacity-70" />
+          <Select label="فئة السعر" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
+            options={PRICE_CATEGORIES.map(v => ({ value: v, label: v }))} />
           <Input error={errors.location_category} label="فئة المواقع" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} />
           <Input error={errors.plot_number} label="رقم القطعة" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
           <Input error={errors.plan_number} label="رقم المخطط" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
@@ -1293,7 +1292,7 @@ function PropertyDetail({ id, onClose, nav }) {
 
           <SectionTitle>تفاصيل العقار</SectionTitle>
           <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
-          <InfoRow label="فئة السعر"     value={priceCategory(p.listed_price)} />
+          <InfoRow label="فئة السعر"     value={p.price_category} />
           <InfoRow label="فئة المواقع"   value={p.location_category} />
           <InfoRow label="عقد الوساطة"   value={p.has_brokerage_contract ? 'تم ✓' : 'لا'}
             valueClass={p.has_brokerage_contract ? 'text-green-400' : 'text-gray-400'} />
