@@ -465,7 +465,7 @@ const FORM_DEFAULTS = {
   rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد',
-  sign_suitable: null, sign_status: '', published_site: null, published_aqar: null, published_bayut: null,
+  is_opportunity: null, sign_suitable: null, sign_status: '', published_site: null, published_aqar: null, published_bayut: null,
   designs_url: '', brochure_url: '', tiktok_url: '',
   photos_url: '', commission_rate: '',
 };
@@ -1201,6 +1201,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
               </div>
             </div>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {boolSelect('is_opportunity', 'هل العقار يعتبر فرصة؟', 'نعم')}
+          </div>
           <FeatureList value={form.features} onChange={v => set('features', v)} />
           <Suspense fallback={<Loading />}>
             <RichTextEditor label="وصف العقار"    value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
@@ -1531,6 +1534,7 @@ function PropertyDetail({ id, onClose, nav }) {
               <Badge label={val || 'جديد'} color={MEDIA_COLOR[val] || 'blue'} />
             </div>
           ))}
+          <InfoRow label="هل العقار فرصة" value={yesNo(p.is_opportunity) || null} />
           <InfoRow label="ملائم لتركيب لوحة" value={yesNo(p.sign_suitable) || null} />
           <InfoRow label="اللوحة على العقار" value={p.sign_status} />
           {PLATFORM_FLAGS.map(([key, label]) => <InfoRow key={key} label={label} value={yesNo(p[key]) && (p[key] ? 'تم' : 'لا')} />)}
