@@ -17,7 +17,6 @@ const PAGE_LABELS = {
   owners:          'الملاك',
   leads:           'المهتمون',
   my_board:        'لوحتي',
-  owners_board:    'لوحتي (الملاك)',
   employees:       'الموظفون',
   attendance:      'الحضور والانصراف',
   leave_requests:  'الإجازات',
@@ -31,7 +30,7 @@ const PAGE_LABELS = {
 };
 
 // صفحات بتشتغل بصلاحية العرض بس: خانة وحدة بتفتحها أو بتسكرها كاملة
-const VIEW_ONLY = ['my_board', 'owners_board', 'broadcast'];
+const VIEW_ONLY = ['my_board', 'broadcast'];
 
 const ACTIONS = [
   { key: 'can_view',    label: 'عرض'    },

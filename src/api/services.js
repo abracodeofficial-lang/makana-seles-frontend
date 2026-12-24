@@ -39,6 +39,9 @@ export const ownerBoardApi = {
   show:      (id)       => client.get(`/owner-board/${id}`),
   addUpdate: (id, data) => client.post(`/owner-board/${id}/updates`, data),
   assign:    (data)     => client.post('/owner-board/assign', data),
+  team:         ()     => client.get('/owner-board/team'),
+  addMember:    (id)   => client.post('/owner-board/team', { employee_id: id }),
+  removeMember: (id)   => client.delete(`/owner-board/team/${id}`),
 };
 
 // ── PROPERTIES

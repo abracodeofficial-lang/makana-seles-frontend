@@ -1,13 +1,13 @@
 import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
 import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
-import { ownersApi, operationAssignmentsApi } from '../../api/services';
+import { ownersApi, ownerBoardApi } from '../../api/services';
 import useAuthStore from '../../store/authStore';
 import { PageHeader } from '../../components/layout/Layout';
 import {
@@ -95,7 +95,7 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onD
   );
 }
 
-// الموظف المحدد حالياً لازم يضل ظاهر بالقائمة حتى لو انشال من تخصيص الأوبريشن
+// الموظف المحدد حالياً لازم يضل ظاهر بالقائمة حتى لو انشال من الفريق
 const withCurrent = (options, owner) => {
   const id = owner?.sales_employee_owners_id;
   if (!id || options.some(o => o.value === String(id))) return options;
@@ -122,17 +122,13 @@ export default function OwnersPage() {
   });
   const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
 
-  // موظفو الأوبريشن فقط = المخصصين لأنواع العقارات من الإعدادات
-  const { data: assignments = [] } = useQuery({
-    queryKey: ['operation-assignments'],
-    queryFn: () => operationAssignmentsApi.list().then(r => r.data?.data || r.data || []),
+  // أوبريشن الملاك بس (فريق لحاله بيحدده المدير من لوحتي (الملاك)) — مش أوبريشن المهتمين
+  const { data: team } = useQuery({
+    queryKey: ['owners-team'],
+    queryFn: () => ownerBoardApi.team().then(r => r.data.data),
     staleTime: 300_000,
   });
-  const operationEmployees = useMemo(() => {
-    const map = new Map();
-    assignments.forEach(a => a.employee && map.set(a.employee.id, shortName(a.employee.full_name)));
-    return [...map].map(([id, name]) => ({ value: String(id), label: name }));
-  }, [assignments]);
+  const operationEmployees = (team?.members || []).map(e => ({ value: String(e.id), label: shortName(e.full_name) }));
 
   // أي تغيير بالفلاتر بيرجّع لأول صفحة
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));

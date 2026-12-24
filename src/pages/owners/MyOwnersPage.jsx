@@ -157,6 +157,44 @@ function AssignBar({ rows, employees, onDone }) {
   );
 }
 
+// للمدير: مين فريق أوبريشن الملاك — غير أوبريشن المهتمين
+function TeamModal({ onClose, onChanged }) {
+  const qc = useQueryClient();
+  const [pick, setPick] = useState('');
+  const { data, isError } = useQuery({ queryKey: ['owners-team'], queryFn: () => ownerBoardApi.team().then(r => r.data.data) });
+  const run = useMutation({
+    mutationFn: ({ fn, id }) => fn(id),
+    onSuccess: (res) => { toast.success(res.data?.message || 'تم'); setPick(''); qc.invalidateQueries({ queryKey: ['owners-team'] }); onChanged(); },
+  });
+  return (
+    <Modal open onClose={onClose} title="فريق أوبريشن الملاك" footer={<Btn variant="outline" onClick={onClose}>إغلاق</Btn>}>
+      {isError ? <ErrorMsg /> : !data ? <Loading /> : (
+        <div className="space-y-4">
+          <p className="text-xs text-gray-400">هدول بس اللي بيظهروا كأوبريشن بصفحات الملاك، وبتفتحلهم لوحتي (الملاك). ما إلهم علاقة بأوبريشن المهتمين.</p>
+          <div className="flex items-end gap-2">
+            <div className="flex-1 min-w-0">
+              <Select label="إضافة موظف" value={pick} onChange={e => setPick(e.target.value)}
+                options={(data.candidates || []).map(e => ({ value: String(e.id), label: [shortName(e.full_name), e.job_title].filter(Boolean).join(' · ') }))} />
+            </div>
+            <Btn className="h-[42px]" disabled={!pick} loading={run.isPending} onClick={() => run.mutate({ fn: ownerBoardApi.addMember, id: Number(pick) })}><UserCheck size={14} /> إضافة</Btn>
+          </div>
+          {!data.members.length && <p className="text-sm text-gray-500 text-center py-4">لسا ما في حدا بالفريق</p>}
+          <div className="divide-y divide-gray-800">
+            {data.members.map(e => (
+              <div key={e.id} className="flex items-center gap-3 py-2.5">
+                <Avatar name={e.full_name} size="sm" />
+                <span className="flex-1 min-w-0 truncate text-sm font-semibold text-gray-100">{shortName(e.full_name)}</span>
+                <Btn size="sm" variant="ghost" disabled={run.isPending} aria-label={`شيل ${e.full_name}`}
+                  onClick={() => confirm(`شيل ${shortName(e.full_name)} من أوبريشن الملاك؟`) && run.mutate({ fn: ownerBoardApi.removeMember, id: e.id })}><X size={14} /></Btn>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 function OwnerFile({ id, onClose, onSaved }) {
   const qc = useQueryClient();
   const { data: o, isError } = useQuery({
@@ -250,6 +288,7 @@ export default function MyOwnersPage() {
   const [filters, setFilters]     = useState({});
   const [search, setSearch]       = useState('');
   const [openId, setOpenId]       = useState(null);
+  const [showTeam, setShowTeam]   = useState(false);
   useOpenParam(setOpenId);
   const [sections, setSection]    = useSections();
   const tableRef = useRef(null);
@@ -293,14 +332,15 @@ export default function MyOwnersPage() {
   return (
     <div>
       <PageHeader title="لوحتي (الملاك)" subtitle={manager ? 'الملاك ومتابعاتهم حسب موظف الأوبريشن' : 'الملاك المحددين إلك وعقاراتهم ومتابعاتهم'}
-        actions={manager && (
+        actions={manager && (<>
+          <Btn variant="outline" onClick={() => setShowTeam(true)}><Users size={14} /> فريق أوبريشن الملاك</Btn>
           <select value={employeeId} aria-label="الموظف" onChange={e => { setEmployee(e.target.value); setFilters({}); }}
             className="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200">
             <option value="">كل الملاك</option>
             <option value="none">بدون موظف</option>
             {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{shortName(e.full_name)}</option>)}
           </select>
-        )} />
+        </>)} />
 
       <div className="p-4 sm:p-6 space-y-5">
         {isError ? <ErrorMsg /> : isLoading ? <Loading /> : (
@@ -351,7 +391,12 @@ export default function MyOwnersPage() {
                       <Select label="المتابعة" {...field('follow')} options={opts(FOLLOW_STATES)} />
                     </div>
                   </FilterPanel>
-                  {data?.can_assign && <AssignBar rows={rows} employees={data.employees} onDone={refresh} />}
+                  {manager && !data.employees.length && (
+                    <p className="rounded-xl bg-amber-500/10 text-amber-400 text-sm p-3">
+                      لسا ما حددت فريق أوبريشن الملاك. <button type="button" className="underline font-bold" onClick={() => setShowTeam(true)}>حددهم هون</button>، وبعدها وزّع الملاك عليهم.
+                    </p>
+                  )}
+                  {data?.can_assign && data.employees.length > 0 && <AssignBar rows={rows} employees={data.employees} onDone={refresh} />}
                   <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} showEmployee={manager} onOpen={setOpenId}
                     empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما تحددلك ملاك — المدير بيحددهم من هاي الصفحة أو من صفحة الملاك'} />
                 </div>
@@ -361,6 +406,7 @@ export default function MyOwnersPage() {
         )}
       </div>
 
+      {showTeam && <TeamModal onClose={() => setShowTeam(false)} onChanged={refresh} />}
       {openId && <OwnerFile key={openId} id={openId} onClose={() => setOpenId(null)} onSaved={refresh} />}
     </div>
   );

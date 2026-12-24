@@ -67,7 +67,7 @@ function Dashboard() {
           { emoji: '🌴', label: 'الإجازات',          path: '/leaves',     color: 'rose' },
           { emoji: '📋', label: 'لوحتي',             path: '/my-requests', color: 'blue', perm: 'my_board' },
           { emoji: '🤝', label: 'لوحتي (الملاك)',    path: '/my-owners',  color: 'green', perm: 'owners_board' },
-        ].filter(item => (!item.perm || can(item.perm)) && !(limited && ['/leads', '/my-owners'].includes(item.path))).map(item => (
+        ].filter(item => (!item.perm || can(item.perm)) && !(limited && item.path === '/leads')).map(item => (
           <a key={item.path} href={item.path}
             className="bg-gray-800 border border-gray-700 rounded-xl p-6 hover:border-gray-600 transition-all cursor-pointer group">
             <div className="text-4xl mb-3">{item.emoji}</div>

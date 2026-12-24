@@ -109,7 +109,7 @@ export default function Layout() {
 
   const visibleNav = NAV.filter(item => {
     if (item.adminOnly) return isAdmin;
-    if (limited && ['/leads', '/my-owners'].includes(item.path)) return false; // الأخصائي شغله كله من لوحتي
+    if (limited && item.path === '/leads') return false; // الأخصائي شغله كله من لوحتي
     if (!item.perm) return true;
     // perm ممكن تكون مصفوفة: يظهر إذا عنده صلاحية على وحدة منهم
     return [].concat(item.perm).some(p => permissions?.[p]?.view === true);
