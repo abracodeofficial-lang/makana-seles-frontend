@@ -33,6 +33,14 @@ export const ownersApi = {
   export:     (params)     => client.get('/owners/export', { params }),
 };
 
+// ── لوحتي (الملاك)
+export const ownerBoardApi = {
+  list:      (params)   => client.get('/owner-board', { params }),
+  show:      (id)       => client.get(`/owner-board/${id}`),
+  addUpdate: (id, data) => client.post(`/owner-board/${id}/updates`, data),
+  assign:    (data)     => client.post('/owner-board/assign', data),
+};
+
 // ── PROPERTIES
 export const propertiesApi = {
   list:           (params)     => client.get('/properties', { params }),

@@ -760,12 +760,16 @@ function ChannelPicker({ value, onChange }) {
 }
 
 // تحديث جديد — التاريخ والوقت والكاتب بينحفظوا تلقائي
-export function AddUpdateForm({ requestId, onSaved }) {
+// save: دالة حفظ بديلة (لوحة الملاك)، وfollowOptional: موعد المتابعة مش إجباري
+export function AddUpdateForm({ requestId, onSaved, save, followOptional = false, placeholder = 'اكتب شو صار مع العميل' }) {
   const [body, setBody]       = useState('');
   const [channel, setChannel] = useState('واتساب');
   const [follow, setFollow]   = useState(daysFromNow(2));
   const mut = useMutation({
-    mutationFn: () => leadRequestsApi.addUpdate(requestId, { body, channel, next_follow_up_date: follow || null }),
+    mutationFn: () => {
+      const data = { body, channel, next_follow_up_date: follow || null };
+      return save ? save(data) : leadRequestsApi.addUpdate(requestId, data);
+    },
     onSuccess: () => { toast.success('تم حفظ التحديث'); setBody(''); setFollow(daysFromNow(2)); onSaved(); },
     onError: showErrors,
   });
@@ -773,10 +777,13 @@ export function AddUpdateForm({ requestId, onSaved }) {
     <div className="p-3 rounded-xl border border-dashed border-gray-600 space-y-2.5">
       <p className="text-xs font-semibold text-gray-300">+ تحديث جديد <span className="font-normal text-gray-500">— التاريخ والوقت واسمك بينحفظوا تلقائي</span></p>
       <ChannelPicker value={channel} onChange={setChannel} />
-      <Textarea rows={3} placeholder="اكتب شو صار مع العميل" value={body} onChange={e => setBody(e.target.value)} />
-      <FollowUpPicker value={follow} onChange={setFollow} />
+      <Textarea rows={3} placeholder={placeholder} value={body} onChange={e => setBody(e.target.value)} />
+      <FollowUpPicker value={follow} onChange={setFollow} required={!followOptional} />
+      {followOptional && follow && (
+        <button type="button" onClick={() => setFollow('')} className="text-xs text-gray-500 hover:text-blue-400 underline">بدون متابعة جاية</button>
+      )}
       <div className="flex justify-end">
-        <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } if (!follow) { toast.error('حدد موعد المتابعة الجاية'); return; } mut.mutate(); }}>
+        <Btn size="sm" loading={mut.isPending} onClick={() => { if (!body.trim()) { toast.error('اكتب التحديث'); return; } if (!follow && !followOptional) { toast.error('حدد موعد المتابعة الجاية'); return; } mut.mutate(); }}>
           <Send size={13} /> حفظ التحديث
         </Btn>
       </div>

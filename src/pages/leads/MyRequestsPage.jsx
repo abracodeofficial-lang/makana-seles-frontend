@@ -29,10 +29,10 @@ const TOUR_STEPS = [
 
 // شاشة "لوحتي": داش بورد ← متابعة اليوم ← الزيارات المجدولة ← رحلة العملاء (كانبان) ← عملائي (جدول)
 const OPERATION_COLUMNS  = ['بدون حالة', 'يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي', 'سُلّمت للأخصائي'];
-const FOLLOW_COLOR = { اليوم: 'amber', متأخر: 'red', قادم: 'green' };
+export const FOLLOW_COLOR = { اليوم: 'amber', متأخر: 'red', قادم: 'green' };
 
-const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return d.startsWith('966') ? d : d.startsWith('0') ? '966' + d.slice(1) : '966' + d; };
-const ago = (str) => {
+export const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return d.startsWith('966') ? d : d.startsWith('0') ? '966' + d.slice(1) : '966' + d; };
+export const ago = (str) => {
   if (!str) return '';
   const mins = Math.floor((Date.now() - new Date(str).getTime()) / 60000);
   if (mins < 60) return mins <= 1 ? 'هلق' : `قبل ${mins} دقيقة`;
@@ -41,11 +41,11 @@ const ago = (str) => {
   const d = Math.floor(h / 24);
   return d === 1 ? 'مبارح' : `قبل ${d} يوم`;
 };
-const fmtDay = (s) => s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' }) : '';
+export const fmtDay = (s) => s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' }) : '';
 const itemLabel = (it) => it.property ? [it.property.name, it.property.property_code].filter(Boolean).join(' · ') : 'طلب عام';
 // بحث وحدة بكل شي: اسم المهتم، كوده، جواله، كود العقار أو اسمه
-const norm = (s = '') => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
-const digits = (s = '') => String(s).replace(/\D/g, '').replace(/^(966|0)/, '');
+export const norm = (s = '') => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+export const digits = (s = '') => String(s).replace(/\D/g, '').replace(/^(966|0)/, '');
 const matches = (it, q) => {
   if (!q) return true;
   const t = norm(q);
@@ -184,7 +184,7 @@ const KPIS = [
 ];
 const pct = (n, total) => total ? `${Math.round((n / total) * 1000) / 10}%` : '0%';
 
-function KpiCard({ kpi, count, total, active, onPick, note }) {
+export function KpiCard({ kpi, count, total, active, onPick, note }) {
   const Icon = kpi.icon;
   return (
     <button type="button" onClick={onPick} aria-pressed={active} title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض عملاءها بالجدول'}
@@ -216,9 +216,9 @@ const FILTER_VALUE = {
 const passes = (r, f) => Object.entries(f).every(([k, v]) => !v || (k === 'phone'
   ? !digits(v) || digits(r.lead?.phone).includes(digits(v))
   : String(FILTER_VALUE[k](r) ?? '') === String(v)));
-const opts = (list) => list.map(v => ({ value: v, label: v }));
+export const opts = (list) => list.map(v => ({ value: v, label: v }));
 // خيارات من البيانات نفسها (موظفين / أنواع عقار) بدون تكرار
-const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).map(x => [String(x.id), { value: String(x.id), label: label === 'full_name' ? shortName(x[label]) : x[label] }])).values()]
+export const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boolean).map(x => [String(x.id), { value: String(x.id), label: label === 'full_name' ? shortName(x[label]) : x[label] }])).values()]
   .sort((a, b) => String(a.label).localeCompare(String(b.label), 'ar'));
 
 function ClientFilters({ rows, value, onChange, onClear, limited }) {

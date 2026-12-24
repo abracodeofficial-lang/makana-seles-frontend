@@ -11,6 +11,7 @@ import { Loading } from './components/ui';
 const OwnersPage       = lazy(() => import('./pages/owners/OwnersPage'));
 const LeadsPage        = lazy(() => import('./pages/leads/LeadsPage'));
 const MyRequestsPage   = lazy(() => import('./pages/leads/MyRequestsPage'));
+const MyOwnersPage     = lazy(() => import('./pages/owners/MyOwnersPage'));
 const LeavesPage       = lazy(() => import('./pages/leaves/LeavesPage'));
 const PropertiesPage   = lazy(() => import('./pages/properties/PropertiesPage'));
 const EmployeesPage    = lazy(() => import('./pages/employees/EmployeesPage'));
@@ -65,7 +66,8 @@ function Dashboard() {
           { emoji: '👆', label: 'بصمتي',             path: '/punch',      color: 'cyan' },
           { emoji: '🌴', label: 'الإجازات',          path: '/leaves',     color: 'rose' },
           { emoji: '📋', label: 'لوحتي',             path: '/my-requests', color: 'blue', perm: 'my_board' },
-        ].filter(item => (!item.perm || can(item.perm)) && !(limited && item.path === '/leads')).map(item => (
+          { emoji: '🤝', label: 'لوحتي (الملاك)',    path: '/my-owners',  color: 'green', perm: 'owners_board' },
+        ].filter(item => (!item.perm || can(item.perm)) && !(limited && ['/leads', '/my-owners'].includes(item.path))).map(item => (
           <a key={item.path} href={item.path}
             className="bg-gray-800 border border-gray-700 rounded-xl p-6 hover:border-gray-600 transition-all cursor-pointer group">
             <div className="text-4xl mb-3">{item.emoji}</div>
@@ -158,6 +160,14 @@ export default function App() {
               <ProtectedRoute page="my_board">
                 <Suspense fallback={<Loading />}>
                   <MyRequestsPage />
+                </Suspense>
+              </ProtectedRoute>
+            } />
+
+            <Route path="/my-owners" element={
+              <ProtectedRoute page="owners_board">
+                <Suspense fallback={<Loading />}>
+                  <MyOwnersPage />
                 </Suspense>
               </ProtectedRoute>
             } />

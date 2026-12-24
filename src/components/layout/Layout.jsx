@@ -10,7 +10,7 @@ import { Avatar } from '../ui';
 import {
   Home, Building2, Users, UserCheck, Clock, Calendar,
   FileCheck, Bell, BellRing, MessageCircle, LogOut, Menu, X, Fingerprint, Settings, BarChart2, ShieldCheck,
-  Sun, Moon, Trash2, History, Send, ImageDown, Palette, ChevronDown, KanbanSquare, BookOpen,
+  Sun, Moon, Trash2, History, Send, ImageDown, Palette, ChevronDown, KanbanSquare, BookOpen, ContactRound,
 } from 'lucide-react';
 import { useTheme } from '../../lib/theme';
 
@@ -32,6 +32,7 @@ const NAV = [
   { label: 'الملاك',           path: '/owners',        icon: Users,       section: 'المبيعات',         perm: 'owners' },
   { label: 'المهتمون',         path: '/leads',         icon: UserCheck,   section: 'المبيعات',         perm: 'leads' },
   { label: 'لوحتي',            path: '/my-requests',   icon: KanbanSquare, section: 'المبيعات',        perm: 'my_board' },
+  { label: 'لوحتي (الملاك)',    path: '/my-owners',     icon: ContactRound, section: 'المبيعات',        perm: 'owners_board' },
   { label: 'رسائل واتساب',     path: '/broadcast',     icon: MessageCircle, section: 'التصميم والتسويق',      perm: 'broadcast' },
   { label: 'ضغط الصور',        path: '/marketing/images', icon: ImageDown, section: 'التصميم والتسويق', perm: 'marketing' },
   { label: 'الموظفون',         path: '/employees',    icon: Users,       section: 'الموارد البشرية', perm: 'employees' },
@@ -108,7 +109,7 @@ export default function Layout() {
 
   const visibleNav = NAV.filter(item => {
     if (item.adminOnly) return isAdmin;
-    if (limited && item.path === '/leads') return false; // الأخصائي شغله كله من لوحتي
+    if (limited && ['/leads', '/my-owners'].includes(item.path)) return false; // الأخصائي شغله كله من لوحتي
     if (!item.perm) return true;
     // perm ممكن تكون مصفوفة: يظهر إذا عنده صلاحية على وحدة منهم
     return [].concat(item.perm).some(p => permissions?.[p]?.view === true);
