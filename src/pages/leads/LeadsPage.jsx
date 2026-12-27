@@ -14,7 +14,7 @@ import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, InfoRow, FilterPanel, BreakdownPanel, CountBars, DateField, InlineSelect,
 } from '../../components/ui';
-import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, StickyNote, History, Send } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar, Users, X, UserCheck, Home, Download, Compass, Banknote, CircleDot, ChevronDown, Phone, MessageCircle, MapPin, Check, StickyNote, History, Send } from 'lucide-react';
 
 export const formatDate = (str) => {
   if (!str) return '—';
@@ -1181,18 +1181,95 @@ function EditableName({ value, onSave, saving }) {
 }
 
 // الملاحظات الثابتة بآخر رسالة اللوكيشن — الموظف بيقدر يعدّلها قبل الإرسال
+const BOOKING_NOTES  = '- يرجى إبلاغنا قبل الوصول أو عند تغيير الموعد';
 const LOCATION_NOTES = '- يرجى عدم مشاركة رابط الموقع مع أي طرف آخر\n- يرجى إبلاغنا قبل الوصول أو عند تغيير الموعد';
 
 // رسالة العقار للعميل، بنفس الحقول والقالب لإرسال اللوكيشن ولحجز الزيارة (booking):
 // بتنفتح جاهزة على واتساب الموظف وبتتسجل بسجل الطلب، والحجز بينحفظ كمان بالزيارات
-function LocationForm({ lead, requestId, booking = false, onClose, onSent }) {
+// "16:30" ← "4:30 مساءً"
+const timeText = (t) => {
+  const [h, m] = String(t || '').split(':').map(Number);
+  return Number.isNaN(h) || m === undefined ? '' : `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'صباحاً' : 'مساءً'}`;
+};
+const visitCode = (p) => p?.trial_property_code || p?.property_code || '';
+const isoDay    = (d) => String(d || '').slice(0, 10);
+const visitMessage = ({ name, code, date, time, link, notes }) => [
+  `${name?.trim() || '(اسم العميل)'}، ${link ? 'تم تأكيد اهتمامكم في' : 'تم تأكيد حجز زيارتكم إلى'} العقار كود رقم ${code}`,
+  [date && `التاريخ المتوقع للزيارة: ${publishDate(date)}`, time && `وقت الزيارة: ${timeText(time)}`].filter(Boolean).join('\n'),
+  link && `رابط الوصول للعقار:\n${link}`,
+  notes?.trim() && `ملاحظات:\n${notes.trim()}`,
+].filter(Boolean).join('\n\n');
+
+// خطوات الزيارة بعد الحجز: تأكيد ← إرسال الحجز ← إرسال اللوكيشن ← تمت أو لا (الأوبريشن أو الأخصائي أو الأدمن)
+const VISIT_BADGE = { مجدولة: 'blue', مؤكدة: 'green', تمت: 'teal', 'لم تتم': 'red', ملغية: 'gray' };
+function VisitSteps({ lead, visit: v, onLocation, onChanged }) {
+  const mut = useMutation({
+    mutationFn: (data) => leadRequestsApi.visitStatus(v.id, data),
+    onSuccess: () => { toast.success('تم الحفظ'); return onChanged(); },
+    onError: (err) => { if (!err.response) toast.error('ما انحفظ، جرّب مرة تانية'); },
+  });
+  const day = isoDay(v.visit_date);
+  const time = v.visit_time ? String(v.visit_time).slice(0, 5) : '';
+  const open = ['مجدولة', 'مؤكدة'].includes(v.status), confirmed = v.status === 'مؤكدة';
+  const request = (lead.requests || []).find(r => r.property && r.property.id === v.property_id);
+  const step = (done) => `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed
+    ${done ? 'border-green-500/40 bg-green-500/10 text-green-400' : 'border-gray-700 text-gray-200 hover:border-blue-500'}`;
+  const setResult = (status) => {
+    if (status === 'تمت' && day > new Date().toLocaleDateString('en-CA') && !confirm('موعد الزيارة لسا ما إجا. متأكد إنها تمت؟')) return;
+    mut.mutate({ status });
+  };
+  return (
+    <div className="p-3 bg-gray-800 rounded-xl mb-2 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="font-semibold text-gray-100">{formatDate(v.visit_date)}{time && ` · ${timeText(time)}`}</span>
+        <Badge label={v.status} color={VISIT_BADGE[v.status]} />
+      </div>
+      {(v.property || v.location) && <p className="text-xs text-gray-400">{v.property ? [v.property.name, visitCode(v.property)].filter(Boolean).join(' · ') : v.location}</p>}
+      {open && (<>
+        <div className="flex flex-wrap gap-2">
+          <span className={step(true)}><Check size={13} /> انحجزت</span>
+          {confirmed ? <span className={step(true)}><Check size={13} /> تأكدت</span>
+            : <button type="button" disabled={mut.isPending} onClick={() => mut.mutate({ status: 'مؤكدة' })} className={step(false)}>تأكيد الحجز</button>}
+          {confirmed && lead.phone && lead.name?.trim() ? (
+            <a href={`https://wa.me/${waPhone(lead.phone)}?text=${encodeURIComponent(visitMessage({ name: lead.name, code: visitCode(v.property) || v.location, date: day, time, notes: v.notes }))}`}
+              target="_blank" rel="noopener noreferrer" onClick={() => mut.mutate({ sent: 'booking' })} className={step(!!v.booking_sent_at)}>
+              {v.booking_sent_at ? <><Check size={13} /> انبعت الحجز (إعادة)</> : <><Send size={13} /> إرسال الحجز للمهتم</>}
+            </a>
+          ) : <button type="button" disabled className={step(false)}><Send size={13} /> إرسال الحجز للمهتم</button>}
+          <button type="button" disabled={!request} onClick={() => onLocation(request.id, { date: day, time })} className={step(!!v.location_sent_at)}>
+            {v.location_sent_at ? <><Check size={13} /> انبعت اللوكيشن (إعادة)</> : <><MapPin size={13} /> إرسال اللوكيشن</>}
+          </button>
+        </div>
+        {(!confirmed || !lead.phone || !lead.name?.trim()) && (
+          <p className="text-xs text-gray-500">{!confirmed ? 'أكّد الحجز حتى تقدر ترسله للمهتم.' : !lead.phone ? 'المهتم ما عليه رقم جوال.' : 'اكتب اسم المهتم فوق حتى تقدر ترسله الحجز.'}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-700">
+          <span className="text-xs font-semibold text-gray-300">هل تمت الزيارة؟</span>
+          <Btn size="sm" variant="success" disabled={mut.isPending} onClick={() => setResult('تمت')}>نعم، تمت</Btn>
+          <Btn size="sm" variant="outline" disabled={mut.isPending} onClick={() => setResult('لم تتم')}>لا، ما تمت</Btn>
+          <button type="button" disabled={mut.isPending} onClick={() => confirm('إلغاء الزيارة؟') && mut.mutate({ status: 'ملغية' })}
+            className="ms-auto text-xs font-semibold text-red-400 hover:underline">إلغاء الزيارة</button>
+        </div>
+      </>)}
+      {!open && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+          {v.result_by && <span>حددها {shortName(v.result_by.full_name)}{v.result_at && ` · ${formatDate(v.result_at)}`}</span>}
+          <button type="button" disabled={mut.isPending} onClick={() => mut.mutate({ status: 'مؤكدة' })} className="font-semibold text-blue-400 hover:underline">تغيير</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LocationForm({ lead, requestId, visit, booking = false, onClose, onSent }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
   const requests = (lead.requests || []).filter(r => r.property);
   const [picked, setPicked] = useState(requestId);
   const [name, setName]     = useState(lead.name || '');
-  const [date, setDate]     = useState('');
-  const [notes, setNotes]   = useState(LOCATION_NOTES);
+  const [date, setDate]     = useState(visit?.date || '');
+  const [time, setTime]     = useState(visit?.time || '');
+  const [notes, setNotes]   = useState(booking ? BOOKING_NOTES : LOCATION_NOTES);
 
   const r    = requests.find(x => x.id === picked) || requests[0];
   const code = r?.property.trial_property_code || r?.property.property_code;
@@ -1201,25 +1278,19 @@ function LocationForm({ lead, requestId, booking = false, onClose, onSent }) {
     : !link && !booking ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
     : !lead.phone ? 'المهتم ما عليه رقم جوال' : '';
   const noName = !name.trim();
-  const text = [
-    `${name.trim() || '(اسم العميل)'}، تم تأكيد اهتمامكم في العقار كود رقم ${code}`,
-    date && `التاريخ المتوقع للزيارة: ${publishDate(date)}`,
-    link && `رابط الوصول للعقار:\n${link}`,
-    notes.trim() && `ملاحظات:\n${notes.trim()}`,
-  ].filter(Boolean).join('\n\n');
+  const text = visitMessage({ name, code, date, time, link: !booking && link, notes });
 
   // التاريخ إجباري للحجز بس، واليوم بتوقيت الجهاز
   const dateError = !booking ? '' : !date ? 'حدد التاريخ المتوقع للزيارة' : date < new Date().toLocaleDateString('en-CA') ? 'التاريخ لازم يكون اليوم أو بعده' : '';
   const bookMut = useMutation({
-    mutationFn: () => visitsApi.create({ lead_id: lead.id, property_id: r.property.id, name: name.trim(), visit_date: date, notes: notes.trim() || null }),
-    onSuccess: () => { toast.success('تم حجز الزيارة'); onSent(); onClose(); },
+    mutationFn: () => visitsApi.create({ lead_id: lead.id, property_id: r.property.id, name: name.trim(), visit_date: date, visit_time: time || null, notes: notes.trim() || null }),
+    onSuccess: () => { toast.success('تم حجز الزيارة. كمّل خطواتها: التأكيد والإرسال'); onClose(); onSent(); },
     onError: (err) => { if (!err.response) toast.error('ما انحفظ الحجز، جرّب مرة تانية'); },
   });
 
-  const label = booking ? 'حجز وإرسال على واتساب' : 'إرسال على واتساب';
-  const sent = (e) => {
-    if (booking) { if (bookMut.isPending) e.preventDefault(); else bookMut.mutate(); return; }
-    leadRequestsApi.location(r.id, { name: name.trim(), visit_date: date || null }).then(onSent)
+  const label = 'إرسال على واتساب';
+  const sent = () => {
+    leadRequestsApi.location(r.id, { name: name.trim(), visit_date: date || null, visit_time: (date && time) || null }).then(onSent)
       .catch(() => toast.error('الرسالة انفتحت، بس ما انحفظت بسجل الطلب'));
     onClose();
   };
@@ -1235,16 +1306,18 @@ function LocationForm({ lead, requestId, booking = false, onClose, onSent }) {
         <Input label="اسم العميل *" autoFocus={!lead.name} error={noName && (booking ? 'اكتب اسم العميل حتى تقدر تحجز الزيارة' : 'اكتب اسم العميل حتى تقدر ترسل اللوكيشن')} value={name} maxLength={255} onChange={e => setName(e.target.value)} />
         <Input label="رقم الجوال" value={lead.phone || ''} dir="ltr" disabled />
         <Input label={booking ? 'التاريخ المتوقع للزيارة *' : 'التاريخ المتوقع للزيارة (اختياري)'} error={dateError} type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <Input label="وقت الزيارة (اختياري)" type="time" value={time} onChange={e => setTime(e.target.value)} />
       </div>
       <Textarea label="ملاحظات" value={notes} onChange={e => setNotes(e.target.value)} rows={3} />
       {problem ? <p className="text-xs text-red-400">{problem}</p> : (
         <div>
-          <p className="text-xs font-semibold text-gray-400 mb-1">الرسالة</p>
+          <p className="text-xs font-semibold text-gray-400 mb-1">{booking ? 'رسالة الحجز (بتنبعت بعد التأكيد)' : 'الرسالة'}</p>
           <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-gray-200 p-3 rounded-lg border border-gray-700">{text}</p>
         </div>
       )}
       <div className="flex gap-2">
-        {problem || noName || dateError ? <Btn size="sm" disabled><Send size={13} /> {label}</Btn> : (
+        {booking ? <Btn size="sm" disabled={!!problem || noName || !!dateError || bookMut.isPending} onClick={() => bookMut.mutate()}><Calendar size={13} /> حجز الزيارة</Btn>
+          : problem || noName || dateError ? <Btn size="sm" disabled><Send size={13} /> {label}</Btn> : (
           <a href={`https://wa.me/${waPhone(lead.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={sent}
             className="inline-flex items-center gap-1.5 font-semibold rounded-lg px-3 py-1.5 text-xs bg-green-600 hover:bg-green-700 text-white">
             <Send size={13} /> {label}
@@ -1260,7 +1333,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
-  const [showLocation, setShowLocation]     = useState(false);
+  const [showLocation, setShowLocation]     = useState(false); // true، أو { requestId, date, time } من زيارة محجوزة
   const [activeRequest, setActiveRequest]   = useState(null);
 
   const { data, isLoading, isPlaceholderData } = useQuery({
@@ -1275,6 +1348,8 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
   useNavKeys(nav, showVisitForm || showLocation);
 
   const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: ['lead', id] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
+
+  const visitsChanged = () => { qc.invalidateQueries({ queryKey: ['visits'] }); return invalidate(); };
 
   // تعديل مباشر من التفاصيل: الاسم، الصفة، درجة الاهتمام
   const editMut = useMutation({
@@ -1292,7 +1367,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
-          {onDelete && !limited && <Btn variant="ghost" className="text-red-400" disabled={isPlaceholderData || deleting} onClick={onDelete}><Trash2 size={14}/> حذف المهتم</Btn>}
+          {onDelete && !limited && <Btn variant="ghost" className="text-red-400" title="حذف المهتم" aria-label="حذف المهتم" disabled={isPlaceholderData || deleting} onClick={onDelete}><Trash2 size={16}/></Btn>}
           {!limited && <Btn onClick={() => { setShowLocation(false); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
           <Btn variant="success" onClick={() => { setShowVisitForm(false); setShowLocation(true); }}><MapPin size={14}/> إرسال اللوكيشن</Btn>
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
@@ -1323,25 +1398,24 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
           <BadgeSelect disabled={limited} value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
-      <LeadRequests key={l.id} lead={l} onChanged={invalidate} onActive={setActiveRequest} />
-
       {l.visits?.length > 0 && (
-        <div className="mt-4">
-          <p className="text-xs font-semibold text-gray-400 uppercase mb-2">الزيارات السابقة</p>
-          {l.visits.map(v => (
-            <div key={v.id} className="flex items-center justify-between p-2.5 bg-gray-800 rounded-lg mb-2 text-xs">
-              <span className="text-gray-300">{formatDate(v.visit_date)}{v.visit_time && ` — ${v.visit_time.slice(0, 5)}`}</span>
-              <Badge label={v.status} color={v.status === 'مؤكدة' ? 'green' : 'blue'} />
-            </div>
+        <div className="mt-4" id="lead-visits">
+          <p className="text-xs font-semibold text-gray-400 mb-2">الزيارات</p>
+          {[...l.visits].sort((a, b) => b.id - a.id).map(v => (
+            <VisitSteps key={v.id} lead={l} visit={v} onChanged={visitsChanged}
+              onLocation={(requestId, when) => { setShowVisitForm(false); setShowLocation({ requestId, ...when }); }} />
           ))}
         </div>
       )}
+      <LeadRequests key={l.id} lead={l} onChanged={invalidate} onActive={setActiveRequest} />
+
       </div>
 
-      {showLocation && <LocationForm key={`${l.id}-${activeRequest}`} lead={l} requestId={activeRequest} onClose={() => setShowLocation(false)} onSent={invalidate} />}
+      {showLocation && <LocationForm key={`${l.id}-${showLocation.requestId || activeRequest}-${showLocation.date || ''}`} lead={l} requestId={showLocation.requestId || activeRequest} visit={showLocation}
+        onClose={() => setShowLocation(false)} onSent={visitsChanged} />}
 
       {showVisitForm && <LocationForm key={`visit-${l.id}-${activeRequest}`} booking lead={l} requestId={activeRequest} onClose={() => setShowVisitForm(false)}
-        onSent={() => { qc.invalidateQueries({ queryKey: ['visits'] }); invalidate(); }} />}
+        onSent={() => visitsChanged().then(() => setTimeout(() => document.getElementById('lead-visits')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100))} />}
 
     </Modal>
   );

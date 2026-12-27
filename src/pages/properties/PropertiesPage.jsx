@@ -1512,9 +1512,9 @@ function PropertyDetail({ id, onClose, nav }) {
           )}
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
           {canAuth('properties', 'edit') && (
-            <Btn variant="ghost" className="text-red-400" disabled={isPlaceholderData || deleteMut.isPending}
+            <Btn variant="ghost" className="text-red-400" title="حذف العقار" aria-label="حذف العقار" disabled={isPlaceholderData || deleteMut.isPending}
               onClick={() => confirm(`حذف العقار "${p.name}" (${p.property_code})؟`) && deleteMut.mutate(p.id)}>
-              <Trash2 size={14}/> حذف العقار
+              <Trash2 size={16}/>
             </Btn>
           )}
         </div>

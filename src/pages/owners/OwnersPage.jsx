@@ -496,7 +496,7 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
       headerExtra={<DetailNav nav={nav} noun="المالك" />}
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={<>
-        <Btn variant="ghost" className="text-red-400" disabled={isPlaceholderData || deleting} onClick={onDelete}><Trash2 size={14}/> حذف المالك</Btn>
+        <Btn variant="ghost" className="text-red-400" title="حذف المالك" aria-label="حذف المالك" disabled={isPlaceholderData || deleting} onClick={onDelete}><Trash2 size={16}/></Btn>
         <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
       </>}>
       <div key={o.id} className={navSlideClass(nav, isPlaceholderData)}>

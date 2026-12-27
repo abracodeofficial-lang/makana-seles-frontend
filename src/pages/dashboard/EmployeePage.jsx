@@ -194,7 +194,7 @@ function VisitsTab({ items }) {
           <Td label="الوقت">{v.visit_time ? String(v.visit_time).slice(0, 5) : '—'}</Td>
           <Td label="المهتم"><span className="font-semibold text-gray-100">{v.lead?.name || '—'}</span></Td>
           <Td label="العقار"><span dir="ltr" className="font-mono text-xs">{v.property?.trial_property_code || v.property?.property_code || '—'}</span></Td>
-          <Td label="الحالة"><Badge label={v.status || '—'} color={v.status === 'تمت' ? 'green' : v.status === 'ملغية' ? 'red' : 'amber'} /></Td>
+          <Td label="الحالة"><Badge label={v.status || '—'} color={v.status === 'تمت' ? 'green' : ['ملغية', 'لم تتم'].includes(v.status) ? 'red' : 'amber'} /></Td>
           <Td label="ملاحظات"><span className="text-xs text-gray-400">{v.notes || '—'}</span></Td>
         </Tr>
       ))}
