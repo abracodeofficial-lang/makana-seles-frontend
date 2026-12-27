@@ -11,6 +11,9 @@ export const isUrl     = (v) => { try { return /^https?:$/.test(new URL(v).proto
 export const yn = (v) => v ? 'نعم' : 'لا';
 export const fmt = (n) => n ? Number(n).toLocaleString('en-US') : '—';
 
+export const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
+export const PROPERTY_STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red' };
+
 // رابط للعرض — http/https بس، وأي قيمة تانية بتنعرض نص حتى ما تنفتح كسكربت
 export function LinkValue({ url }) {
   if (!isUrl(url)) return <span dir="ltr" className="break-all">{url}</span>;

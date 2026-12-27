@@ -50,6 +50,7 @@ export const propertiesApi = {
   show:           (id)         => client.get(`/properties/${id}`),
   create:         (data)       => client.post('/properties', data),
   update:         (id, data)   => client.put(`/properties/${id}`, data),
+  changeStatus:   (id, status) => client.patch(`/properties/${id}/status`, { status }),
   delete:         (id)         => client.delete(`/properties/${id}`),
   uploadDocument: (id, formData) => client.post(`/properties/${id}/documents`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -124,7 +125,6 @@ export const leadRequestsApi = {
   operationStatus:   (id, data)     => client.patch(`/lead-requests/${id}/operation-status`, data),
   operationEmployee: (id, data)     => client.patch(`/lead-requests/${id}/operation-employee`, data),
   status:            (id, data)     => client.patch(`/lead-requests/${id}/status`, data),
-  propertyStatus:    (id, data)     => client.patch(`/lead-requests/${id}/property-status`, data),
   propertyDetails:   (id)           => client.get(`/lead-requests/${id}/property`),
   cancel:            (id, data)     => client.delete(`/lead-requests/${id}`, { data }),
   transferOptions:   ()             => client.get('/lead-requests/transfer-options'),

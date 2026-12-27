@@ -18,7 +18,7 @@ import {
   InlineSelect,
 } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
-import { DetailSection, LinkValue, PropertyBasicSection, PropertyDetailsSection, fmt, isEmpty, isUrl, publishDate, publishISO } from './PropertySections';
+import { PROPERTY_STATUSES, DetailSection, LinkValue, PropertyBasicSection, PropertyDetailsSection, fmt, isEmpty, isUrl, publishDate, publishISO } from './PropertySections';
 import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
@@ -75,7 +75,6 @@ function MediaBar({ photo, design, video }) {
   );
 }
 
-const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
 
 export default function PropertiesPage() {
   const priceCategories = usePriceCategories();
@@ -87,6 +86,7 @@ export default function PropertiesPage() {
   useOpenParam(setShowDetail);
   const canAuth = useAuthStore(s => s.can);
   const canWrite = canAuth('properties', 'edit');
+  const canStatus = canAuth('property_status', 'edit'); // فريق الملاك والأدمن
   const canApprove = canAuth('publishing', 'approve');
   const seesOwners = canAuth('owners', 'view') || canWrite;
   const [editing, setEditing]       = useState(null);
@@ -138,7 +138,7 @@ export default function PropertiesPage() {
 
   // تغيير الحالة مباشرة من الكرت
   const statusMut = useMutation({
-    mutationFn: ({ id, status }) => propertiesApi.update(id, { status }),
+    mutationFn: ({ id, status }) => propertiesApi.changeStatus(id, status),
     onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['properties'] }); },
   });
 
@@ -320,7 +320,7 @@ export default function PropertiesPage() {
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       {prop.is_opportunity && <OpportunityBadge />}
                       <Badge label={prop.property_type?.name || '—'} color="blue" />
-                      <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canWrite}
+                      <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canStatus}
                         onChange={v => statusMut.mutateAsync({ id: prop.id, status: v })} />
                       <PublishStateBadge state={prop.publish_state} />
                       {prop.is_verified && <Badge label="محقق" color="green" />}
@@ -696,6 +696,7 @@ function DraftsModal({ open, onClose, drafts, onOpen }) {
 }
 
 function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSaveDraft, onClearDraft }) {
+  const canStatus = useAuthStore(s => s.can('property_status', 'edit'));
   const canAddOwner = useAuthStore(st => st.can('owners', 'add'));
   const qc = useQueryClient();
   const [tab, setTab]               = useState('basic');
@@ -1019,7 +1020,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
           <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" type="date" value={publishISO(form.trial_publish_date)} onChange={e => set('trial_publish_date', e.target.value)} />
-          <Select error={errors.status} label="الحالة *"         value={form.status} onChange={e => set('status', e.target.value)}
+          <Select error={errors.status} label={canStatus ? 'الحالة *' : 'الحالة (بيغيرها فريق الملاك)'} disabled={!canStatus} value={canStatus || editing ? form.status : 'متاح'} onChange={e => set('status', e.target.value)}
             options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
         </div>
       )}

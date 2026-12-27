@@ -5,9 +5,11 @@ import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ownerBoardApi } from '../../api/services';
+import { ownerBoardApi, propertiesApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
-import { Loading, ErrorMsg, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
+import useAuthStore from '../../store/authStore';
+import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
+import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
 import { CalendarClock, CheckCircle, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import { KpiCard, FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, uniq, opts } from '../leads/MyRequestsPage';
@@ -196,12 +198,19 @@ function TeamModal({ onClose, onChanged }) {
 }
 
 function OwnerFile({ id, onClose, onSaved }) {
+  const canStatus = useAuthStore(s => s.can('property_status', 'edit'));
   const qc = useQueryClient();
   const { data: o, isError } = useQuery({
     queryKey: ['owner-board-file', id],
     queryFn: () => ownerBoardApi.show(id).then(r => r.data.data),
   });
   const saved = () => { qc.invalidateQueries({ queryKey: ['owner-board-file', id] }); onSaved(); };
+  const changeStatus = async (propertyId, status) => {
+    await propertiesApi.changeStatus(propertyId, status);
+    toast.success('تم تحديث حالة العقار');
+    qc.invalidateQueries({ queryKey: ['properties'] });
+    saved();
+  };
   return (
     <Modal open onClose={onClose} title="ملف المالك" width="max-w-2xl" footer={<Btn variant="outline" onClick={onClose}>إغلاق</Btn>}>
       {isError ? <ErrorMsg /> : !o ? <Loading /> : (
@@ -236,7 +245,8 @@ function OwnerFile({ id, onClose, onSaved }) {
                 <div key={p.id} className="p-3 bg-gray-800 rounded-lg">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold text-gray-100 min-w-0">{p.name} <span className="text-xs font-normal text-gray-500 font-mono" dir="ltr">{p.code}</span></p>
-                    <Badge label={p.status} color={p.status === 'متاح' ? 'green' : p.status === 'محجوز' ? 'amber' : 'red'} />
+                    <InlineSelect label="حالة العقار" value={p.status} options={PROPERTY_STATUSES} colors={PROPERTY_STATUS_COLOR} disabled={!canStatus}
+                      onChange={v => changeStatus(p.id, v)} />
                   </div>
                   <p className="mt-1 text-xs text-gray-400">{[p.property_type, p.direction, p.price > 0 && `${formatMoney(p.price)} ريال`].filter(Boolean).join(' · ')}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">

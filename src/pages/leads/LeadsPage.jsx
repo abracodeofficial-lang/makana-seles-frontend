@@ -872,7 +872,6 @@ function UpdateItem({ u, last, onSaved }) {
   );
 }
 
-const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
 const PROPERTY_STATUS_COLOR = { متاح: 'green', محجوز: 'amber', مباع: 'red' };
 
 // عقار الطلب + تفاصيله: معلومات العقار والتفاصيل بس، بدون المالك وباقي الأقسام
@@ -963,7 +962,7 @@ function RequestPanel({ lead, r, onChanged }) {
       {r.property && <RequestProperty key={r.id} r={r} />}
 
       {/* المسؤولين والحالة */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div className={`grid grid-cols-2 gap-2 text-xs ${!limited && r.property ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
         {!limited && <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأوبريشن</p>
           {changingOp ? (
@@ -982,11 +981,11 @@ function RequestPanel({ lead, r, onChanged }) {
             </p>
           )}
         </div>}
-        {limited && r.property && (
+        {/* عرض بس: الحالة بيغيرها فريق الملاك */}
+        {r.property && (
           <div className="p-2.5 rounded-xl bg-gray-800">
             <p className="text-gray-500 mb-0.5">حالة العقار</p>
-            <BadgeSelect value={r.property.status} options={PROPERTY_STATUSES} colors={PROPERTY_STATUS_COLOR}
-              onChange={status => run.mutateAsync({ fn: leadRequestsApi.propertyStatus, data: { status } })} />
+            <Badge label={r.property.status || '—'} color={PROPERTY_STATUS_COLOR[r.property.status] || 'gray'} />
           </div>
         )}
         <div className="p-2.5 rounded-xl bg-gray-800">
