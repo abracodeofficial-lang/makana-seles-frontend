@@ -1253,13 +1253,15 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
   );
 }
 
+const EMPTY_VISIT = { name: '', location: '', visit_date: '', visit_time: '', notes: '' };
+
 export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
   const [showLocation, setShowLocation]     = useState(false);
   const [activeRequest, setActiveRequest]   = useState(null);
-  const [visitForm, setVisitForm]         = useState({ location: '', visit_date: '', visit_time: '', notes: '' });
+  const [visitForm, setVisitForm]         = useState(EMPTY_VISIT);
 
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['lead', id],
@@ -1285,8 +1287,10 @@ export function LeadDetail({ id, onClose, nav }) {
     mutationFn: (data) => visitsApi.create({ ...data, lead_id: id }),
     onSuccess: () => {
       toast.success('تم حجز الزيارة');
-      qc.invalidateQueries(['visits']);
+      qc.invalidateQueries({ queryKey: ['visits'] });
+      invalidate(); // الاسم ممكن ينحفظ بملف المهتم مع الحجز
       setShowVisitForm(false);
+      setVisitForm(EMPTY_VISIT);
     },
   });
 
@@ -1299,7 +1303,7 @@ export function LeadDetail({ id, onClose, nav }) {
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
-          {!limited && <Btn onClick={() => { setShowLocation(false); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
+          {!limited && <Btn onClick={() => { setShowLocation(false); setVisitForm(f => ({ ...f, name: l.name || '' })); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
           <Btn variant="success" onClick={() => { setShowVisitForm(false); setShowLocation(true); }}><MapPin size={14}/> إرسال اللوكيشن</Btn>
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </>
@@ -1349,14 +1353,19 @@ export function LeadDetail({ id, onClose, nav }) {
       {showVisitForm && (
         <div className="mt-4 p-4 bg-gray-800 rounded-xl space-y-3">
           <p className="text-sm font-bold text-gray-200">حجز زيارة جديدة</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input label="اسم العميل *" value={visitForm.name} maxLength={255} onChange={e => setVisitForm(f => ({ ...f, name: e.target.value }))}
+              error={!visitForm.name.trim() && 'اكتب اسم العميل حتى تقدر تحجز الزيارة'} />
+            <Input label="رقم الجوال" value={l.phone || ''} dir="ltr" disabled />
+          </div>
           <Input label="العقار / الموقع *" value={visitForm.location}    onChange={e => setVisitForm(f => ({ ...f, location: e.target.value }))} />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="التاريخ *" value={visitForm.visit_date} onChange={e => setVisitForm(f => ({ ...f, visit_date: e.target.value }))} type="date" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input label="التاريخ المتوقع للزيارة *" value={visitForm.visit_date} onChange={e => setVisitForm(f => ({ ...f, visit_date: e.target.value }))} type="date" />
             <Input label="الوقت *"   value={visitForm.visit_time} onChange={e => setVisitForm(f => ({ ...f, visit_time: e.target.value }))} type="time" />
           </div>
           <Textarea label="ملاحظات" value={visitForm.notes} onChange={e => setVisitForm(f => ({ ...f, notes: e.target.value }))} rows={2} />
           <div className="flex gap-2">
-            <Btn size="sm" onClick={() => visitMut.mutate(visitForm)} loading={visitMut.isPending}>📅 حجز الزيارة</Btn>
+            <Btn size="sm" disabled={!visitForm.name.trim() || visitMut.isPending} onClick={() => visitMut.mutate(visitForm)} loading={visitMut.isPending}>📅 حجز الزيارة</Btn>
             <Btn size="sm" variant="outline" onClick={() => setShowVisitForm(false)}>إلغاء</Btn>
           </div>
         </div>

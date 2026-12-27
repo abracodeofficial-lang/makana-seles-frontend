@@ -114,7 +114,7 @@ export function Input({ label, error, className = '', type, ...props }) {
       <div className="relative">
         <input
           type={isPassword && shown ? 'text' : type}
-          className={`w-full bg-gray-800 border ${error ? 'border-red-500' : 'border-gray-700'} rounded-lg px-3 py-2.5 h-[42px] text-sm text-gray-100 outline-none focus:border-blue-500 transition-colors placeholder:text-gray-600 ${isPassword ? 'pl-10' : ''} ${className}`}
+          className={`w-full bg-gray-800 border ${error ? 'border-red-500' : 'border-gray-700'} rounded-lg px-3 py-2.5 h-[42px] text-sm text-gray-100 outline-none focus:border-blue-500 transition-colors placeholder:text-gray-600 ${isPassword ? 'pl-10' : ''} ${type === 'time' ? 'block appearance-none min-w-full' : ''} ${className}`}
           {...props}
         />
         {isPassword && (
