@@ -52,8 +52,7 @@ export function PropertyBasicSection({ p }) {
       <InfoRow label="رقم القطعة"    value={p.plot_number} />
       <InfoRow label="رقم المخطط"    value={p.plan_number} />
       <InfoRow label="رابط موقع العقار" value={p.map_url && <LinkValue url={p.map_url} />} />
-      <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
-      <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
+      <InfoRow label="سعر البيع"      value={`${fmt(p.listed_price)} ريال`} />
       <InfoRow label="تاريخ النشر التجريبي" value={publishDate(p.trial_publish_date)} />
       <InfoRow label="الحالة"        value={p.status} />
     </DetailSection>

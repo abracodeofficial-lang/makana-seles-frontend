@@ -233,7 +233,7 @@ function SalesReports() {
       'المدينة':       p.city?.name || '—',
       'الحي':          p.neighborhood?.name || '—',
       'الحالة':        p.status,
-      'السعر المعروض': p.listed_price,
+      'سعر البيع': p.listed_price,
       'المساحة':       p.total_area_text || p.total_area,
       'تاريخ الإضافة': p.created_at?.slice(0, 10),
     }),

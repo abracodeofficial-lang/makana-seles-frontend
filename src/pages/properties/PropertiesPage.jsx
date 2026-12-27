@@ -192,7 +192,10 @@ export default function PropertiesPage() {
         'التقييم العام (من 5)': isEmpty(p.rating_overall) ? '—' : Number(p.rating_overall),
         'الحالة':         p.status,
         'تصنيف النشر':    p.publish_state?.note || p.publish_state?.label || '—',
-        'السعر المعروض':  p.listed_price,
+        'سعر البيع':      p.listed_price,
+        'السعر الصافي':   p.net_price,
+        'تاريخ تحديث السعر': p.price_update_date?.slice(0, 10) || '—',
+        'مبلغ عمولة مكانة': Number(p.commission_amount) || '—',
         'المساحة':        formatArea(p),
         'تاريخ الإضافة':  p.created_at?.slice(0, 10),
       }));
@@ -453,7 +456,7 @@ export default function PropertiesPage() {
 const FORM_DEFAULTS = {
   name: '', property_type_id: '', marketing_type_id: '', usage_type_id: '',
   status: 'متاح', listed_price: 0, net_price: 0, total_area_text: '',
-  marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null,
+  marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null, commission_amount: '', price_update_date: '',
   ad_license_expiry: '',
   city_id: '', neighborhood_id: '', location_category: '', price_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
   map_url: '', latitude: '', longitude: '', nearby_places: '',
@@ -570,16 +573,16 @@ const COMMISSION_RATES = [40, 50, 60, 70, 80, 90, 100];
 const commissionOptions = COMMISSION_RATES.map(v => ({ value: String(v), label: `${v}%` }));
 const commissionValue = (v) => (Number(v) > 0 ? String(Number(v)) : '');
 
-// كل حقول "معلومات العقار" إجبارية بالإضافة والتعديل (نفس القائمة بالسيرفر: PropertyController::BASIC_REQUIRED)
+// كل حقول "معلومات العقار" إجبارية بالإضافة والتعديل، ومعهم السعر الصافي بتاب المالك (نفس القائمة بالسيرفر: PropertyController::BASIC_REQUIRED)
 const BASIC_REQUIRED = {
   name: 'اسم العقار', property_type_id: 'نوع العقار', total_area_text: 'المساحة', city_id: 'المدينة', neighborhood_id: 'الحي',
   usage_type_id: 'الاستخدام', trial_property_code: 'الكود', marketing_type_id: 'فئة العقارات', price_category: 'فئة السعر',
   location_category: 'فئة المواقع', plot_number: 'رقم القطعة', plan_number: 'رقم المخطط', map_url: 'رابط موقع العقار',
-  net_price: 'السعر الصافي', listed_price: 'السعر المعروض',
+  listed_price: 'سعر البيع',
   trial_publish_date: 'تاريخ النشر التجريبي', status: 'الحالة',
 };
 const missingBasic = (f) => Object.fromEntries(Object.entries(BASIC_REQUIRED)
-  .filter(([k]) => !String(f[k] ?? '').trim() || (['total_area_text', 'net_price', 'listed_price'].includes(k) && Number(f[k]) === 0))
+  .filter(([k]) => !String(f[k] ?? '').trim() || (['total_area_text', 'listed_price'].includes(k) && Number(f[k]) === 0))
   .map(([k, label]) => [k, `${label}: حقل مطلوب`]));
 
 const TAB_RULES = {
@@ -588,13 +591,14 @@ const TAB_RULES = {
     plot_number:  tooLong(f.plot_number, 50) && 'رقم القطعة طويل (50 حرف كحد أقصى)',
     map_url:      !isEmpty(f.map_url) && !isUrl(f.map_url) && 'الرابط لازم يكون كامل ويبلّش بـ https://',
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
-    net_price:        negative(f.net_price) && 'السعر ما بيصير سالب',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_publish_date: !isEmpty(f.trial_publish_date) && !/^\d{4}-\d{2}-\d{2}$/.test(publishISO(f.trial_publish_date)) && 'اختار التاريخ من التقويم',
     trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
     ...missingBasic(f),
   }),
   owner: (f) => ({
+    net_price:       !Number(f.net_price) ? 'السعر الصافي: حقل مطلوب' : negative(f.net_price) && 'السعر ما بيصير سالب',
+    commission_amount: negative(f.commission_amount) && 'المبلغ ما بيصير سالب',
     commission_rate: Number(f.commission_rate) > 0 && !COMMISSION_RATES.includes(Number(f.commission_rate)) && 'اختار النسبة من القائمة',
     deed_number:     tooLong(f.deed_number, 100) && 'رقم الصك طويل (100 حرف كحد أقصى)',
     brokerage_contract_number: tooLong(f.brokerage_contract_number, 100) && 'رقم العقد طويل (100 حرف كحد أقصى)',
@@ -726,6 +730,12 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     setErrors(e => (e[k] ? { ...e, [k]: undefined } : e));
   };
   const [errors, setErrors] = useState({});
+
+  // أي تغيير بالسعر بيحط تاريخ اليوم بـ"تاريخ تحديث السعر"، وبيضل قابل للتعديل
+  const setPrice = (k, v) => {
+    set(k, v);
+    if (Number(v) !== Number(form[k])) set('price_update_date', new Date().toLocaleDateString('en-CA'));
+  };
 
   // لما التقييم يوصل حد الفرصة بيصير "نعم"، ولما ينزل عنه بيرجع بدون اختيار
   const setRating = (k, v) => {
@@ -871,7 +881,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       if (editing) await propertiesApi.update(editing.id, form);
       else {
         const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
-        for (const [kind, label] of IMAGE_SLOTS) {
+        for (const [kind, label] of [['verify', VERIFY_LABEL], ...IMAGE_SLOTS]) {
           if (!pendingImages[kind]) continue;
           try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }
           catch (err) { toast.error(`انحفظ العقار بس ما انرفعت ${label}: ${uploadError(err)}`); }
@@ -910,7 +920,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   // مؤشر اكتمال التابات — فقط الحقول الإلزامية
   const tabComplete = {
     basic:    !Object.keys(tabErrors('basic', form)).length,
-    owner:    true,
+    owner:    !Object.keys(tabErrors('owner', form)).length,
     details:  true,
     media:    true,
     marketing: true,
@@ -1004,8 +1014,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <Input error={errors.plot_number} label="رقم القطعة *" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
           <Input error={errors.plan_number} label="رقم المخطط *" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
           <UrlField error={errors.map_url} label="رابط موقع العقار *" value={form.map_url} onChange={e => set('map_url', e.target.value)} />
-          <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *"  value={form.net_price}    onChange={e => set('net_price', e.target.value)} />
-          <MoneyInput error={errors.listed_price} label="السعر المعروض (ريال) *" value={form.listed_price} onChange={e => set('listed_price', e.target.value)} />
+          <MoneyInput error={errors.listed_price} label="سعر البيع (ريال) *" value={form.listed_price} onChange={e => setPrice('listed_price', e.target.value)} />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" type="date" value={publishISO(form.trial_publish_date)} onChange={e => set('trial_publish_date', e.target.value)} />
           <Select error={errors.status} label={canStatus ? 'الحالة *' : 'الحالة (بيغيرها فريق الملاك)'} disabled={!canStatus} value={canStatus || editing ? form.status : 'متاح'} onChange={e => set('status', e.target.value)}
             options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
@@ -1106,11 +1115,14 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <MoneyInput error={errors.net_price} label="السعر الصافي (ريال) *" value={form.net_price} onChange={e => setPrice('net_price', e.target.value)} />
+            <Input error={errors.price_update_date} type="date" label="تاريخ تحديث السعر" value={String(form.price_update_date || '').slice(0, 10)} onChange={e => set('price_update_date', e.target.value)} />
             <Select label="الصفة" value={form.advertiser_role || ''} onChange={e => set('advertiser_role', e.target.value)}
               options={['مالك','وكيل','وسيط','مطور'].map(v => ({ value: v, label: v }))} />
             <Select label="نوع التسويق" value={form.marketing_agreement || ''} onChange={e => set('marketing_agreement', e.target.value)}
               options={['عقد وساطة','اتفاق مرن'].map(v => ({ value: v, label: v }))} />
             <Select error={errors.commission_rate} label="نسبة عمولة مكانة (%)" value={commissionValue(form.commission_rate)} onChange={e => set('commission_rate', e.target.value)} options={commissionOptions} />
+            <MoneyInput error={errors.commission_amount} label="مبلغ عمولة مكانة (ريال)" value={form.commission_amount ?? ''} onChange={e => set('commission_amount', e.target.value)} />
             <Input error={errors.deed_number} label="رقم السجل العقاري أو الصك" value={form.deed_number || ''} onChange={e => set('deed_number', e.target.value)} dir="ltr" />
             <Input error={errors.brokerage_contract_number} label="رقم عقد الوساطة" value={form.brokerage_contract_number || ''} onChange={e => set('brokerage_contract_number', e.target.value)} dir="ltr" />
             <Input type="date" label="تاريخ انتهاء عقد الوساطة" value={String(form.brokerage_contract_expiry || '').slice(0, 10)} onChange={e => set('brokerage_contract_expiry', e.target.value)} />
@@ -1128,6 +1140,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
               <MoneyInput error={errors.mortgage_amount} label="مبلغ الرهن" value={form.mortgage_amount} onChange={e => set('mortgage_amount', e.target.value)} />
             )}
           </div>
+          <PropertyImageSlot propertyId={editing?.id} kind="verify" label={VERIFY_LABEL} hint="للاستخدام الداخلي، ما بتنزل مع صور النشر"
+            pending={pendingImages.verify} onPendingChange={file => setPendingImages(p => ({ ...p, verify: file }))} />
         </div>
       )}
 
@@ -1261,6 +1275,7 @@ const SectionTitle = ({ children }) => (
 
 
 const IMAGE_SLOTS = [['cover', 'صورة الكفر'], ['poster', 'صورة البوستر']];
+const VERIFY_LABEL = 'صورة العقار للتحقق';
 const IMAGE_MAX_MB = 10;
 const uploadSlotImage = (propertyId, kind, file) => {
   const fd = new FormData();
@@ -1270,11 +1285,11 @@ const uploadSlotImage = (propertyId, kind, file) => {
 };
 
 // صورة وحدة محددة (كفر / بوستر): رفع صورة جديدة بيستبدل القديمة. بعقار جديد بتنختار هلأ وبتنرفع مع الحفظ
-function PropertyImageSlot({ propertyId, kind, label, pending, onPendingChange }) {
+function PropertyImageSlot({ propertyId, kind, label, hint, pending, onPendingChange }) {
   const qc = useQueryClient();
   const { data: all = [] } = useQuery({
     queryKey: ['property-images', propertyId],
-    queryFn:  () => propertiesApi.show(propertyId).then(r => r.data.data.images || []),
+    queryFn:  () => propertiesApi.show(propertyId).then(r => [...(r.data.data.images || []), r.data.data.verification_image].filter(Boolean)),
     enabled:  !!propertyId,
   });
   const image   = all.find(i => i.kind === kind);
@@ -1316,7 +1331,7 @@ function PropertyImageSlot({ propertyId, kind, label, pending, onPendingChange }
               onChange={e => { pick(e.target.files[0]); e.target.value = ''; }} />
           </label>
       </div>
-      {!src ? <p className="text-xs text-gray-500">اختيارية — JPG أو PNG أو WEBP لحد {IMAGE_MAX_MB}MB</p> : (
+      {!src ? <p className="text-xs text-gray-500">اختيارية — JPG أو PNG أو WEBP لحد {IMAGE_MAX_MB}MB{hint && ` · ${hint}`}</p> : (
           <div className="relative">
             <img src={src} alt={label} loading="lazy" className="w-full h-32 object-cover rounded-lg" />
             <button type="button" title="حذف" onClick={remove}
@@ -1419,7 +1434,6 @@ function PropertyDetail({ id, onClose, nav }) {
           </div>
           <div className="text-left">
             <p className="text-2xl font-black text-blue-400">{fmt(p.listed_price)} ريال</p>
-            <p className="text-xs text-gray-400">صافي: {fmt(p.net_price)} ريال</p>
             <p className="text-xs text-gray-500">{formatArea(p) || 0} م²{Number(p.price_per_meter) > 0 && ` •${fmt(p.price_per_meter)} ريال/م²`}</p>
           </div>
         </div>
@@ -1464,9 +1478,12 @@ function PropertyDetail({ id, onClose, nav }) {
       </div>
       )
       }>
+        <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
+        <InfoRow label="تاريخ تحديث السعر" value={p.price_update_date?.slice(0, 10)} />
         <InfoRow label="الصفة"          value={p.advertiser_role} />
         <InfoRow label="نوع التسويق"    value={p.marketing_agreement} />
         <InfoRow label="نسبة عمولة مكانة" value={p.commission_rate > 0 ? `${Number(p.commission_rate)}%` : null} />
+        <InfoRow label="مبلغ عمولة مكانة" value={p.commission_amount > 0 ? `${fmt(p.commission_amount)} ريال` : null} />
         <InfoRow label="رقم السجل العقاري أو الصك" value={p.deed_number} />
         <InfoRow label="رقم عقد الوساطة" value={p.brokerage_contract_number} />
         <InfoRow label="تاريخ انتهاء عقد الوساطة" value={p.brokerage_contract_expiry?.slice(0, 10)} />
@@ -1478,6 +1495,14 @@ function PropertyDetail({ id, onClose, nav }) {
         <InfoRow label="حالة الرهن"     value={p.mortgage_status} />
         {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
       </DetailSection>
+      {p.verification_image && (
+        <div className="mt-3">
+          <p className="text-xs text-gray-500 mb-1.5">{VERIFY_LABEL}</p>
+          <a href={p.verification_image.url} target="_blank" rel="noopener noreferrer" className="block w-full sm:w-64">
+            <img src={p.verification_image.url} alt={VERIFY_LABEL} loading="lazy" className="w-full h-40 object-cover rounded-lg" />
+          </a>
+        </div>
+      )}
 
       <PropertyDetailsSection p={p} />
 
