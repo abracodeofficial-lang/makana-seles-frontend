@@ -1,5 +1,6 @@
 import { PropertyBasicSection, PropertyDetailsSection, isUrl, publishDate } from '../properties/PropertySections';
 import { shortName } from '../../lib/shortName';
+import { useInterestLevels, withCurrentLevel } from '../../lib/useInterestLevels';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -26,7 +27,6 @@ const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
 export const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
-export const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي'];
 
 // حالة المتابعة من تاريخها مقارنة باليوم (بتوقيت الجهاز)
 const followUpStatus = (date) => {
@@ -36,7 +36,6 @@ const followUpStatus = (date) => {
   return d === today ? 'اليوم' : d > today ? 'قادم' : 'متأخر';
 };
 
-export const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal' };
 
 // ليبل ملوّن فيه سهم — قائمة منسدلة لتغيير القيمة من الجدول مباشرة
 function BadgeSelect(props) {
@@ -65,6 +64,7 @@ const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return p.trim().st
 
 // كرت المهتم على الجوال: المهم ظاهر دايماً، والباقي لما ينفتح
 function LeadMobileCard({ lead, onOpen, onEdit, onQuick }) {
+  const { names: levelNames, colors: levelColors } = useInterestLevels();
   const [open, setOpen] = useState(false);
   const closed = lead.request_status === 'مغلق';
   const codes  = (lead.properties || []).map(p => p.property_code).filter(Boolean);
@@ -117,7 +117,7 @@ function LeadMobileCard({ lead, onOpen, onEdit, onQuick }) {
               onChange={v => onQuick({ applicant_type: v })} />)}
             {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
               onChange={v => onQuick({ request_status: v })} />)}
-            {row('درجة الاهتمام', <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+            {row('درجة الاهتمام', <BadgeSelect value={lead.update_status} options={withCurrentLevel(levelNames, lead.update_status)} colors={levelColors}
               onChange={v => onQuick({ update_status: v, update_date: todayISO() })} />)}
             {row('تاريخ التحديث', lead.update_date && formatDate(lead.update_date))}
           </dl>
@@ -154,6 +154,7 @@ const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'pr
 const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'update_status', 'status', 'actions'];
 
 export default function LeadsPage() {
+  const { names: levelNames, colors: levelColors } = useInterestLevels();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
@@ -344,7 +345,7 @@ export default function LeadsPage() {
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
             <Select label="درجة الاهتمام" value={filters.update_status || ''} onChange={e => setF('update_status', e.target.value)}
-              options={UPDATE_STATUSES.map(v => ({ value: v, label: v }))} />
+              options={withCurrentLevel(levelNames, filters.update_status).map(v => ({ value: v, label: v }))} />
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
@@ -391,7 +392,7 @@ export default function LeadsPage() {
                     follow_date: <Td key="follow_date" className="text-xs whitespace-nowrap">{!closed && lead.follow_up_date ? formatDate(lead.follow_up_date) : dash}</Td>,
                     follow_status: <Td key="follow_status">{!closed && lead.follow_up_date ? <FollowUpBadge date={lead.follow_up_date} /> : dash}</Td>,
                     update_status: <Td key="update_status">
-                      <BadgeSelect value={lead.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+                      <BadgeSelect value={lead.update_status} options={withCurrentLevel(levelNames, lead.update_status)} colors={levelColors}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, update_status: v, update_date: todayISO() })} />
                     </Td>,
                     update_date: <Td key="update_date" className="text-xs whitespace-nowrap">{lead.update_date ? formatDate(lead.update_date) : dash}</Td>,
@@ -563,6 +564,7 @@ function InterestedProperties({ value = [], onChange }) {
 }
 
 function LeadForm({ open, onClose, editing }) {
+  const { names: levelNames } = useInterestLevels();
   const qc = useQueryClient();
   const [form, setForm] = useState(LEAD_DEFAULTS);
   const [loading, setLoading] = useState(false);
@@ -674,7 +676,7 @@ function LeadForm({ open, onClose, editing }) {
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
         <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
-          options={UPDATE_STATUSES.map(v => ({ value: v, label: v }))} />
+          options={withCurrentLevel(levelNames, form.update_status).map(v => ({ value: v, label: v }))} />
         {editing ? (
           <p className="sm:col-span-2 text-xs text-gray-500 p-3 rounded-xl bg-gray-800 border border-gray-700">
             التحديثات والمتابعة وحالة الطلب وموظف الأوبريشن صاروا لكل طلب لحاله — من <b className="text-gray-300">تفاصيل المهتم ← سجل الطلب</b>، وكل تعديل باين مين عمله.
@@ -1330,6 +1332,7 @@ function LocationForm({ lead, requestId, visit, booking = false, onClose, onSent
 }
 
 export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
+  const { names: levelNames, colors: levelColors } = useInterestLevels();
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
@@ -1380,7 +1383,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
           {limited ? <p className={l.name ? 'text-lg font-bold text-gray-100' : 'text-lg text-gray-500'}>{l.name || 'بدون اسم'}</p> : <EditableName value={l.name} saving={editMut.isPending} onSave={(name, done) => editMut.mutate({ name }, { onSuccess: done })} />}
           <p className="text-xs text-gray-500 font-mono">{l.lead_code} · <PhoneText value={l.phone} /></p>
           <div className="flex gap-2 mt-1">
-            {l.update_status && <Badge label={l.update_status} color={UPDATE_COLOR[l.update_status]}/>}
+            {l.update_status && <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'}/>}
             <Badge label={l.request_status} color={STATUS_COLOR[l.request_status]}/>
           </div>
         </div>
@@ -1395,7 +1398,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
-          <BadgeSelect disabled={limited} value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
+          <BadgeSelect disabled={limited} value={l.update_status} options={withCurrentLevel(levelNames, l.update_status)} colors={levelColors}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       {l.visits?.length > 0 && (

@@ -5,12 +5,14 @@ import toast from 'react-hot-toast';
 import client from '../../api/client';
 import { PageHeader } from '../../components/layout/Layout';
 import { Btn, Badge, Card, Modal, Input, Select, ClearableSelect, Table, Tr, Td, Loading } from '../../components/ui';
-import { Plus, Pencil, Trash2, MapPin, Building2, Clock, Calendar, Settings, Timer, Users, Bell, Send } from 'lucide-react';
+import { useInterestLevels } from '../../lib/useInterestLevels';
+import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Flame, MapPin, Building2, Clock, Calendar, Settings, Timer, Users, Bell, Send } from 'lucide-react';
 
 // ── التبويبات ─────────────────────────────────────────────────
 const TABS = [
   { id: 'cities',          label: 'المدن والأحياء',   icon: MapPin      },
   { id: 'prop-types',      label: 'أنواع العقارات',   icon: Building2   },
+  { id: 'interest-levels', label: 'درجات الاهتمام',  icon: Flame       },
   { id: 'operation-assign', label: 'تخصيص الأوبريشن', icon: Users       },
   { id: 'specialist-assign', label: 'تخصيص الأخصائيين', icon: Users      },
   { id: 'shifts',          label: 'الشفتات',           icon: Clock       },
@@ -53,6 +55,7 @@ export default function SettingsPage() {
           <div className="p-4 sm:p-6">
             {tab === 'cities'         && <TabCities />}
             {tab === 'prop-types'     && <TabPropertyTypes />}
+            {tab === 'interest-levels' && <TabInterestLevels />}
             {tab === 'operation-assign' && <TabOperationAssignments />}
             {tab === 'specialist-assign' && <TabOperationAssignments kind="specialist" />}
             {tab === 'shifts'         && <TabShifts />}
@@ -331,6 +334,121 @@ function TabPropertyTypes() {
         />
       )}
     </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+// تبويب: درجات الاهتمام
+// ══════════════════════════════════════════════════════════════
+const LEVEL_COLORS = [['green', 'أخضر'], ['blue', 'كراميل'], ['purple', 'أزرق'], ['amber', 'أصفر'], ['teal', 'تركواز'], ['red', 'أحمر'], ['gray', 'رمادي']];
+function TabInterestLevels() {
+  const qc = useQueryClient();
+  const { levels, isLoading } = useInterestLevels();
+  const [form, setForm]         = useState(null);  // { item } — item فاضي للإضافة
+  const [removing, setRemoving] = useState(null);
+  const refresh = () => Promise.all([['interest-levels'], ['leads'], ['lead'], ['lead-clients']].map(queryKey => qc.invalidateQueries({ queryKey })));
+
+  const orderMut = useMutation({
+    mutationFn: (ids) => client.put('/lookups/interest-levels/order', { ids }),
+    onSuccess:  refresh,
+    onError:    handleFormError,
+  });
+  const move = (i, by) => {
+    const ids = levels.map(l => l.id);
+    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+    orderMut.mutate(ids);
+  };
+
+  return (
+    <div>
+      <SectionHeader label="درجات الاهتمام" onAdd={() => setForm({})} addLabel="إضافة درجة" />
+      <p className="text-xs text-gray-500 mb-3">بتظهر بهاد الترتيب بصفحة المهتمين وبلوحتي. تغيير الاسم بيتغيّر عند كل المهتمين اللي عليهم الدرجة.</p>
+      {isLoading ? <Loading /> : levels.length === 0 ? <EmptyState msg="لا توجد درجات اهتمام" /> : (
+        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'الحالة', 'إجراءات']}>
+          {levels.map((item, i) => (
+            <Tr key={item.id}>
+              <Td>
+                <div className="flex gap-1">
+                  <Btn size="sm" variant="ghost" title="لفوق" aria-label={`تقديم ${item.name}`} disabled={i === 0 || orderMut.isPending} onClick={() => move(i, -1)}><ArrowUp size={13} /></Btn>
+                  <Btn size="sm" variant="ghost" title="لتحت" aria-label={`تأخير ${item.name}`} disabled={i === levels.length - 1 || orderMut.isPending} onClick={() => move(i, 1)}><ArrowDown size={13} /></Btn>
+                </div>
+              </Td>
+              <Td><Badge label={item.name} color={item.color} /></Td>
+              <Td className="tabular-nums">{item.leads_count ?? '—'}</Td>
+              <Td><Badge label={item.is_active ? 'ظاهرة' : 'مخفية'} color={item.is_active ? 'green' : 'gray'} /></Td>
+              <Td>
+                <div className="flex items-center gap-1">
+                  <Btn size="sm" variant="ghost" title="تعديل" aria-label={`تعديل ${item.name}`} onClick={() => setForm({ item })}><Pencil size={13} /></Btn>
+                  {item.key === 'sold' ? <span className="text-xs text-gray-500">مربوطة بالمبيعات</span> : (
+                    <Btn size="sm" variant="ghost" className="hover:text-red-400" title="حذف" aria-label={`حذف ${item.name}`} onClick={() => setRemoving(item)}><Trash2 size={13} /></Btn>
+                  )}
+                </div>
+              </Td>
+            </Tr>
+          ))}
+        </Table>
+      )}
+      {form && <InterestLevelFormModal item={form.item} onClose={() => setForm(null)} onSaved={() => { refresh(); setForm(null); }} />}
+      {removing && <InterestLevelDeleteModal item={removing} others={levels.filter(l => l.id !== removing.id)} onClose={() => setRemoving(null)} onSaved={() => { refresh(); setRemoving(null); }} />}
+    </div>
+  );
+}
+
+function InterestLevelFormModal({ item, onClose, onSaved }) {
+  const [form, setForm] = useState({ name: item?.name || '', color: item?.color || 'blue', is_active: item?.is_active ?? true });
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const mut = useMutation({
+    mutationFn: (d) => item ? client.put(`/lookups/interest-levels/${item.id}`, d) : client.post('/lookups/interest-levels', d),
+    onSuccess: () => { toast.success(item ? 'تم التعديل' : 'تمت الإضافة'); onSaved(); },
+    onError:   (err) => handleFormError(err),
+  });
+  return (
+    <Modal open onClose={onClose} title={item ? 'تعديل درجة اهتمام' : 'إضافة درجة اهتمام'}
+      footer={<FormFooter onSave={() => {
+        if (!form.name.trim()) { toast.error('اسم الدرجة مطلوب'); return; }
+        mut.mutate(form);
+      }} loading={mut.isPending} onClose={onClose} />}>
+      <div className="space-y-4">
+        <Input label="اسم الدرجة *" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} placeholder="مثال: اهتمام متوسط" />
+        {item?.leads_count > 0 && form.name.trim() !== item.name && <p className="text-xs text-amber-400">الاسم رح يتغيّر عند {item.leads_count} مهتم.</p>}
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-gray-400">اللون</p>
+          <div className="flex flex-wrap gap-2">
+            {LEVEL_COLORS.map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={form.color === value} onClick={() => set('color', value)}
+                className={`rounded-lg border px-2 py-1.5 ${form.color === value ? 'border-blue-500 ring-1 ring-blue-500' : 'border-gray-700 hover:border-gray-500'}`}>
+                <Badge label={label} color={value} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <CheckboxField label="ظاهرة بالقوائم" checked={form.is_active} onChange={v => set('is_active', v)} />
+      </div>
+    </Modal>
+  );
+}
+
+function InterestLevelDeleteModal({ item, others, onClose, onSaved }) {
+  const [moveTo, setMoveTo] = useState('');
+  const mut = useMutation({
+    mutationFn: () => client.delete(`/lookups/interest-levels/${item.id}`, { data: { move_to: moveTo || null } }),
+    onSuccess: () => { toast.success('تم الحذف'); onSaved(); },
+    onError:   (err) => handleFormError(err),
+  });
+  const used = item.leads_count > 0;
+  return (
+    <Modal open onClose={onClose} title={`حذف درجة "${item.name}"`}
+      footer={<>
+        <Btn variant="danger" disabled={mut.isPending || (used && !moveTo)} onClick={() => mut.mutate()}>{used ? 'نقل وحذف' : 'حذف'}</Btn>
+        <Btn variant="outline" onClick={onClose}>إلغاء</Btn>
+      </>}>
+      {used ? (
+        <div className="space-y-3">
+          <p className="text-sm text-gray-300">في {item.leads_count} مهتم على هاي الدرجة. لأي درجة ينتقلوا؟</p>
+          <Select label="ينتقلوا إلى *" value={moveTo} onChange={e => setMoveTo(e.target.value)} options={others.map(l => ({ value: String(l.id), label: l.name }))} />
+        </div>
+      ) : <p className="text-sm text-gray-300">ما في مهتمين على هاي الدرجة. تأكيد الحذف؟</p>}
+    </Modal>
   );
 }
 

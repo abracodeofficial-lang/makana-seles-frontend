@@ -9,7 +9,8 @@ import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
 import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
-import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, UPDATE_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES } from './LeadsPage';
+import { useInterestLevels } from '../../lib/useInterestLevels';
+import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
 // الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
@@ -175,13 +176,14 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
 }
 
 // بطاقات الداش بورد: كل وحدة عدد + نسبة من إجمالي الطلبات، والضغط عليها بيفلتر جدول "عملائي"
-const KPIS = [
+// بطاقتين منهم درجات اهتمام: الاسم من الإعدادات، والبطاقة بتختفي إذا انحذفت الدرجة
+const kpisFor = (byKey) => [
   { key: 'total',   label: 'إجمالي عدد الطلبات',              icon: ClipboardList, test: () => true },
-  { key: 'initial', label: 'اهتمام أولي',                     icon: Star,          test: r => r.lead?.update_status === 'اهتمام أولي' },
-  { key: 'search',  label: 'طلبات بحث',                       icon: SearchCheck,   test: r => r.lead?.update_status === 'طلبات بحث' },
+  byKey.initial && { key: 'initial', label: byKey.initial.name, icon: Star, test: r => r.lead?.update_status === byKey.initial.name },
+  byKey.search && { key: 'search', label: byKey.search.name, icon: SearchCheck, test: r => r.lead?.update_status === byKey.search.name },
   { key: 'handed',  label: 'الطلبات المحوّلة للمبيعات',        icon: Send,          test: r => r.handed_over },
   { key: 'sold',    label: 'البيع وإغلاق الصفقات',            icon: Trophy,        test: r => r.sold },
-];
+].filter(Boolean);
 const pct = (n, total) => total ? `${Math.round((n / total) * 1000) / 10}%` : '0%';
 
 export function KpiCard({ kpi, count, total, active, onPick, note }) {
@@ -224,6 +226,7 @@ export const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boo
 function ClientFilters({ rows, value, onChange, onClear, limited }) {
   const directions = useDirections();
   const prices = usePriceCategories();
+  const { names: levelNames } = useInterestLevels();
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
@@ -232,7 +235,7 @@ function ClientFilters({ rows, value, onChange, onClear, limited }) {
         {!limited && <Select label="الأخصائي" {...field('specialist')} options={uniq(rows, r => r.broker_employee, 'full_name')} />}
         <Select label="الصفة" {...field('applicant_type')} options={opts(APPLICANT_TYPES)} />
         <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
-        <Select label="درجة الاهتمام" {...field('update_status')} options={opts(UPDATE_STATUSES)} />
+        <Select label="درجة الاهتمام" {...field('update_status')} options={opts(levelNames)} />
         <Select label="نوع العقار" {...field('property_type')} options={uniq(rows, r => r.lead?.property_type, 'name')} />
         <Select label="الاتجاه" {...field('direction')} options={directions} />
         <Select label="السعر" {...field('price')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
@@ -298,6 +301,7 @@ function useSections() {
 // جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
 const CLIENTS_STEP = 15;
 function ClientsTable({ rows, onOpen }) {
+  const { colors: levelColors } = useInterestLevels();
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   const dash = <span className="text-gray-600">—</span>;
@@ -318,7 +322,7 @@ function ClientsTable({ rows, onOpen }) {
               <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
               <Td className="text-xs">{l.property_type?.name || dash}</Td>
               <Td className="text-xs">{r.property ? (r.property.property_code || r.property.trial_property_code || r.property.name) : dash}</Td>
-              <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={UPDATE_COLOR[l.update_status]} /> : dash}</Td>
+              <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'} /> : dash}</Td>
               <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
             </Tr>
           );
@@ -378,6 +382,8 @@ export default function MyRequestsPage() {
     setTimeout(() => visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
   const clients = clientsData || [];
+  const { byKey: levelByKey } = useInterestLevels();
+  const KPIS = kpisFor(levelByKey);
   const activeKpi = KPIS.find(k => k.key === kpi);
   const clientRows = clients.filter(r => (!activeKpi || activeKpi.test(r)) && passes(r, filters) && matches(r, search));
   const closedCount = clients.filter(r => r.request_status === 'مغلق').length;
