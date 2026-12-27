@@ -578,7 +578,7 @@ const commissionValue = (v) => (Number(v) > 0 ? String(Number(v)) : '');
 // كل حقول "معلومات العقار" إجبارية بالإضافة والتعديل، ومعهم السعر الصافي بتاب المالك (نفس القائمة بالسيرفر: PropertyController::BASIC_REQUIRED)
 const BASIC_REQUIRED = {
   name: 'اسم العقار', property_type_id: 'نوع العقار', total_area_text: 'المساحة', city_id: 'المدينة', neighborhood_id: 'الحي',
-  usage_type_id: 'الاستخدام', trial_property_code: 'الكود', marketing_type_id: 'فئة العقارات', price_category: 'فئة السعر',
+  usage_type_id: 'الاستخدام', marketing_type_id: 'فئة العقارات', price_category: 'فئة السعر',
   location_category: 'فئة المواقع', plot_number: 'رقم القطعة', plan_number: 'رقم المخطط', map_url: 'رابط موقع العقار',
   listed_price: 'سعر البيع',
   trial_publish_date: 'تاريخ النشر التجريبي', status: 'الحالة',
@@ -595,7 +595,6 @@ const TAB_RULES = {
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_publish_date: !isEmpty(f.trial_publish_date) && !/^\d{4}-\d{2}-\d{2}$/.test(publishISO(f.trial_publish_date)) && 'اختار التاريخ من التقويم',
-    trial_property_code: tooLong(f.trial_property_code, 50) && 'الكود طويل (50 حرف كحد أقصى)',
     ...missingBasic(f),
   }),
   owner: (f) => ({
@@ -810,6 +809,18 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     staleTime: Infinity,
   });
 
+  // الكود بيعطيه النظام: حسب فئة العقارات، وF للأفراد لما يكون نوع التسويق "اتفاق مرن"
+  const savedCode = editing?.trial_property_code || '';
+  const { data: nextCode } = useQuery({
+    queryKey: ['property-next-code', form.marketing_type_id, form.marketing_agreement || ''],
+    queryFn: () => propertiesApi.nextCode({ marketing_type_id: form.marketing_type_id, marketing_agreement: form.marketing_agreement || undefined }).then(r => r.data.data.code),
+    enabled: open && !savedCode && !!form.marketing_type_id,
+    staleTime: 0,
+  });
+  const shownCode = !savedCode ? ((form.marketing_type_id && nextCode) || '')
+    : (form.marketing_agreement || '') === (editing.marketing_agreement || '') ? savedCode
+    : savedCode.replace(/^F?\s*([1-6]\d{3})$/i, (_, n) => (form.marketing_agreement === 'اتفاق مرن' ? 'F' : '') + n);
+
   // البحث عن الملاك
   const { data: ownersData, isFetching: ownersFetching } = useQuery({
     queryKey: ['owners-search', ownerSearch],
@@ -880,16 +891,18 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     if (validateTabs(TAB_KEYS)) return;
     setLoading(true);
     try {
+      let code = '';
       if (editing) await propertiesApi.update(editing.id, form);
       else {
         const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
+        code = created.trial_property_code;
         for (const [kind, label] of [['verify', VERIFY_LABEL], ...IMAGE_SLOTS]) {
           if (!pendingImages[kind]) continue;
           try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }
           catch (err) { toast.error(`انحفظ العقار بس ما انرفعت ${label}: ${uploadError(err)}`); }
         }
       }
-      toast.success(editing ? 'تم التحديث' : 'تم إضافة العقار');
+      toast.success(editing ? 'تم التحديث' : `تم إضافة العقار — الكود ${code}`);
       qc.invalidateQueries(['properties']);
       qc.invalidateQueries({ queryKey: ['property-drafts'] });
       onClearDraft?.();
@@ -1007,7 +1020,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             disabled={!form.city_id} />
           <Select error={errors.usage_type_id} label="الاستخدام *"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
             options={[{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}]} />
-          <Input error={errors.trial_property_code} label="الكود *" value={form.trial_property_code || ''} onChange={e => set('trial_property_code', e.target.value)} dir="ltr" />
+          <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />
           <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
           <Select error={errors.price_category} label="فئة السعر *" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}

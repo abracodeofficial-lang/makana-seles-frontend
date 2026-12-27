@@ -50,6 +50,7 @@ export const propertiesApi = {
   show:           (id)         => client.get(`/properties/${id}`),
   create:         (data)       => client.post('/properties', data),
   update:         (id, data)   => client.put(`/properties/${id}`, data),
+  nextCode:       (params)     => client.get('/properties/next-code', { params }),
   changeStatus:   (id, status) => client.patch(`/properties/${id}/status`, { status }),
   delete:         (id)         => client.delete(`/properties/${id}`),
   uploadDocument: (id, formData) => client.post(`/properties/${id}/documents`, formData, {
