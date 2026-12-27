@@ -814,7 +814,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     staleTime: Infinity,
   });
 
-  // الكود بيعطيه النظام: حسب فئة العقارات، وF للأفراد لما يكون نوع التسويق "اتفاق مرن"
+  // الكود بيعطيه النظام: حسب فئة العقارات، وF لما يكون نوع التسويق "اتفاق مرن"
   const savedCode = editing?.trial_property_code || '';
   const { data: nextCode } = useQuery({
     queryKey: ['property-next-code', form.marketing_type_id, form.marketing_agreement || ''],
@@ -824,7 +824,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   });
   const shownCode = !savedCode ? ((form.marketing_type_id && nextCode) || '')
     : (form.marketing_agreement || '') === (editing.marketing_agreement || '') ? savedCode
-    : savedCode.replace(/^F?\s*([1-6]\d{3})$/i, (_, n) => (form.marketing_agreement === 'اتفاق مرن' ? 'F' : '') + n);
+    : savedCode.replace(/^F?\s*([1-7]\d{3})$/i, (_, n) => (form.marketing_agreement === 'اتفاق مرن' ? 'F' : '') + n);
 
   // البحث عن الملاك
   const { data: ownersData, isFetching: ownersFetching } = useQuery({
