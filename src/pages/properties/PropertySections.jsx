@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { InfoRow, formatArea } from '../../components/ui';
+import { shortName } from '../../lib/shortName';
 import { RichText } from '../../components/ui/RichText';
 
 // أقسام عرض العقار المشتركة بين صفحة العقارات وطلبات الأخصائي
@@ -56,6 +57,8 @@ export function PropertyBasicSection({ p }) {
       <InfoRow label="سعر البيع"      value={`${fmt(p.listed_price)} ريال`} />
       <InfoRow label="سعر المتر"      value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
       <InfoRow label="الحالة"        value={p.status} />
+      {/* الأخصائي ما بيوصله مين أضاف العقار، فالسطر ما بيظهر عنده */}
+      {'created_by' in p && <InfoRow label="منشئ العقار" value={shortName(p.created_by?.full_name) || null} />}
     </DetailSection>
   );
 }

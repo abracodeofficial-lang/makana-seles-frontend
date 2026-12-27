@@ -192,6 +192,7 @@ export default function PropertiesPage() {
         'التقييم العام (من 5)': isEmpty(p.rating_overall) ? '—' : Number(p.rating_overall),
         'الحالة':         p.status,
         'تصنيف النشر':    p.publish_state?.note || p.publish_state?.label || '—',
+        'منشئ العقار':    p.created_by?.full_name || '—',
         'سعر البيع':      p.listed_price,
         'سعر المتر':      Number(p.price_per_meter) || '—',
         'السعر الصافي':   p.net_price,
@@ -690,6 +691,7 @@ function DraftsModal({ open, onClose, drafts, onOpen }) {
 
 function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSaveDraft, onClearDraft }) {
   const canStatus = useAuthStore(s => s.can('property_status', 'edit'));
+  const me = useAuthStore(s => s.employee);
   const canAddOwner = useAuthStore(st => st.can('owners', 'add'));
   const qc = useQueryClient();
   const [tab, setTab]               = useState('basic');
@@ -1039,6 +1041,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <Input label="سعر المتر (تلقائي)" disabled value={meterPrice} placeholder="سعر البيع ÷ المساحة" dir={meterPrice ? 'ltr' : 'rtl'} />
           <Select error={errors.status} label={canStatus ? 'الحالة *' : 'الحالة (بيغيرها فريق الملاك)'} disabled={!canStatus} value={canStatus || editing ? form.status : 'متاح'} onChange={e => set('status', e.target.value)}
             options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
+          <Input label="منشئ العقار (تلقائي)" disabled value={shortName(editing ? editing.created_by?.full_name : me?.full_name) || '—'} />
         </div>
       )}
 
@@ -1569,7 +1572,6 @@ function PropertyDetail({ id, onClose, nav }) {
 
       {/* بيانات مش موجودة بالفورم */}
       <DetailSection title="معلومات إضافية">
-        <InfoRow label="أضافه"         value={shortName(p.created_by?.full_name) || null} />
         {p.license_number && <InfoRow label="رقم الترخيص" value={p.license_number} />}
         {p.street && <InfoRow label="الشارع" value={p.street} />}
         {p.nearby_places && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
