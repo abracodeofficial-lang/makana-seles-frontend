@@ -18,6 +18,7 @@ import {
   InlineSelect,
 } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
+import { DetailSection, LinkValue, PropertyBasicSection, PropertyDetailsSection, fmt, isEmpty, isUrl, publishDate, publishISO } from './PropertySections';
 import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
@@ -28,9 +29,6 @@ const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': '
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
 const todayISO      = () => new Date().toISOString().slice(0, 10);
 
-// تاريخ النشر عمود نصي: القديم محفوظ 2026/11/25 والتقويم بيحفظ 2026-11-25
-const publishISO  = (v) => String(v || '').trim().replace(/\//g, '-');
-const publishDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(publishISO(v)); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
 
 // المساحة بالفورم رقم بس: "1,975" بتصير 1975، والنص القديم اللي مش رقم ("205 - 285") بيرجع فاضي
 const areaNumber = (p) => {
@@ -489,19 +487,7 @@ const FORM_DEFAULTS = {
 const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
 
 // ── فحص فورم العقار تاب تاب (نفس قواعد السيرفر) ─────────────────
-const isEmpty   = (v) => v === '' || v === null || v === undefined;
-const isUrl     = (v) => { try { return /^https?:$/.test(new URL(v).protocol); } catch { return false; } };
 
-// رابط للعرض — http/https بس، وأي قيمة تانية بتنعرض نص حتى ما تنفتح كسكربت
-function LinkValue({ url }) {
-  if (!isUrl(url)) return <span dir="ltr" className="break-all">{url}</span>;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" dir="ltr"
-      className="inline-flex items-center gap-1 text-blue-400 underline underline-offset-2 hover:text-blue-300 break-all">
-      <ExternalLink size={12} className="flex-shrink-0" /> {new URL(url).hostname.replace(/^www\./, '')}
-    </a>
-  );
-}
 
 // خانة رابط بالفورم: الرابط الصحيح بينعرض لينك بينفتح بالضغط، وزر القلم بيرجعه للتعديل
 function UrlField({ label, error, value, onChange }) {
@@ -1281,23 +1267,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 // ── Property Detail ───────────────────────────────────────────
 const IMAGE_LABEL = { cover: 'الكفر', poster: 'البوستر' };
 
-// قسم بشاشة التفاصيل: عنوان واضح وحقول بعمودين (تنين بكل سطر بنفس ترتيب الفورم)
-function DetailSection({ title, top, children }) {
-  return (
-    <section className="mt-6">
-      <h3 className="text-sm font-bold text-blue-400 border-r-4 border-blue-400 pr-2.5 mb-2">{title}</h3>
-      {top}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">{children}</div>
-    </section>
-  );
-}
-
 const SectionTitle = ({ children }) => (
   <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 mt-4 first:mt-0">{children}</p>
 );
 
-const yn = (v) => v ? 'نعم' : 'لا';
-const fmt = (n) => n ? Number(n).toLocaleString('en-US') : '—';
 
 const IMAGE_SLOTS = [['cover', 'صورة الكفر'], ['poster', 'صورة البوستر']];
 const IMAGE_MAX_MB = 10;
@@ -1455,25 +1428,7 @@ function PropertyDetail({ id, onClose, nav }) {
       </div>
 
       {/* نفس أقسام وترتيب فورم إضافة العقار */}
-      <DetailSection title="معلومات العقار">
-        <InfoRow label="اسم العقار"    value={p.name} />
-        <InfoRow label="نوع العقار"    value={p.property_type?.name} />
-        <InfoRow label="المساحة"       value={formatArea(p) ? `${formatArea(p)} م²` : null} />
-        <InfoRow label="المدينة"       value={p.city?.name} />
-        <InfoRow label="الحي"          value={p.neighborhood?.name} />
-        <InfoRow label="الاستخدام"     value={p.usage_type?.name} />
-        <InfoRow label="الكود"         value={p.trial_property_code} />
-        <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
-        <InfoRow label="فئة السعر"     value={p.price_category} />
-        <InfoRow label="فئة المواقع"   value={p.location_category} />
-        <InfoRow label="رقم القطعة"    value={p.plot_number} />
-        <InfoRow label="رقم المخطط"    value={p.plan_number} />
-        <InfoRow label="رابط موقع العقار" value={p.map_url && <LinkValue url={p.map_url} />} />
-        <InfoRow label="السعر الصافي"   value={`${fmt(p.net_price)} ريال`} />
-        <InfoRow label="السعر المعروض"  value={`${fmt(p.listed_price)} ريال`} />
-        <InfoRow label="تاريخ النشر التجريبي" value={publishDate(p.trial_publish_date)} />
-        <InfoRow label="الحالة"        value={p.status} />
-      </DetailSection>
+      <PropertyBasicSection p={p} />
 
       <DetailSection title={seesOwners ? 'معلومات المالك' : 'بيانات التسويق والعقد'} top={
         !seesOwners ? null : !p.owner ? (
@@ -1525,30 +1480,7 @@ function PropertyDetail({ id, onClose, nav }) {
         {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
       </DetailSection>
 
-      <DetailSection title="التفاصيل">
-        <InfoRow label="عدد الغرف"     value={p.rooms_count} />
-        <InfoRow label="عدد الحمامات"  value={p.bathrooms_count} />
-        <InfoRow label="عدد الصالات"   value={p.halls_count} />
-        <InfoRow label="عدد الأدوار"   value={p.floors_count} />
-        <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
-        <InfoRow label="موقف سيارات"   value={p.parking} />
-        <InfoRow label="مفروش"         value={p.rooms_count !== null ? yn(p.is_furnished) : null} />
-        <InfoRow label="مسبح"          value={yn(p.has_pool)} />
-        <InfoRow label="حديقة"         value={yn(p.has_garden)} />
-        <InfoRow label="مصعد"          value={yn(p.has_elevator)} />
-        <InfoRow label="حالة التأجير"  value={p.rental_status} />
-        {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
-        <InfoRow label="عرض الشارع"    value={Number(p.street_width) ? `${Number(p.street_width)} م` : null} />
-        <InfoRow label="الاتجاه"       value={p.direction} />
-        <InfoRow label="واجهة العقار"  value={p.facade} />
-        {!isEmpty(p.latitude) && !isEmpty(p.longitude) && <InfoRow label="الإحداثيات" value={<span dir="ltr">{Number(p.latitude)}, {Number(p.longitude)}</span>} />}
-      </DetailSection>
-      {p.description && (
-        <div className="mt-3">
-          <p className="text-xs text-gray-500 mb-1.5">وصف العقار</p>
-          <RichText html={p.description} className="text-sm text-gray-300 bg-gray-800 rounded-xl p-3" />
-        </div>
-      )}
+      <PropertyDetailsSection p={p} />
 
       <DetailSection title="المميزات">
         {RATINGS.map(([key, label]) => <InfoRow key={key} label={label} value={isEmpty(p[key]) ? null : `${Number(p[key])} من 5`} />)}

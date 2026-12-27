@@ -54,6 +54,8 @@ const useAuthStore = create(
 can: (page, action = 'view') => {
   const perms = get().permissions;
   if (!perms || typeof perms !== 'object') return false;
+  // الأخصائي المحدود بيشوف العقار من طلبه بس (السيرفر مانعها كمان)
+  if (get().limited && ['properties', 'owners', 'publishing'].includes(page)) return false;
   return perms?.[page]?.[action] === true;
 },
       isAdmin: () => {

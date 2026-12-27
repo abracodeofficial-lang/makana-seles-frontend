@@ -125,6 +125,7 @@ export const leadRequestsApi = {
   operationEmployee: (id, data)     => client.patch(`/lead-requests/${id}/operation-employee`, data),
   status:            (id, data)     => client.patch(`/lead-requests/${id}/status`, data),
   propertyStatus:    (id, data)     => client.patch(`/lead-requests/${id}/property-status`, data),
+  propertyDetails:   (id)           => client.get(`/lead-requests/${id}/property`),
   cancel:            (id, data)     => client.delete(`/lead-requests/${id}`, { data }),
   transferOptions:   ()             => client.get('/lead-requests/transfer-options'),
   bulkTransfer:      (data)         => client.post('/lead-requests/bulk-transfer', data),

@@ -1,3 +1,4 @@
+import { PropertyBasicSection, PropertyDetailsSection } from '../properties/PropertySections';
 import { shortName } from '../../lib/shortName';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -454,9 +455,9 @@ const LEAD_DEFAULTS = {
 };
 
 // بطاقة عقار مختصرة: الكود - الحي - المنطقة - السعر - النوع
-function PropertyChip({ p, onRemove }) {
+function PropertyChip({ p, onRemove, bare }) {
   return (
-    <div className="flex items-start gap-3 p-3 rounded-xl bg-gray-800 border border-gray-700">
+    <div className={`flex items-start gap-3 p-3 ${bare ? '' : 'rounded-xl bg-gray-800 border border-gray-700'}`}>
       <Home size={16} className="text-blue-400 mt-0.5 shrink-0" />
       <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-5 gap-x-3 gap-y-1 text-xs">
         <div>
@@ -874,6 +875,40 @@ function UpdateItem({ u, last, onSaved }) {
 const PROPERTY_STATUSES = ['متاح', 'محجوز', 'مباع'];
 const PROPERTY_STATUS_COLOR = { متاح: 'green', محجوز: 'amber', مباع: 'red' };
 
+// عقار الطلب + تفاصيله: معلومات العقار والتفاصيل بس، بدون المالك وباقي الأقسام
+function RequestProperty({ r }) {
+  const [open, setOpen] = useState(false);
+  const allowed = useAuthStore(s => s.limited || s.can('properties'));
+  const { data: p, isLoading, isError } = useQuery({
+    queryKey: ['request-property', r.id, r.property.status],
+    queryFn:  () => leadRequestsApi.propertyDetails(r.id).then(res => res.data.data),
+    enabled:  open,
+  });
+
+  return (
+    <div className="rounded-xl bg-gray-800 border border-gray-700">
+      <PropertyChip p={r.property} bare />
+      {allowed && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+          className="w-full flex items-center justify-center gap-1.5 py-2.5 border-t border-gray-700 text-xs font-semibold text-blue-300 hover:text-blue-200">
+          {open ? 'إخفاء تفاصيل العقار' : 'عرض تفاصيل العقار'}
+          <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      )}
+      {open && (
+        <div className="px-3 pb-3 border-t border-gray-700">
+          {isLoading ? <Loading /> : isError || !p ? <p className="text-sm text-gray-400 text-center py-4">ما انفتحت تفاصيل العقار، جرّب مرة تانية</p> : (
+            <>
+              <PropertyBasicSection p={p} />
+              <PropertyDetailsSection p={p} />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RequestPanel({ lead, r, onChanged }) {
   const [showHandover, setShowHandover] = useState(false);
   const [showAmount, setShowAmount]     = useState(false);
@@ -925,7 +960,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
   return (
     <div className="space-y-3">
-      {r.property && <PropertyChip p={r.property} />}
+      {r.property && <RequestProperty key={r.id} r={r} />}
 
       {/* المسؤولين والحالة */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
