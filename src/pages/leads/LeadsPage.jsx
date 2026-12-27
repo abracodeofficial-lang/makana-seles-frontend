@@ -1207,15 +1207,16 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
   const problem = !r ? 'الطلب مش مربوط بعقار، اربطه بعقار أول'
     : !link ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
     : !lead.phone ? 'المهتم ما عليه رقم جوال' : '';
+  const noName = !name.trim();
   const text = [
-    `${name.trim() || 'عميلنا العزيز'}، تم تأكيد اهتمامكم في العقار كود رقم ${code}`,
+    `${name.trim() || '(اسم العميل)'}، تم تأكيد اهتمامكم في العقار كود رقم ${code}`,
     date && `التاريخ المتوقع للزيارة: ${publishDate(date)}`,
     `رابط الوصول للعقار:\n${link}`,
     notes.trim() && `ملاحظات:\n${notes.trim()}`,
   ].filter(Boolean).join('\n\n');
 
   const sent = () => {
-    leadRequestsApi.location(r.id, { visit_date: date || null }).then(onSent)
+    leadRequestsApi.location(r.id, { name: name.trim(), visit_date: date || null }).then(onSent)
       .catch(() => toast.error('الرسالة انفتحت، بس ما انحفظت بسجل الطلب'));
     onClose();
   };
@@ -1228,7 +1229,7 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
           options={requests.map(x => ({ value: String(x.id), label: requestLabel(x) }))} />
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Input label="اسم العميل" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
+        <Input label="اسم العميل *" autoFocus={!lead.name} error={noName && 'اكتب اسم العميل حتى تقدر ترسل اللوكيشن'} value={name} maxLength={255} onChange={e => setName(e.target.value)} />
         <Input label="رقم الجوال" value={lead.phone || ''} dir="ltr" disabled />
         <Input label="التاريخ المتوقع للزيارة (اختياري)" type="date" value={date} onChange={e => setDate(e.target.value)} />
       </div>
@@ -1240,7 +1241,7 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
         </div>
       )}
       <div className="flex gap-2">
-        {problem ? <Btn size="sm" disabled><Send size={13} /> إرسال على واتساب</Btn> : (
+        {problem || noName ? <Btn size="sm" disabled><Send size={13} /> إرسال على واتساب</Btn> : (
           <a href={`https://wa.me/${waPhone(lead.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={sent}
             className="inline-flex items-center gap-1.5 font-semibold rounded-lg px-3 py-1.5 text-xs bg-green-600 hover:bg-green-700 text-white">
             <Send size={13} /> إرسال على واتساب
