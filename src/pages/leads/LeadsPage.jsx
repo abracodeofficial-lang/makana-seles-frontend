@@ -1398,7 +1398,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
-          <BadgeSelect disabled={limited} value={l.update_status} options={withCurrentLevel(levelNames, l.update_status)} colors={levelColors}
+          <BadgeSelect disabled={limited} value={l.update_status} options={levelNames} colors={levelColors}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       {l.visits?.length > 0 && (

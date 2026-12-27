@@ -48,6 +48,8 @@ export function InlineSelect({ value, options, colors = {}, onChange, disabled, 
       <select value={shown} onChange={change} disabled={pending !== null} aria-label={label} title={label ? `تغيير ${label}` : undefined}
         className={`appearance-none cursor-pointer max-w-full truncate rounded-full ps-3 pe-7 py-1 text-xs font-semibold border-0 outline-none focus:ring-2 focus:ring-blue-500/50 disabled:cursor-wait ${cls}`}>
         {(allowEmpty || !shown) && <option value="">{emptyLabel}</option>}
+        {/* قيمة محفوظة مش من الخيارات: بدون هالسطر المتصفح بيعرض أول خيار بدالها */}
+        {shown && !opts.some(o => String(o.value) === String(shown)) && <option value={shown} className="bg-gray-900 text-gray-200">{shown}</option>}
         {opts.map(o => <option key={o.value} value={o.value} className="bg-gray-900 text-gray-200">{o.label}</option>)}
       </select>
       {pending !== null
