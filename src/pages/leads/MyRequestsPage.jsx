@@ -228,7 +228,7 @@ function ClientFilters({ rows, value, onChange, onClear, limited }) {
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {!limited && <Select label="الأوبريشن" {...field('operation')} options={uniq(rows, r => r.operation_employee, 'full_name')} />}
+        <Select label="الأوبريشن" {...field('operation')} options={uniq(rows, r => r.operation_employee, 'full_name')} />
         {!limited && <Select label="الأخصائي" {...field('specialist')} options={uniq(rows, r => r.broker_employee, 'full_name')} />}
         <Select label="الصفة" {...field('applicant_type')} options={opts(APPLICANT_TYPES)} />
         <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
@@ -297,12 +297,12 @@ function useSections() {
 
 // جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
 const CLIENTS_STEP = 15;
-function ClientsTable({ rows, onOpen, limited }) {
+function ClientsTable({ rows, onOpen }) {
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   const dash = <span className="text-gray-600">—</span>;
   // نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي، بالقسمين
-  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'].filter(h => !limited || h !== 'الأوبريشن');
+  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'];
   return (
     <>
       <Table headers={headers}>
@@ -311,7 +311,7 @@ function ClientsTable({ rows, onOpen, limited }) {
           return (
             <Tr key={r.id} onClick={() => onOpen(r)}>
               <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
-              {!limited && <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>}
+              <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
               <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>
               <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
               <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
@@ -400,7 +400,7 @@ export default function MyRequestsPage() {
   const allItems = data?.data || [];
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
   const manager = data?.manager;
-  const limited = !!data?.limited; // أخصائي: بدون أي معلومات عن الأوبريشن
+  const limited = !!data?.limited; // أخصائي: طلباته هو بس
   const readonly = role === 'specialist' && !!data?.readonly; // أوبريشن بيتفرّج على عملائه اللي عند الأخصائي
   const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
@@ -565,7 +565,7 @@ export default function MyRequestsPage() {
                           ))}
                         </div>
                       )}
-                      <ClientsTable limited={limited} key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
+                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
                     </div>
                   )}
               </SectionTab>

@@ -19,7 +19,7 @@ const useAuthStore = create(
       token:       null,
       employee:    null,
       permissions: {},
-      limited:     false, // أخصائي: تحديث وحالة بس، وبدون معلومات الأوبريشن
+      limited:     false, // أخصائي: تحديث وحالة بس على طلباته
 
       login: async (credentials, remember = true) => {
         const { data } = await authApi.login(credentials);

@@ -917,7 +917,7 @@ function RequestPanel({ lead, r, onChanged }) {
   const myId = useAuthStore(s => s.employee?.id);
   const limited = useAuthStore(s => s.limited);
   // وبعد التسليم للأخصائي الأوبريشن بيثبت
-  const canMoveOp = !r.broker_employee_id && (!r.operation_employee_id || String(myId) === String(r.operation_employee_id));
+  const canMoveOp = !limited && !r.broker_employee_id && (!r.operation_employee_id || String(myId) === String(r.operation_employee_id));
 
   // نقل الطلب لأوبريشن تاني: بس موظفين الأوبريشن المحددين بالإعدادات ← تخصيص الأوبريشن
   // (المسؤول عن نوع عقار الطلب أول القائمة ⭐)
@@ -963,7 +963,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
       {/* المسؤولين والحالة */}
       <div className={`grid grid-cols-2 gap-2 text-xs ${!limited && r.property ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
-        {!limited && <div className="p-2.5 rounded-xl bg-gray-800">
+        <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأوبريشن</p>
           {changingOp ? (
             <select autoFocus className="w-full bg-gray-900 border border-gray-700 rounded-md text-xs py-1" defaultValue=""
@@ -980,9 +980,9 @@ function RequestPanel({ lead, r, onChanged }) {
               )}
             </p>
           )}
-        </div>}
-        {/* عرض بس: الحالة بيغيرها فريق الملاك */}
-        {r.property && (
+        </div>
+        {/* عرض بس: الحالة بيغيرها فريق الملاك. الأخصائي بيشوفها جوا تفاصيل العقار */}
+        {!limited && r.property && (
           <div className="p-2.5 rounded-xl bg-gray-800">
             <p className="text-gray-500 mb-0.5">حالة العقار</p>
             <Badge label={r.property.status || '—'} color={PROPERTY_STATUS_COLOR[r.property.status] || 'gray'} />
@@ -1021,10 +1021,10 @@ function RequestPanel({ lead, r, onChanged }) {
         <div className="p-3 bg-gray-800 rounded-xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
-            {!limited && <p className="text-[11px] text-gray-500">
+            <p className="text-[11px] text-gray-500">
               سلّمه {shortName(r.handover_employee?.full_name) || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
-              {!closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
-            </p>}
+              {!limited && !closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
+            </p>
           </div>
           <SpecialistStepper current={r.specialist_stage || SPECIALIST_STAGES[0]}
             onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
@@ -1041,7 +1041,7 @@ function RequestPanel({ lead, r, onChanged }) {
         ? <p className="text-xs text-gray-500 text-center py-1">الطلب مغلق — افتحه من جديد لتضيف تحديث</p>
         : <AddUpdateForm key={r.id} requestId={r.id} onSaved={onChanged} />}
       <div>
-        <p className="text-xs font-semibold text-gray-400 mb-3 flex items-center gap-1.5"><History size={13} /> سجل الطلب ({updates.length})</p>
+        <p className="text-xs font-semibold text-gray-400 mb-3 flex items-center gap-1.5"><History size={13} /> سجل الطلب ({updates.length}) <span className="font-normal text-gray-500">— مشترك بين الأوبريشن والأخصائي</span></p>
         {updates.length === 0
           ? <p className="text-xs text-gray-500">لسا ما في تحديثات على هاد الطلب</p>
           : updates.map((u, i) => <UpdateItem key={u.id} u={u} last={i === updates.length - 1} onSaved={onChanged} />)}
