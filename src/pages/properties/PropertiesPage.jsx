@@ -1,5 +1,6 @@
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
+import { PAYMENT_OPTIONS, DOCUMENT_OPTIONS, descriptionLines, isBuilding, linesToHtml, mergeDescription, splitList, syncCode, toggleList } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -12,7 +13,7 @@ import * as XLSX from 'xlsx';
 import { propertiesApi, propertyDraftsApi, ownersApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
-  PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, Card, Modal, Input, Select,
+  PhoneText, MoneyInput, formatMoney, formatArea, Btn, Badge, Card, Modal, Input, Select, Textarea,
   Loading, ErrorMsg, InfoRow, Avatar,
   Table, Tr, Td, CountBars, BreakdownPanel, FilterPanel,
   InlineSelect,
@@ -23,7 +24,7 @@ import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
 const RichTextEditor = lazy(() => import('../../components/ui/RichTextEditor'));
-import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Image as ImageIcon, UploadCloud, ExternalLink, Star } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Sparkles, Image as ImageIcon, UploadCloud, ExternalLink, Star } from 'lucide-react';
 
 const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
@@ -470,6 +471,7 @@ const FORM_DEFAULTS = {
   building_age: 0, is_furnished: false, has_pool: false, has_garden: false,
   has_elevator: false, parking: 'غير متوفر',
   description: '', features: '',
+  units_count: '', street_width_2: '', kitchen_type: '', rental_info: '', contract_duration: '', electricity_meters: '', payment_methods: '', available_documents: '',
   rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد',
@@ -477,6 +479,8 @@ const FORM_DEFAULTS = {
   designs_url: '', brochure_url: '', tiktok_url: '',
   photos_url: '', commission_rate: '',
 };
+
+const USAGE_OPTIONS = [{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}];
 
 const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
 
@@ -617,6 +621,9 @@ const TAB_RULES = {
     bathrooms_count: badInt(f.bathrooms_count) && 'لازم رقم صحيح (0 أو أكتر)',
     halls_count:     badInt(f.halls_count) && 'لازم رقم صحيح (0 أو أكتر)',
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
+    units_count:        badInt(f.units_count) && 'لازم رقم صحيح (0 أو أكتر)',
+    electricity_meters: badInt(f.electricity_meters) && 'لازم رقم صحيح (0 أو أكتر)',
+    street_width_2:     negative(f.street_width_2) && 'عرض الشارع ما بيصير سالب',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
   media: (f) => Object.fromEntries(RATINGS.map(([k]) => [k, outOf(f[k], 0, 5) && 'التقييم من 0 إلى 5'])),
@@ -701,11 +708,13 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const [selectedOwner, setSelectedOwner] = useState(null);
   const [form, setForm]             = useState(FORM_DEFAULTS);
   const wasOpen = useRef(false);
+  const [session, setSession] = useState(0); // كل فتحة للفورم، حتى وصف عقار ما يتزامن مع حقول اللي قبله
   const [savingDraft, setSavingDraft] = useState(false);
 
   // عند كل فتح للـ modal: نحمّل المسودة أو بيانات التعديل أو نبدأ من جديد
   useEffect(() => {
     if (open && !wasOpen.current) {
+      setSession(n => n + 1);
       setTab('basic');
       setTriedSave(false);
       setErrors({});
@@ -892,6 +901,45 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     if (id && (!form.name || form.name === saleName(typeName(form.property_type_id)))) set('name', saleName(typeName(id)));
   };
 
+  // توليد الوصف: الأسطر بتنحسب من الحقول، وأي تغيير فيها بيتبدّل بالوصف المولّد مباشرة
+  const typeLabel  = typeName(form.property_type_id);
+  const labelOf    = (items, id) => (Array.isArray(items) ? items : []).find(x => String(x.id) === String(id))?.name || '';
+  const linesReady = !!typesData && (!form.city_id || (!!citiesData && !!neighborhoodsData)) && (!form.marketing_type_id || !!shownCode);
+  const lines = linesReady ? descriptionLines(typeLabel, {
+    ...form, code: shownCode, city: labelOf(citiesData, form.city_id), neighborhood: labelOf(neighborhoodsData, form.neighborhood_id),
+    usage: USAGE_OPTIONS.find(u => u.value === String(form.usage_type_id))?.label,
+  }) : null;
+  const linesKey = lines ? JSON.stringify(lines) : '';
+  const synced   = useRef({ session: 0, lines: null });
+  useEffect(() => {
+    if (!open) { synced.current = { session: 0, lines: null }; return; }
+    if (!lines) return;
+    const prev = synced.current.session === session ? synced.current.lines : null;
+    synced.current = { session, lines };
+    setForm(f => {
+      const description = syncCode(prev ? mergeDescription(f.description, prev, lines) : f.description, shownCode);
+      return description === f.description ? f : { ...f, description };
+    });
+  }, [open, session, linesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const generateDescription = () => {
+    if (form.description && !confirm('الوصف الحالي رح يتبدّل بالنص المولّد من الحقول. تكمّل؟')) return;
+    set('description', linesToHtml(lines));
+  };
+  const chips = (key, options) => (
+    <div className="flex flex-wrap gap-2">
+      {options.map(o => {
+        const on = splitList(form[key]).includes(o);
+        return (
+          <button key={o} type="button" aria-pressed={on} onClick={() => set(key, toggleList(form[key], o, options))}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-colors
+              ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-500'}`}>
+            {o}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const handleSave = async () => {
     // فحص كل التابات، وبيوقف على أول تاب فيه غلط
     setTriedSave(true);
@@ -1026,7 +1074,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             options={(neighborhoodsData || []).map(n => ({ value: String(n.id), label: n.name }))}
             disabled={!form.city_id} />
           <Select error={errors.usage_type_id} label="الاستخدام *"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
-            options={[{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}]} />
+            options={USAGE_OPTIONS} />
           <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />
           <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
@@ -1177,8 +1225,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       {tab === 'details' && (
         <div className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          <Input error={errors.rooms_count} label="عدد الغرف"      value={form.rooms_count}     onChange={e => set('rooms_count',     e.target.value)} type="number" />
-          <Input error={errors.bathrooms_count} label="عدد الحمامات"   value={form.bathrooms_count} onChange={e => set('bathrooms_count', e.target.value)} type="number" />
+          <Input error={errors.rooms_count} label={isBuilding(typeLabel) ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={form.rooms_count}     onChange={e => set('rooms_count',     e.target.value)} type="number" />
+          <Input error={errors.bathrooms_count} label={isBuilding(typeLabel) ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={form.bathrooms_count} onChange={e => set('bathrooms_count', e.target.value)} type="number" />
           <Input error={errors.halls_count} label="عدد الصالات"    value={form.halls_count}     onChange={e => set('halls_count',     e.target.value)} type="number" />
           <Input error={errors.floors_count} label="عدد الأدوار"    value={form.floors_count}    onChange={e => set('floors_count',    e.target.value)} type="number" />
           <Input error={errors.building_age} label="عمر العقار (سنة)" value={form.building_age}  onChange={e => set('building_age',    e.target.value)} type="number" />
@@ -1224,6 +1272,31 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <Input error={errors.latitude} label="خط الطول" value={form.latitude  || ''} onChange={e => set('latitude',  e.target.value)} type="number" />
           <Input error={errors.longitude} label="خط العرض" value={form.longitude || ''} onChange={e => set('longitude', e.target.value)} type="number" />
         </div>
+        {isBuilding(typeLabel) && (
+          <div className="space-y-4 p-4 rounded-xl border border-gray-700">
+            <p className="text-sm font-bold text-gray-200">بيانات العمارة</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input error={errors.units_count} label="عدد الشقق" type="number" min="0" value={Number(form.units_count) > 1 || !editing ? form.units_count ?? '' : ''} onChange={e => set('units_count', e.target.value)} />
+              <Select label="المطبخ بكل شقة" value={form.kitchen_type || ''} onChange={e => set('kitchen_type', e.target.value)}
+                options={['مستقل', 'مفتوح'].map(v => ({ value: v, label: v }))} />
+              <Input error={errors.street_width_2} label="عرض الشارع الثاني (متر)" type="number" min="0" step="0.5" placeholder="إذا على شارعين" value={form.street_width_2 || ''} onChange={e => set('street_width_2', e.target.value)} />
+              <Input error={errors.electricity_meters} label="عدد عدادات الكهرباء" type="number" min="0" value={form.electricity_meters ?? ''} onChange={e => set('electricity_meters', e.target.value)} />
+              {form.rental_status !== 'غير مؤجر' && <>
+                <Input label="تفاصيل التأجير" placeholder="مثلاً: بعقد واحد على شركة" value={form.rental_info || ''} onChange={e => set('rental_info', e.target.value)} />
+                <Input label="مدة العقد" placeholder="مثلاً: 3 سنوات" maxLength={255} value={form.contract_duration || ''} onChange={e => set('contract_duration', e.target.value)} />
+              </>}
+            </div>
+            <div className="space-y-1"><p className="text-xs font-semibold text-gray-400">طرق الشراء</p>{chips('payment_methods', PAYMENT_OPTIONS)}</div>
+            <div className="space-y-1"><p className="text-xs font-semibold text-gray-400">المستندات المتوفرة</p>{chips('available_documents', DOCUMENT_OPTIONS)}</div>
+            <Textarea label="الموقع والخدمات (كل نقطة بسطر)" rows={3} placeholder={'بجانب محطة مترو الدار البيضاء\nمصعد مجهز بكاميرات مراقبة'} value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} />
+          </div>
+        )}
+        {isBuilding(typeLabel) && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Btn type="button" disabled={!lines} onClick={generateDescription}><Sparkles size={15} /> توليد النص</Btn>
+            <p className="text-xs text-gray-500">بيتولّد من حقول العقار، وأي حقل بتغيّره بيتغيّر بالوصف لحاله. الحقل الفاضي ما بيظهر.</p>
+          </div>
+        )}
         <Suspense fallback={<Loading />}>
           <RichTextEditor label="وصف العقار" value={form.description || ''} onChange={v => set('description', v)} minHeight={160} />
         </Suspense>
@@ -1574,7 +1647,7 @@ function PropertyDetail({ id, onClose, nav }) {
       <DetailSection title="معلومات إضافية">
         {p.license_number && <InfoRow label="رقم الترخيص" value={p.license_number} />}
         {p.street && <InfoRow label="الشارع" value={p.street} />}
-        {p.nearby_places && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
+        {p.nearby_places && !isBuilding(p.property_type?.name) && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
         {p.tenants_count > 0 && <InfoRow label="عدد المستأجرين" value={p.tenants_count} />}
         {p.contract_end_date && <InfoRow label="نهاية عقد الإيجار" value={p.contract_end_date} />}
         {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}

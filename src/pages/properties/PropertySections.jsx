@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { InfoRow, formatArea } from '../../components/ui';
+import { isBuilding } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { RichText } from '../../components/ui/RichText';
 
@@ -64,11 +65,12 @@ export function PropertyBasicSection({ p }) {
 }
 
 export function PropertyDetailsSection({ p }) {
+  const building = isBuilding(p.property_type?.name);
   return (
     <>
       <DetailSection title="التفاصيل">
-        <InfoRow label="عدد الغرف"     value={p.rooms_count} />
-        <InfoRow label="عدد الحمامات"  value={p.bathrooms_count} />
+        <InfoRow label={building ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={p.rooms_count} />
+        <InfoRow label={building ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={p.bathrooms_count} />
         <InfoRow label="عدد الصالات"   value={p.halls_count} />
         <InfoRow label="عدد الأدوار"   value={p.floors_count} />
         <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
@@ -80,6 +82,17 @@ export function PropertyDetailsSection({ p }) {
         <InfoRow label="حالة التأجير"  value={p.rental_status} />
         {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
         <InfoRow label="عرض الشارع"    value={Number(p.street_width) ? `${Number(p.street_width)} م` : null} />
+        {building && <>
+          <InfoRow label="عرض الشارع الثاني" value={Number(p.street_width_2) ? `${Number(p.street_width_2)} م` : null} />
+          <InfoRow label="عدد الشقق"     value={p.units_count > 1 ? p.units_count : null} />
+          <InfoRow label="المطبخ"        value={p.kitchen_type} />
+          <InfoRow label="عدادات الكهرباء" value={p.electricity_meters} />
+          <InfoRow label="طرق الشراء"    value={p.payment_methods} />
+          <InfoRow label="المستندات المتوفرة" value={p.available_documents} />
+          {p.rental_status !== 'غير مؤجر' && <InfoRow label="تفاصيل التأجير" value={p.rental_info} />}
+          {p.rental_status !== 'غير مؤجر' && <InfoRow label="مدة العقد" value={p.contract_duration} />}
+          <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />
+        </>}
         <InfoRow label="الاتجاه"       value={p.direction} />
         <InfoRow label="واجهة العقار"  value={p.facade} />
         {!isEmpty(p.latitude) && !isEmpty(p.longitude) && <InfoRow label="الإحداثيات" value={<span dir="ltr">{Number(p.latitude)}, {Number(p.longitude)}</span>} />}

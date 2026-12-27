@@ -9,7 +9,7 @@ import { leadRequestsApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
 import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
-import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, CLASS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES } from './LeadsPage';
+import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, UPDATE_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES, UPDATE_STATUSES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
 // الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
@@ -302,7 +302,7 @@ function ClientsTable({ rows, onOpen }) {
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   const dash = <span className="text-gray-600">—</span>;
   // نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي، بالقسمين
-  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'التصنيف', 'حالة الطلب'];
+  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'درجة الاهتمام', 'حالة الطلب'];
   return (
     <>
       <Table headers={headers}>
@@ -318,7 +318,7 @@ function ClientsTable({ rows, onOpen }) {
               <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
               <Td className="text-xs">{l.property_type?.name || dash}</Td>
               <Td className="text-xs">{r.property ? (r.property.property_code || r.property.trial_property_code || r.property.name) : dash}</Td>
-              <Td className="text-xs">{l.classification ? <Badge label={l.classification} color={CLASS_COLOR[l.classification]} /> : dash}</Td>
+              <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={UPDATE_COLOR[l.update_status]} /> : dash}</Td>
               <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
             </Tr>
           );

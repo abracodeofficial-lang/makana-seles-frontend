@@ -28,7 +28,7 @@ const DEAL_STATUSES = ['لا', 'جاري', 'تم', 'ملغي'];
 const GROUPS = [{ value: 'A', label: 'المجموعة A' }, { value: 'B', label: 'المجموعة B' }, { value: 'C', label: 'المجموعة C' }];
 
 // كرت المالك على الجوال — نفس كرت المهتم: المهم ظاهر دايماً، والباقي لما ينفتح
-function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onDelete, onProps, onQuick }) {
+function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onProps, onQuick }) {
   const [open, setOpen] = useState(false);
   const wa     = owner.whatsapp || owner.phone;
   const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
@@ -85,9 +85,8 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onD
               <a href={`https://wa.me/${waPhone(wa)}`} target="_blank" rel="noopener noreferrer" className={action}><MessageCircle size={15} /> واتساب</a>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <button type="button" onClick={onEdit} className={action}><Pencil size={14} /> تعديل</button>
-            <button type="button" onClick={onDelete} className={`${action} text-red-400`}><Trash2 size={14} /> حذف</button>
+          <div className="mt-2">
+            <button type="button" onClick={onEdit} className={`w-full ${action}`}><Pencil size={14} /> تعديل</button>
           </div>
         </div>
       )}
@@ -148,7 +147,7 @@ export default function OwnersPage() {
 
   const deleteMut = useMutation({
     mutationFn: ownersApi.delete,
-    onSuccess: () => { toast.success('تم حذف المالك'); qc.invalidateQueries(['owners']); },
+    onSuccess: () => { toast.success('تم حذف المالك'); detail.close(); qc.invalidateQueries(['owners']); },
   });
 
   const stats          = data?.stats            || {};
@@ -301,7 +300,6 @@ export default function OwnersPage() {
                 onOpen={() => detail.open(owner.id)}
                 onProps={() => setShowProps(owner.id)}
                 onEdit={() => { setEditing(owner); setShowForm(true); }}
-                onDelete={() => confirm('حذف المالك؟') && deleteMut.mutate(owner.id)}
                 onQuick={patch => quickMut.mutateAsync({ id: owner.id, ...patch })} />
             ))}
           </div>
@@ -347,10 +345,6 @@ export default function OwnersPage() {
                     <Btn size="sm" variant="ghost" onClick={() => { setEditing(owner); setShowForm(true); }}>
                       <Pencil size={13}/>
                     </Btn>
-                    <Btn size="sm" variant="ghost" className="hover:text-red-400"
-                      onClick={() => confirm('حذف المالك؟') && deleteMut.mutate(owner.id)}>
-                      <Trash2 size={13}/>
-                    </Btn>
                   </div>
                 </Td>
               </Tr>
@@ -379,7 +373,8 @@ export default function OwnersPage() {
       </div>
 
       <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)} />
-      {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} />}
+      {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending}
+        onDelete={() => confirm('حذف المالك؟') && deleteMut.mutate(showDetail)} />}
       {showProps  && <OwnerProperties id={showProps} onClose={() => setShowProps(null)} />}
 
     </div>
@@ -485,7 +480,7 @@ function OwnerForm({ open, onClose, editing, operationOptions }) {
   );
 }
 
-function OwnerDetail({ id, onClose, nav }) {
+function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['owner', id],
     queryFn: () => ownersApi.show(id).then(r => r.data.data),
@@ -500,7 +495,10 @@ function OwnerDetail({ id, onClose, nav }) {
     <Modal open onClose={onClose} title="تفاصيل المالك" width="max-w-xl"
       headerExtra={<DetailNav nav={nav} noun="المالك" />}
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
-      footer={<Btn variant="outline" onClick={onClose}>إغلاق</Btn>}>
+      footer={<>
+        <Btn variant="ghost" className="text-red-400" disabled={isPlaceholderData || deleting} onClick={onDelete}><Trash2 size={14}/> حذف المالك</Btn>
+        <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
+      </>}>
       <div key={o.id} className={navSlideClass(nav, isPlaceholderData)}>
       <div className="flex items-center gap-4 mb-5 pb-4 border-b border-gray-800">
         <Avatar name={o.name} size="lg" />
