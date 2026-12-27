@@ -142,11 +142,6 @@ export default function PropertiesPage() {
     onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['properties'] }); },
   });
 
-  const deleteMut = useMutation({
-    mutationFn: propertiesApi.delete,
-    onSuccess: () => { toast.success('تم حذف العقار'); qc.invalidateQueries(['properties']); },
-  });
-
   const stats       = data?.stats        || {};
   const byType      = data?.by_type      || [];
   const byDirection = data?.by_direction || [];
@@ -302,16 +297,7 @@ export default function PropertiesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {data?.data?.data?.map(prop => (
             <div key={prop.id}
-              className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden hover:border-gray-600 transition-all">
-
-              {/* Header */}
-              <div className="bg-gradient-to-l from-blue-600/20 to-purple-600/20 p-3">
-                <MediaBar
-                  photo={prop.photo_status}
-                  design={prop.design_status}
-                  video={prop.video_status}
-                />
-              </div>
+              className="flex flex-col bg-gray-800 border border-gray-700 rounded-xl overflow-hidden hover:border-gray-600 transition-all">
 
               {/* Content */}
               <div className="p-4">
@@ -410,14 +396,15 @@ export default function PropertiesPage() {
                         <Btn size="sm" variant="outline" onClick={() => { setEditing(prop); setShowForm(true); }}>
                           <Pencil size={12}/> تعديل
                         </Btn>
-                        <Btn size="sm" variant="ghost" className="hover:text-red-400"
-                          onClick={() => confirm('حذف العقار؟') && deleteMut.mutate(prop.id)}>
-                          <Trash2 size={12}/>
-                        </Btn>
                       </>
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* تصوير / تصميم / فيديو — ثابت بأسفل الكرت */}
+              <div className="mt-auto px-4 pb-3 border-t border-gray-700">
+                <MediaBar photo={prop.photo_status} design={prop.design_status} video={prop.video_status} />
               </div>
             </div>
           ))}
@@ -1376,6 +1363,11 @@ function PropertyDetail({ id, onClose, nav }) {
     placeholderData: keepPreviousData,
   });
   useNavKeys(nav);
+  const qc = useQueryClient();
+  const deleteMut = useMutation({
+    mutationFn: propertiesApi.delete,
+    onSuccess: () => { toast.success('تم حذف العقار'); onClose(); qc.invalidateQueries({ queryKey: ['properties'] }); },
+  });
 
   if (isLoading) return <Modal open onClose={onClose} title="تفاصيل العقار" headerExtra={<DetailNav nav={nav} noun="العقار" />}><Loading /></Modal>;
   const p = data;
@@ -1401,6 +1393,12 @@ function PropertyDetail({ id, onClose, nav }) {
             </a>
           )}
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
+          {canAuth('properties', 'edit') && (
+            <Btn variant="ghost" className="text-red-400" disabled={isPlaceholderData || deleteMut.isPending}
+              onClick={() => confirm(`حذف العقار "${p.name}" (${p.property_code})؟`) && deleteMut.mutate(p.id)}>
+              <Trash2 size={14}/> حذف العقار
+            </Btn>
+          )}
         </div>
       }>
       <div key={p.id} className={navSlideClass(nav, isPlaceholderData)}>
