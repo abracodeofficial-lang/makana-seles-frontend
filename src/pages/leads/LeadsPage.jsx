@@ -26,7 +26,7 @@ const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
 export const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 const FOLLOW_COLOR = { اليوم: 'amber', قادم: 'green', متأخر: 'red' };
-export const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي', 'اقتراحات أخرى'];
+export const UPDATE_STATUSES = ['تم البيع', 'استفسار', 'طلبات بحث', 'اهتمام أولي', 'اهتمام عالي'];
 
 // حالة المتابعة من تاريخها مقارنة باليوم (بتوقيت الجهاز)
 const followUpStatus = (date) => {
@@ -36,7 +36,7 @@ const followUpStatus = (date) => {
   return d === today ? 'اليوم' : d > today ? 'قادم' : 'متأخر';
 };
 
-export const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal', 'اقتراحات أخرى': 'gray' };
+export const UPDATE_COLOR = { 'تم البيع': 'green', استفسار: 'blue', 'طلبات بحث': 'purple', 'اهتمام أولي': 'amber', 'اهتمام عالي': 'teal' };
 
 // ليبل ملوّن فيه سهم — قائمة منسدلة لتغيير القيمة من الجدول مباشرة
 function BadgeSelect(props) {
