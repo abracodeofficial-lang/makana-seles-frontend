@@ -196,6 +196,8 @@ export default function PropertiesPage() {
         'السعر الصافي':   p.net_price,
         'تاريخ تحديث السعر': p.price_update_date?.slice(0, 10) || '—',
         'مبلغ عمولة مكانة': Number(p.commission_amount) || '—',
+        [DEAL_LABEL]:     yesNo(p.has_deal_90d) || '—',
+        [LICENSES_LABEL]: p.licenses_90d ?? '—',
         'المساحة':        formatArea(p),
         'تاريخ الإضافة':  p.created_at?.slice(0, 10),
       }));
@@ -456,7 +458,7 @@ export default function PropertiesPage() {
 const FORM_DEFAULTS = {
   name: '', property_type_id: '', marketing_type_id: '', usage_type_id: '',
   status: 'متاح', listed_price: 0, net_price: 0, total_area_text: '',
-  marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null, commission_amount: '', price_update_date: '',
+  marketing_agreement: '', deed_number: '', brokerage_contract_number: '', brokerage_contract_expiry: '', ad_license_url: '', commission_included: null, commission_amount: '', price_update_date: '', has_deal_90d: null, licenses_90d: null,
   ad_license_expiry: '',
   city_id: '', neighborhood_id: '', location_category: '', price_category: '', plan_number: '', plot_number: '', street_width: '', direction: '', facade: '',
   map_url: '', latitude: '', longitude: '', nearby_places: '',
@@ -1139,6 +1141,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             {form.mortgage_status === 'مرهون' && (
               <MoneyInput error={errors.mortgage_amount} label="مبلغ الرهن" value={form.mortgage_amount} onChange={e => set('mortgage_amount', e.target.value)} />
             )}
+            {boolSelect('has_deal_90d', DEAL_LABEL, 'نعم')}
+            <Select error={errors.licenses_90d} label={LICENSES_LABEL} value={String(form.licenses_90d ?? '')}
+              onChange={e => set('licenses_90d', e.target.value === '' ? null : Number(e.target.value))}
+              options={['0', '1', '2', '3'].map(v => ({ value: v, label: v }))} />
           </div>
           <PropertyImageSlot propertyId={editing?.id} kind="verify" label={VERIFY_LABEL} hint="للاستخدام الداخلي، ما بتنزل مع صور النشر"
             pending={pendingImages.verify} onPendingChange={file => setPendingImages(p => ({ ...p, verify: file }))} />
@@ -1275,6 +1281,8 @@ const SectionTitle = ({ children }) => (
 
 
 const IMAGE_SLOTS = [['cover', 'صورة الكفر'], ['poster', 'صورة البوستر']];
+const DEAL_LABEL     = 'وجود صفقة عقار في بسيطة آخر 90 يوم';
+const LICENSES_LABEL = 'عدد التراخيص في العقار آخر 90 يوم';
 const VERIFY_LABEL = 'صورة العقار للتحقق';
 const IMAGE_MAX_MB = 10;
 const uploadSlotImage = (propertyId, kind, file) => {
@@ -1494,6 +1502,8 @@ function PropertyDetail({ id, onClose, nav }) {
         <InfoRow label="اللوحة على العقار" value={p.sign_status} />
         <InfoRow label="حالة الرهن"     value={p.mortgage_status} />
         {p.mortgage_amount > 0 && <InfoRow label="مبلغ الرهن" value={`${fmt(p.mortgage_amount)} ريال`} />}
+        <InfoRow label={DEAL_LABEL}     value={yesNo(p.has_deal_90d) || null} />
+        <InfoRow label={LICENSES_LABEL} value={p.licenses_90d} />
       </DetailSection>
       {p.verification_image && (
         <div className="mt-3">
