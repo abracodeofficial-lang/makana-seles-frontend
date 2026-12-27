@@ -1191,8 +1191,9 @@ function EditableName({ value, onSave, saving }) {
 // الملاحظات الثابتة بآخر رسالة اللوكيشن — الموظف بيقدر يعدّلها قبل الإرسال
 const LOCATION_NOTES = '- يرجى عدم مشاركة رابط الموقع مع أي طرف آخر\n- يرجى إبلاغنا قبل الوصول أو عند تغيير الموعد';
 
-// رسالة لوكيشن العقار للعميل: بتنفتح جاهزة على واتساب الموظف وبتتسجل بسجل الطلب
-function LocationForm({ lead, requestId, onClose, onSent }) {
+// رسالة العقار للعميل، بنفس الحقول والقالب لإرسال اللوكيشن ولحجز الزيارة (booking):
+// بتنفتح جاهزة على واتساب الموظف وبتتسجل بسجل الطلب، والحجز بينحفظ كمان بالزيارات
+function LocationForm({ lead, requestId, booking = false, onClose, onSent }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
   const requests = (lead.requests || []).filter(r => r.property);
@@ -1205,17 +1206,27 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
   const code = r?.property.trial_property_code || r?.property.property_code;
   const link = isUrl(r?.property.map_url) ? r.property.map_url : '';
   const problem = !r ? 'الطلب مش مربوط بعقار، اربطه بعقار أول'
-    : !link ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
+    : !link && !booking ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
     : !lead.phone ? 'المهتم ما عليه رقم جوال' : '';
   const noName = !name.trim();
   const text = [
     `${name.trim() || '(اسم العميل)'}، تم تأكيد اهتمامكم في العقار كود رقم ${code}`,
     date && `التاريخ المتوقع للزيارة: ${publishDate(date)}`,
-    `رابط الوصول للعقار:\n${link}`,
+    link && `رابط الوصول للعقار:\n${link}`,
     notes.trim() && `ملاحظات:\n${notes.trim()}`,
   ].filter(Boolean).join('\n\n');
 
-  const sent = () => {
+  // التاريخ إجباري للحجز بس، واليوم بتوقيت الجهاز
+  const dateError = !booking ? '' : !date ? 'حدد التاريخ المتوقع للزيارة' : date < new Date().toLocaleDateString('en-CA') ? 'التاريخ لازم يكون اليوم أو بعده' : '';
+  const bookMut = useMutation({
+    mutationFn: () => visitsApi.create({ lead_id: lead.id, property_id: r.property.id, name: name.trim(), visit_date: date, notes: notes.trim() || null }),
+    onSuccess: () => { toast.success('تم حجز الزيارة'); onSent(); onClose(); },
+    onError: (err) => { if (!err.response) toast.error('ما انحفظ الحجز، جرّب مرة تانية'); },
+  });
+
+  const label = booking ? 'حجز وإرسال على واتساب' : 'إرسال على واتساب';
+  const sent = (e) => {
+    if (booking) { if (bookMut.isPending) e.preventDefault(); else bookMut.mutate(); return; }
     leadRequestsApi.location(r.id, { name: name.trim(), visit_date: date || null }).then(onSent)
       .catch(() => toast.error('الرسالة انفتحت، بس ما انحفظت بسجل الطلب'));
     onClose();
@@ -1223,15 +1234,15 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
 
   return (
     <div ref={ref} className="mt-4 p-4 bg-gray-800 rounded-xl space-y-3">
-      <p className="text-sm font-bold text-gray-200">إرسال لوكيشن العقار للعميل</p>
+      <p className="text-sm font-bold text-gray-200">{booking ? 'حجز زيارة جديدة' : 'إرسال لوكيشن العقار للعميل'}</p>
       {requests.length > 1 && (
         <Select label="العقار" value={String(r.id)} onChange={e => e.target.value && setPicked(Number(e.target.value))}
           options={requests.map(x => ({ value: String(x.id), label: requestLabel(x) }))} />
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Input label="اسم العميل *" autoFocus={!lead.name} error={noName && 'اكتب اسم العميل حتى تقدر ترسل اللوكيشن'} value={name} maxLength={255} onChange={e => setName(e.target.value)} />
+        <Input label="اسم العميل *" autoFocus={!lead.name} error={noName && (booking ? 'اكتب اسم العميل حتى تقدر تحجز الزيارة' : 'اكتب اسم العميل حتى تقدر ترسل اللوكيشن')} value={name} maxLength={255} onChange={e => setName(e.target.value)} />
         <Input label="رقم الجوال" value={lead.phone || ''} dir="ltr" disabled />
-        <Input label="التاريخ المتوقع للزيارة (اختياري)" type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <Input label={booking ? 'التاريخ المتوقع للزيارة *' : 'التاريخ المتوقع للزيارة (اختياري)'} error={dateError} type="date" value={date} onChange={e => setDate(e.target.value)} />
       </div>
       <Textarea label="ملاحظات" value={notes} onChange={e => setNotes(e.target.value)} rows={3} />
       {problem ? <p className="text-xs text-red-400">{problem}</p> : (
@@ -1241,10 +1252,10 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
         </div>
       )}
       <div className="flex gap-2">
-        {problem || noName ? <Btn size="sm" disabled><Send size={13} /> إرسال على واتساب</Btn> : (
+        {problem || noName || dateError ? <Btn size="sm" disabled><Send size={13} /> {label}</Btn> : (
           <a href={`https://wa.me/${waPhone(lead.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={sent}
             className="inline-flex items-center gap-1.5 font-semibold rounded-lg px-3 py-1.5 text-xs bg-green-600 hover:bg-green-700 text-white">
-            <Send size={13} /> إرسال على واتساب
+            <Send size={13} /> {label}
           </a>
         )}
         <Btn size="sm" variant="outline" onClick={onClose}>إلغاء</Btn>
@@ -1253,15 +1264,12 @@ function LocationForm({ lead, requestId, onClose, onSent }) {
   );
 }
 
-const EMPTY_VISIT = { name: '', location: '', visit_date: '', visit_time: '', notes: '' };
-
 export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
   const [showLocation, setShowLocation]     = useState(false);
   const [activeRequest, setActiveRequest]   = useState(null);
-  const [visitForm, setVisitForm]         = useState(EMPTY_VISIT);
 
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['lead', id],
@@ -1283,17 +1291,6 @@ export function LeadDetail({ id, onClose, nav }) {
     onError: showErrors,
   });
 
-  const visitMut = useMutation({
-    mutationFn: (data) => visitsApi.create({ ...data, lead_id: id }),
-    onSuccess: () => {
-      toast.success('تم حجز الزيارة');
-      qc.invalidateQueries({ queryKey: ['visits'] });
-      invalidate(); // الاسم ممكن ينحفظ بملف المهتم مع الحجز
-      setShowVisitForm(false);
-      setVisitForm(EMPTY_VISIT);
-    },
-  });
-
   if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المهتم" headerExtra={<DetailNav nav={nav} noun="المهتم" />}><Loading /></Modal>;
   const l = data;
 
@@ -1303,7 +1300,7 @@ export function LeadDetail({ id, onClose, nav }) {
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
-          {!limited && <Btn onClick={() => { setShowLocation(false); setVisitForm(f => ({ ...f, name: l.name || '' })); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
+          {!limited && <Btn onClick={() => { setShowLocation(false); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
           <Btn variant="success" onClick={() => { setShowVisitForm(false); setShowLocation(true); }}><MapPin size={14}/> إرسال اللوكيشن</Btn>
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </>
@@ -1340,7 +1337,7 @@ export function LeadDetail({ id, onClose, nav }) {
           <p className="text-xs font-semibold text-gray-400 uppercase mb-2">الزيارات السابقة</p>
           {l.visits.map(v => (
             <div key={v.id} className="flex items-center justify-between p-2.5 bg-gray-800 rounded-lg mb-2 text-xs">
-              <span className="text-gray-300">{formatDate(v.visit_date)} — {v.visit_time?.slice(0,5)}</span>
+              <span className="text-gray-300">{formatDate(v.visit_date)}{v.visit_time && ` — ${v.visit_time.slice(0, 5)}`}</span>
               <Badge label={v.status} color={v.status === 'مؤكدة' ? 'green' : 'blue'} />
             </div>
           ))}
@@ -1350,26 +1347,8 @@ export function LeadDetail({ id, onClose, nav }) {
 
       {showLocation && <LocationForm key={`${l.id}-${activeRequest}`} lead={l} requestId={activeRequest} onClose={() => setShowLocation(false)} onSent={invalidate} />}
 
-      {showVisitForm && (
-        <div className="mt-4 p-4 bg-gray-800 rounded-xl space-y-3">
-          <p className="text-sm font-bold text-gray-200">حجز زيارة جديدة</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="اسم العميل *" value={visitForm.name} maxLength={255} onChange={e => setVisitForm(f => ({ ...f, name: e.target.value }))}
-              error={!visitForm.name.trim() && 'اكتب اسم العميل حتى تقدر تحجز الزيارة'} />
-            <Input label="رقم الجوال" value={l.phone || ''} dir="ltr" disabled />
-          </div>
-          <Input label="العقار / الموقع *" value={visitForm.location}    onChange={e => setVisitForm(f => ({ ...f, location: e.target.value }))} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input label="التاريخ المتوقع للزيارة *" value={visitForm.visit_date} onChange={e => setVisitForm(f => ({ ...f, visit_date: e.target.value }))} type="date" />
-            <Input label="الوقت *"   value={visitForm.visit_time} onChange={e => setVisitForm(f => ({ ...f, visit_time: e.target.value }))} type="time" />
-          </div>
-          <Textarea label="ملاحظات" value={visitForm.notes} onChange={e => setVisitForm(f => ({ ...f, notes: e.target.value }))} rows={2} />
-          <div className="flex gap-2">
-            <Btn size="sm" disabled={!visitForm.name.trim() || visitMut.isPending} onClick={() => visitMut.mutate(visitForm)} loading={visitMut.isPending}>📅 حجز الزيارة</Btn>
-            <Btn size="sm" variant="outline" onClick={() => setShowVisitForm(false)}>إلغاء</Btn>
-          </div>
-        </div>
-      )}
+      {showVisitForm && <LocationForm key={`visit-${l.id}-${activeRequest}`} booking lead={l} requestId={activeRequest} onClose={() => setShowVisitForm(false)}
+        onSent={() => { qc.invalidateQueries({ queryKey: ['visits'] }); invalidate(); }} />}
 
     </Modal>
   );
