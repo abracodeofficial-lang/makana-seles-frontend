@@ -1,6 +1,6 @@
-import { PropertyBasicSection, PropertyDetailsSection } from '../properties/PropertySections';
+import { PropertyBasicSection, PropertyDetailsSection, isUrl, publishDate } from '../properties/PropertySections';
 import { shortName } from '../../lib/shortName';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
@@ -1062,7 +1062,7 @@ function RequestPanel({ lead, r, onChanged }) {
 }
 
 // تبويب لكل طلب (عقار) + فتح طلب جديد لعقار تاني
-function LeadRequests({ lead, onChanged }) {
+function LeadRequests({ lead, onChanged, onActive }) {
   const limited = useAuthStore(s => s.limited);
   const requests = lead.requests || [];
   const firstOpen = requests.find(r => r.request_status !== 'مغلق') || requests[0];
@@ -1070,6 +1070,7 @@ function LeadRequests({ lead, onChanged }) {
   const [adding, setAdding]     = useState(false);
   const [code, setCode]         = useState('');
   const active = requests.find(r => r.id === activeId) || firstOpen;
+  useEffect(() => { onActive?.(active?.id); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cancelling, setCancelling] = useState(null); // الطلب اللي رح ينلغى
   const [reason, setReason]         = useState('');
 
@@ -1187,10 +1188,76 @@ function EditableName({ value, onSave, saving }) {
   );
 }
 
+// الملاحظات الثابتة بآخر رسالة اللوكيشن — الموظف بيقدر يعدّلها قبل الإرسال
+const LOCATION_NOTES = '- يرجى عدم مشاركة رابط الموقع مع أي طرف آخر\n- يرجى إبلاغنا قبل الوصول أو عند تغيير الموعد';
+
+// رسالة لوكيشن العقار للعميل: بتنفتح جاهزة على واتساب الموظف وبتتسجل بسجل الطلب
+function LocationForm({ lead, requestId, onClose, onSent }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
+  const requests = (lead.requests || []).filter(r => r.property);
+  const [picked, setPicked] = useState(requestId);
+  const [name, setName]     = useState(lead.name || '');
+  const [date, setDate]     = useState('');
+  const [notes, setNotes]   = useState(LOCATION_NOTES);
+
+  const r    = requests.find(x => x.id === picked) || requests[0];
+  const code = r?.property.trial_property_code || r?.property.property_code;
+  const link = isUrl(r?.property.map_url) ? r.property.map_url : '';
+  const problem = !r ? 'الطلب مش مربوط بعقار، اربطه بعقار أول'
+    : !link ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
+    : !lead.phone ? 'المهتم ما عليه رقم جوال' : '';
+  const text = [
+    `${name.trim() || 'عميلنا العزيز'}، تم تأكيد اهتمامكم في العقار كود رقم ${code}`,
+    date && `التاريخ المتوقع للزيارة: ${publishDate(date)}`,
+    `رابط الوصول للعقار:\n${link}`,
+    notes.trim() && `ملاحظات:\n${notes.trim()}`,
+  ].filter(Boolean).join('\n\n');
+
+  const sent = () => {
+    leadRequestsApi.location(r.id, { visit_date: date || null }).then(onSent)
+      .catch(() => toast.error('الرسالة انفتحت، بس ما انحفظت بسجل الطلب'));
+    onClose();
+  };
+
+  return (
+    <div ref={ref} className="mt-4 p-4 bg-gray-800 rounded-xl space-y-3">
+      <p className="text-sm font-bold text-gray-200">إرسال لوكيشن العقار للعميل</p>
+      {requests.length > 1 && (
+        <Select label="العقار" value={String(r.id)} onChange={e => e.target.value && setPicked(Number(e.target.value))}
+          options={requests.map(x => ({ value: String(x.id), label: requestLabel(x) }))} />
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Input label="اسم العميل" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
+        <Input label="رقم الجوال" value={lead.phone || ''} dir="ltr" disabled />
+        <Input label="التاريخ المتوقع للزيارة (اختياري)" type="date" value={date} onChange={e => setDate(e.target.value)} />
+      </div>
+      <Textarea label="ملاحظات" value={notes} onChange={e => setNotes(e.target.value)} rows={3} />
+      {problem ? <p className="text-xs text-red-400">{problem}</p> : (
+        <div>
+          <p className="text-xs font-semibold text-gray-400 mb-1">الرسالة</p>
+          <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-gray-200 p-3 rounded-lg border border-gray-700">{text}</p>
+        </div>
+      )}
+      <div className="flex gap-2">
+        {problem ? <Btn size="sm" disabled><Send size={13} /> إرسال على واتساب</Btn> : (
+          <a href={`https://wa.me/${waPhone(lead.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" onClick={sent}
+            className="inline-flex items-center gap-1.5 font-semibold rounded-lg px-3 py-1.5 text-xs bg-green-600 hover:bg-green-700 text-white">
+            <Send size={13} /> إرسال على واتساب
+          </a>
+        )}
+        <Btn size="sm" variant="outline" onClick={onClose}>إلغاء</Btn>
+      </div>
+    </div>
+  );
+}
+
 export function LeadDetail({ id, onClose, nav }) {
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
+  const [showLocation, setShowLocation]     = useState(false);
+  const [activeRequest, setActiveRequest]   = useState(null);
   const [visitForm, setVisitForm]         = useState({ location: '', visit_date: '', visit_time: '', notes: '' });
 
   const { data, isLoading, isPlaceholderData } = useQuery({
@@ -1200,9 +1267,9 @@ export function LeadDetail({ id, onClose, nav }) {
   });
 
   // مع كل انتقال: سكّر النوافذ الفرعية
-  useEffect(() => { setShowVisitForm(false); }, [id]);
+  useEffect(() => { setShowVisitForm(false); setShowLocation(false); }, [id]);
 
-  useNavKeys(nav, showVisitForm);
+  useNavKeys(nav, showVisitForm || showLocation);
 
   const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: ['lead', id] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
 
@@ -1231,7 +1298,8 @@ export function LeadDetail({ id, onClose, nav }) {
       topBar={<NavLoadingBar show={isPlaceholderData || nav?.busy} />}
       footer={
         <>
-          {!limited && <Btn onClick={() => setShowVisitForm(true)}><Calendar size={14}/> حجز زيارة</Btn>}
+          {!limited && <Btn onClick={() => { setShowLocation(false); setShowVisitForm(true); }}><Calendar size={14}/> حجز زيارة</Btn>}
+          <Btn variant="success" onClick={() => { setShowVisitForm(false); setShowLocation(true); }}><MapPin size={14}/> إرسال اللوكيشن</Btn>
           <Btn variant="outline" onClick={onClose}>إغلاق</Btn>
         </>
       }>
@@ -1260,7 +1328,7 @@ export function LeadDetail({ id, onClose, nav }) {
           <BadgeSelect disabled={limited} value={l.update_status} options={UPDATE_STATUSES} colors={UPDATE_COLOR}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
-      <LeadRequests key={l.id} lead={l} onChanged={invalidate} />
+      <LeadRequests key={l.id} lead={l} onChanged={invalidate} onActive={setActiveRequest} />
 
       {l.visits?.length > 0 && (
         <div className="mt-4">
@@ -1274,6 +1342,8 @@ export function LeadDetail({ id, onClose, nav }) {
         </div>
       )}
       </div>
+
+      {showLocation && <LocationForm key={`${l.id}-${activeRequest}`} lead={l} requestId={activeRequest} onClose={() => setShowLocation(false)} onSent={invalidate} />}
 
       {showVisitForm && (
         <div className="mt-4 p-4 bg-gray-800 rounded-xl space-y-3">
