@@ -193,6 +193,7 @@ export default function PropertiesPage() {
         'الحالة':         p.status,
         'تصنيف النشر':    p.publish_state?.note || p.publish_state?.label || '—',
         'سعر البيع':      p.listed_price,
+        'سعر المتر':      Number(p.price_per_meter) || '—',
         'السعر الصافي':   p.net_price,
         'تاريخ تحديث السعر': p.price_update_date?.slice(0, 10) || '—',
         'مبلغ عمولة مكانة': Number(p.commission_amount) || '—',
@@ -732,6 +733,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   };
   const [errors, setErrors] = useState({});
 
+  // نفس حسبة السيرفر عند الحفظ: سعر البيع ÷ المساحة
+  const meterArea  = Number(String(form.total_area_text ?? '').replace(/,/g, ''));
+  const meterPrice = Number(form.listed_price) > 0 && meterArea > 0 ? (Math.round((form.listed_price / meterArea) * 100) / 100).toLocaleString('en-US') : '';
+
   // أي تغيير بالسعر بيحط تاريخ اليوم بـ"تاريخ تحديث السعر"، وبيضل قابل للتعديل
   const setPrice = (k, v) => {
     set(k, v);
@@ -1029,8 +1034,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <Input error={errors.plot_number} label="رقم القطعة *" value={form.plot_number || ''} onChange={e => set('plot_number', e.target.value)} dir="ltr" />
           <Input error={errors.plan_number} label="رقم المخطط *" value={form.plan_number || ''} onChange={e => set('plan_number', e.target.value)} dir="ltr" />
           <UrlField error={errors.map_url} label="رابط موقع العقار *" value={form.map_url} onChange={e => set('map_url', e.target.value)} />
-          <MoneyInput error={errors.listed_price} label="سعر البيع (ريال) *" value={form.listed_price} onChange={e => setPrice('listed_price', e.target.value)} />
           <Input error={errors.trial_publish_date} label="تاريخ النشر التجريبي *" type="date" value={publishISO(form.trial_publish_date)} onChange={e => set('trial_publish_date', e.target.value)} />
+          <MoneyInput error={errors.listed_price} label="سعر البيع (ريال) *" value={form.listed_price} onChange={e => setPrice('listed_price', e.target.value)} />
+          <Input label="سعر المتر (تلقائي)" disabled value={meterPrice} placeholder="سعر البيع ÷ المساحة" dir={meterPrice ? 'ltr' : 'rtl'} />
           <Select error={errors.status} label={canStatus ? 'الحالة *' : 'الحالة (بيغيرها فريق الملاك)'} disabled={!canStatus} value={canStatus || editing ? form.status : 'متاح'} onChange={e => set('status', e.target.value)}
             options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
         </div>
@@ -1563,7 +1569,6 @@ function PropertyDetail({ id, onClose, nav }) {
 
       {/* بيانات مش موجودة بالفورم */}
       <DetailSection title="معلومات إضافية">
-        <InfoRow label="سعر المتر"     value={Number(p.price_per_meter) > 0 ? `${fmt(p.price_per_meter)} ريال/م²` : null} />
         <InfoRow label="أضافه"         value={shortName(p.created_by?.full_name) || null} />
         {p.license_number && <InfoRow label="رقم الترخيص" value={p.license_number} />}
         {p.street && <InfoRow label="الشارع" value={p.street} />}
