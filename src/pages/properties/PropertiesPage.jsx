@@ -1,6 +1,6 @@
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
-import { PAYMENT_OPTIONS, DOCUMENT_OPTIONS, descriptionLines, isBuilding, linesToHtml, mergeDescription, splitList, syncCode, toggleList } from '../../lib/propertyDescription';
+import { PAYMENT_OPTIONS, DOCUMENT_OPTIONS, LAND_DOCUMENT_OPTIONS, descriptionLines, hasTemplate, isBuilding, isLand, linesToHtml, mergeDescription, splitList, syncCode, toggleList } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -475,7 +475,7 @@ const FORM_DEFAULTS = {
   building_age: 0, is_furnished: false, has_pool: false, has_garden: false,
   has_elevator: false, parking: 'غير متوفر',
   description: '', features: '',
-  units_count: '', street_width_2: '', kitchen_type: '', rental_info: '', contract_duration: '', electricity_meters: '', payment_methods: '', available_documents: '',
+  dimensions: '', units_count: '', street_width_2: '', kitchen_type: '', rental_info: '', contract_duration: '', electricity_meters: '', payment_methods: '', available_documents: '',
   rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد',
@@ -627,6 +627,7 @@ const TAB_RULES = {
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
     units_count:        badInt(f.units_count) && 'لازم رقم صحيح (0 أو أكتر)',
     electricity_meters: badInt(f.electricity_meters) && 'لازم رقم صحيح (0 أو أكتر)',
+    dimensions:         tooLong(f.dimensions, 255) && 'الأطوال طويلة (255 حرف كحد أقصى)',
     street_width_2:     negative(f.street_width_2) && 'عرض الشارع ما بيصير سالب',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
   }),
@@ -1295,7 +1296,18 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             <Textarea label="الموقع والخدمات (كل نقطة بسطر)" rows={3} placeholder={'بجانب محطة مترو الدار البيضاء\nمصعد مجهز بكاميرات مراقبة'} value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} />
           </div>
         )}
-        {isBuilding(typeLabel) && (
+        {isLand(typeLabel) && (
+          <div className="space-y-4 p-4 rounded-xl border border-gray-700">
+            <p className="text-sm font-bold text-gray-200">بيانات الأرض</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input error={errors.dimensions} label="الأطوال (متر)" placeholder="مثلاً: 14.33 * 25" maxLength={255} value={form.dimensions || ''} onChange={e => set('dimensions', e.target.value)} />
+              <Input error={errors.street_width_2} label="عرض الشارع الثاني (متر)" type="number" min="0" step="0.5" placeholder="إذا على شارعين" value={form.street_width_2 || ''} onChange={e => set('street_width_2', e.target.value)} />
+            </div>
+            <div className="space-y-1"><p className="text-xs font-semibold text-gray-400">المستندات المتوفرة</p>{chips('available_documents', LAND_DOCUMENT_OPTIONS)}</div>
+            <Textarea label="الموقع والخدمات (كل نقطة بسطر)" rows={3} placeholder={'بالقرب من طريق الأمير فيصل بن بندر\nيقع شمال طريق الملك سلمان'} value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} />
+          </div>
+        )}
+        {hasTemplate(typeLabel) && (
           <div className="flex flex-wrap items-center gap-3">
             <Btn type="button" disabled={!lines} onClick={generateDescription}><Sparkles size={15} /> توليد النص</Btn>
             <p className="text-xs text-gray-500">بيتولّد من حقول العقار، وأي حقل بتغيّره بيتغيّر بالوصف لحاله. الحقل الفاضي ما بيظهر.</p>
@@ -1651,7 +1663,7 @@ function PropertyDetail({ id, onClose, nav }) {
       <DetailSection title="معلومات إضافية">
         {p.license_number && <InfoRow label="رقم الترخيص" value={p.license_number} />}
         {p.street && <InfoRow label="الشارع" value={p.street} />}
-        {p.nearby_places && !isBuilding(p.property_type?.name) && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
+        {p.nearby_places && !hasTemplate(p.property_type?.name) && <InfoRow label="مواقع قريبة" value={p.nearby_places} />}
         {p.tenants_count > 0 && <InfoRow label="عدد المستأجرين" value={p.tenants_count} />}
         {p.contract_end_date && <InfoRow label="نهاية عقد الإيجار" value={p.contract_end_date} />}
         {p.market_price_3months > 0 && <InfoRow label="سعر السوق (3 أشهر)" value={`${fmt(p.market_price_3months)} ريال`} />}

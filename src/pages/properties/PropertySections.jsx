@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { InfoRow, formatArea } from '../../components/ui';
-import { isBuilding } from '../../lib/propertyDescription';
+import { isBuilding, isLand } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { RichText } from '../../components/ui/RichText';
 
@@ -66,6 +66,7 @@ export function PropertyBasicSection({ p }) {
 
 export function PropertyDetailsSection({ p }) {
   const building = isBuilding(p.property_type?.name);
+  const land     = isLand(p.property_type?.name);
   return (
     <>
       <DetailSection title="التفاصيل">
@@ -91,6 +92,12 @@ export function PropertyDetailsSection({ p }) {
           <InfoRow label="المستندات المتوفرة" value={p.available_documents} />
           {p.rental_status !== 'غير مؤجر' && <InfoRow label="تفاصيل التأجير" value={p.rental_info} />}
           {p.rental_status !== 'غير مؤجر' && <InfoRow label="مدة العقد" value={p.contract_duration} />}
+          <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />
+        </>}
+        {land && <>
+          <InfoRow label="عرض الشارع الثاني" value={Number(p.street_width_2) ? `${Number(p.street_width_2)} م` : null} />
+          <InfoRow label="الأطوال"       value={p.dimensions} />
+          <InfoRow label="المستندات المتوفرة" value={p.available_documents} />
           <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />
         </>}
         <InfoRow label="الاتجاه"       value={p.direction} />
