@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { InfoRow, formatArea } from '../../components/ui';
-import { isBuilding, isFloors, isLand } from '../../lib/propertyDescription';
+import { isBuilding, hasUnits, isLand } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { RichText } from '../../components/ui/RichText';
 
@@ -100,7 +100,7 @@ export function PropertyDetailsSection({ p }) {
           <InfoRow label="المستندات المتوفرة" value={p.available_documents} />
           <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />
         </>}
-        {isFloors(p.property_type?.name) && <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />}
+        {hasUnits(p.property_type?.name) && <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />}
         {p.warranties && <InfoRow label="الضمانات" value={<span className="whitespace-pre-line">{p.warranties}</span>} />}
         <InfoRow label="الاتجاه"       value={p.direction} />
         <InfoRow label="واجهة العقار"  value={p.facade} />

@@ -1,5 +1,5 @@
 // توليد وصف العقار من حقوله، ومزامنته معها: كل سطر بالقالب إله مفتاح، ولما يتغيّر حقل بيتبدّل سطره بس.
-// القوالب حسب نوع العقار: العمارة والأرض والأدوار، وأي نوع جديد بينضاف على TEMPLATES
+// القوالب حسب نوع العقار: العمارة، والأرض، والأدوار والفلل والشقق (قالب واحد)، وأي نوع جديد بينضاف على TEMPLATES
 const OPENING = 'من مكانة العقارية اخترنا لك هذه الفرصة';
 const CONTACT = '0539063687';
 
@@ -127,7 +127,8 @@ const range = (values, unit, show) => {
   return { min, single: min === max, text: min === max ? `${show(min)} ${unit}` : `من ${show(min)} ${unit} إلى ${show(max)} ${unit}` };
 };
 
-const floors = (p) => {
+// مشروع بنماذج وحدات: أدوار، فلل، شقق
+const units = (p) => {
   const models = (Array.isArray(p.unit_models) ? p.unit_models : []).filter(isModelFilled);
   // بدون نماذج: السعر والمساحة من معلومات العقار
   const prices = range(models.map(m => m.price), 'ريال', money) || range([p.listed_price], 'ريال', money);
@@ -142,8 +143,8 @@ const floors = (p) => {
   };
 
   return [
-    heading(p, p.name || 'أدوار للبيع'),
-    ['about', `✦ ${p.name || 'أدوار للبيع'}`, [['place', [hoodOf(p), cityOf(p)].filter(Boolean).join(' – ')]]],
+    heading(p, p.name || 'وحدات للبيع'),
+    ['about', `✦ ${p.name || 'وحدات للبيع'}`, [['place', [hoodOf(p), cityOf(p)].filter(Boolean).join(' – ')]]],
     ['', '', [['prices', prices && `💵 ${prices.single ? 'السعر' : 'الأسعار'} ${prices.text}`]]],
     ['', '', [['areas', areas && `📐 ${areas.single ? 'المساحة' : 'المساحات'} ${areas.text}`]]],
     ...models.map((m, i) => [i ? '' : 'models', i ? '' : '✦ تفاصيل الوحدات المتاحة', model(m, i)]),
@@ -161,8 +162,8 @@ const floors = (p) => {
   ];
 };
 
-const TEMPLATES = [[/عمار/, building], [/^\s*(أرض|ارض|أراض|اراض)/, land], [/^\s*(أدوار|ادوار|دور)/, floors]];
-export const isFloors = (type) => TEMPLATES[2][0].test(type || '');
+const TEMPLATES = [[/عمار/, building], [/^\s*(أرض|ارض|أراض|اراض)/, land], [/^\s*(أدوار|ادوار|دور|فلل|فل[ةه]|فيل|شق)/, units]];
+export const hasUnits = (type) => TEMPLATES[2][0].test(type || '');
 export const isLand = (type) => TEMPLATES[1][0].test(type || '');
 export const hasTemplate = (type) => TEMPLATES.some(([re]) => re.test(type || ''));
 export const isBuilding = (type) => /عمار/.test(type || '');
