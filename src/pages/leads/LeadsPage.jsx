@@ -207,6 +207,7 @@ export default function LeadsPage() {
   const byStatus     = data?.by_status     || [];
   const byType       = data?.by_type       || [];
   const byOperation  = data?.by_operation  || [];
+  const ownOnly      = !!data?.own_only; // الموظف بيشوف مهتمينه بس
   const bySpecialist = data?.by_specialist || [];
   const byApplicant  = data?.by_applicant  || APPLICANT_TYPES.map(label => ({ label, count: 0 }));
   const byFollowUp   = data?.by_follow_up  || ['اليوم', 'قادم', 'متأخر'].map(label => ({ label, count: 0 }));
@@ -320,8 +321,8 @@ export default function LeadsPage() {
                 isActive={i => String(filters.property_type_id) === String(i.id)} onPick={i => toggleF('property_type_id', i.id)} />
               <CountBars icon={<CircleDot size={14}/>} title="حسب الحالة" items={byStatus}
                 isActive={i => String(filters.request_status) === String(i.label)} onPick={i => toggleF('request_status', i.label)} />
-              <CountBars icon={<UserCheck size={14}/>} title="حسب الأوبريشن" items={byOperation}
-                isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />
+              {!ownOnly && <CountBars icon={<UserCheck size={14}/>} title="حسب الأوبريشن" items={byOperation}
+                isActive={i => String(filters.employee_id) === String(i.id)} onPick={i => toggleF('employee_id', i.id)} />}
               <CountBars icon={<Users size={14}/>} title="حسب الأخصائيين" items={bySpecialist} emptyText="ما في مهتمين عند أخصائي"
                 isActive={i => String(filters.specialist_id) === String(i.id)} onPick={i => toggleF('specialist_id', i.id)} />
               <CountBars icon={<Calendar size={14}/>} title="حسب المتابعة" items={byFollowUp}
@@ -335,8 +336,8 @@ export default function LeadsPage() {
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <Select label="الأوبريشن" value={filters.employee_id || ''} onChange={e => setF('employee_id', e.target.value)}
-              options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />
+            {!ownOnly && <Select label="الأوبريشن" value={filters.employee_id || ''} onChange={e => setF('employee_id', e.target.value)}
+              options={byOperation.map(e => ({ value: String(e.id), label: e.label }))} />}
             <Select label="الأخصائي" value={filters.specialist_id || ''} onChange={e => setF('specialist_id', e.target.value)}
               options={bySpecialist.map(e => ({ value: String(e.id), label: e.label }))} />
             <Select label="الصفة" value={filters.applicant_type || ''} onChange={e => setF('applicant_type', e.target.value)}
@@ -430,7 +431,7 @@ export default function LeadsPage() {
         </Card>
       </div>
 
-      <LeadForm open={showForm} onClose={() => setShowForm(false)} editing={editing} />
+      <LeadForm open={showForm} onClose={() => setShowForm(false)} editing={editing} ownOnly={ownOnly} />
       {showDetail && <LeadDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending}
         onDelete={() => confirm('حذف المهتم؟') && deleteMut.mutate(showDetail)} />}
 
@@ -560,7 +561,8 @@ function InterestedProperties({ value = [], onChange }) {
   );
 }
 
-function LeadForm({ open, onClose, editing }) {
+function LeadForm({ open, onClose, editing, ownOnly }) {
+  const myId = useAuthStore(s => s.employee?.id);
   const { names: levelNames } = useInterestLevels();
   const qc = useQueryClient();
   const [form, setForm] = useState(LEAD_DEFAULTS);
@@ -616,9 +618,10 @@ function LeadForm({ open, onClose, editing }) {
         follow_up_date: toDateInput(editing.follow_up_date),
         update_date:    toDateInput(editing.update_date),
         properties: editing.properties || [],
-      } : { ...LEAD_DEFAULTS, first_channel: 'اتصال', follow_up_date: daysFromNow(2) });
+      } : { ...LEAD_DEFAULTS, first_channel: 'اتصال', follow_up_date: daysFromNow(2),
+        operation_employee_id: ownOnly && myId ? String(myId) : '' }); // اللي بيشوف مهتمينه بس: الجديد باسمه
     }
-  }, [open, editing]);
+  }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
@@ -1346,7 +1349,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
   const [showLocation, setShowLocation]     = useState(false); // true، أو { requestId, date, time } من زيارة محجوزة
   const [activeRequest, setActiveRequest]   = useState(null);
 
-  const { data, isLoading, isPlaceholderData } = useQuery({
+  const { data, isLoading, isPlaceholderData, error } = useQuery({
     queryKey: ['lead', id],
     queryFn: () => leadsApi.show(id).then(r => r.data.data),
     placeholderData: keepPreviousData, // ما نفرّغ البوب أب وإحنا ننتقل للمهتم التالي
@@ -1368,6 +1371,12 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
     onError: showErrors,
   });
 
+  // انتقل لموظف تاني أو مش من مهتمينه
+  if ([403, 404].includes(error?.response?.status)) return (
+    <Modal open onClose={onClose} title="تفاصيل المهتم" headerExtra={<DetailNav nav={nav} noun="المهتم" />}>
+      <p className="py-10 text-center text-sm text-gray-400">{error.response.status === 404 ? 'المهتم مش موجود' : 'هاد المهتم صار عند موظف تاني'}</p>
+    </Modal>
+  );
   if (isLoading) return <Modal open onClose={onClose} title="تفاصيل المهتم" headerExtra={<DetailNav nav={nav} noun="المهتم" />}><Loading /></Modal>;
   const l = data;
 
