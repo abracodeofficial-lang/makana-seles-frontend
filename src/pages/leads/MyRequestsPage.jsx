@@ -5,7 +5,7 @@ import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { leadRequestsApi } from '../../api/services';
+import { leadRequestsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
 import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
@@ -177,25 +177,31 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
 
 // بطاقات الداش بورد: كل وحدة عدد + نسبة من إجمالي الطلبات، والضغط عليها بيفلتر جدول "عملائي"
 // بطاقتين منهم درجات اهتمام: الاسم من الإعدادات، والبطاقة بتختفي إذا انحذفت الدرجة
-const kpisFor = (byKey) => [
-  { key: 'total',   label: 'إجمالي عدد الطلبات',              icon: ClipboardList, test: () => true },
-  byKey.initial && { key: 'initial', label: byKey.initial.name, target: byKey.initial.target_percent, icon: Star, test: r => r.lead?.update_status === byKey.initial.name },
-  byKey.search && { key: 'search', label: byKey.search.name, target: byKey.search.target_percent, icon: SearchCheck, test: r => r.lead?.update_status === byKey.search.name },
-  { key: 'handed',  label: 'الطلبات المحوّلة للمبيعات',        icon: Send,          test: r => r.handed_over },
-  { key: 'sold',    label: 'البيع وإغلاق الصفقات',            icon: Trophy,        test: r => r.sold },
+// هدف كل بطاقة من الإعدادات. الإجمالي بيتلوّن حسب نسبة المفتوح (حد أعلى)، والباقي حد أدنى
+const kpisFor = (byKey, targets, role) => [
+  { key: 'total',   label: 'إجمالي عدد الطلبات',              icon: ClipboardList, target: targets.open, max: true, targetLabel: 'حد المفتوح', test: () => true },
+  byKey.initial && { key: 'initial', label: byKey.initial.name, target: targets.initial, icon: Star, test: r => r.lead?.update_status === byKey.initial.name },
+  byKey.search && { key: 'search', label: byKey.search.name, target: targets.search, icon: SearchCheck, test: r => r.lead?.update_status === byKey.search.name },
+  // تبويب الأخصائي كله طلبات محوّلة، فالبطاقة للأوبريشن بس
+  role === 'operation' && { key: 'handed', label: 'الطلبات المحوّلة للمبيعات', icon: Send, target: targets.handed, test: r => r.handed_over },
+  { key: 'sold',    label: 'البيع وإغلاق الصفقات',            icon: Trophy, target: targets.sold, test: r => r.sold },
 ].filter(Boolean);
 const share = (n, total) => total ? Math.round((n / total) * 1000) / 10 : 0;
 const pct = (n, total) => `${share(n, total)}%`;
-// لون البطاقة حسب التارجت من الإعدادات: أخضر وصل، أحمر تحته، وبدون تارجت اللون العادي
+// لون البطاقة حسب الهدف من الإعدادات: أخضر وصل، أحمر تحته، وبدون هدف اللون العادي
 const TONES = {
-  met:   { text: 'text-green-400', bar: 'bg-green-500', card: 'bg-green-500/10 border-green-500/50 text-gray-200 hover:border-green-500', label: 'تحقق' },
-  below: { text: 'text-red-400',   bar: 'bg-red-500',   card: 'bg-red-500/10 border-red-500/50 text-gray-200 hover:border-red-500',       label: 'تحت التارجت' },
+  met:   { text: 'text-green-400', bar: 'bg-green-500', card: 'bg-green-500/10 border-green-500/50 text-gray-200 hover:border-green-500' },
+  below: { text: 'text-red-400',   bar: 'bg-red-500',   card: 'bg-red-500/10 border-red-500/50 text-gray-200 hover:border-red-500' },
   none:  { text: 'text-blue-400',  bar: 'bg-blue-500',  card: 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500' },
 };
 
-export function KpiCard({ kpi, count, total, active, onPick, note }) {
+export function KpiCard({ kpi, count, total, active, onPick, note, measure = count }) {
   const Icon = kpi.icon;
-  const tone = TONES[!kpi.target || !total ? 'none' : share(count, total) >= kpi.target ? 'met' : 'below'];
+  // measure: العدد اللي بينقاس على الهدف (بالإجمالي هو المفتوح، مش عدد البطاقة)
+  const rate = share(measure, total);
+  const hasTarget = !!kpi.target && total > 0;
+  const ok = kpi.max ? rate <= kpi.target : rate >= kpi.target;
+  const tone = TONES[!hasTarget ? 'none' : ok ? 'met' : 'below'];
   return (
     <button type="button" onClick={onPick} aria-pressed={active} title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض عملاءها بالجدول'}
       className={`min-w-0 rounded-xl border p-3 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
@@ -211,7 +217,7 @@ export function KpiCard({ kpi, count, total, active, onPick, note }) {
         <span className={`block h-full rounded-full ${active ? 'bg-white' : tone.bar}`} style={{ width: `${count ? Math.max(2, (count / total) * 100) : 0}%` }} />
       </span>
       <span className={`mt-1.5 block text-[11px] ${active ? 'text-white/80' : 'text-gray-500'}`}>{note}</span>
-      {tone.label && <span className={`mt-0.5 block text-[11px] font-bold ${active ? 'text-white' : tone.text}`}>التارجت {kpi.target}% · {tone.label}</span>}
+      {hasTarget && <span className={`mt-0.5 block text-[11px] font-bold ${active ? 'text-white' : tone.text}`}>{kpi.targetLabel || 'الهدف'} {kpi.target}% · {kpi.max ? (ok ? 'ضمن الحد' : 'فوق الحد') : (ok ? 'تحقق' : 'أقل من الهدف')}</span>}
     </button>
   );
 }
@@ -392,7 +398,8 @@ export default function MyRequestsPage() {
   };
   const clients = clientsData || [];
   const { byKey: levelByKey } = useInterestLevels();
-  const KPIS = kpisFor(levelByKey);
+  const { data: targets = {} } = useQuery({ queryKey: ['board-targets'], queryFn: () => lookupApi.boardTargets().then(r => r.data.data), staleTime: 60_000 });
+  const KPIS = kpisFor(levelByKey, targets, role);
   const activeKpi = KPIS.find(k => k.key === kpi);
   const clientRows = clients.filter(r => (!activeKpi || activeKpi.test(r)) && passes(r, filters) && matches(r, search));
   const closedCount = clients.filter(r => r.request_status === 'مغلق').length;
@@ -494,9 +501,10 @@ export default function MyRequestsPage() {
                 ].filter(Boolean)} onClearAll={() => { setKpi(''); setFilter('follow', ''); setVisitState(''); }}>
                 {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الأرقام — حدّث الصفحة</p>
                   : !clientsData ? <Loading /> : (
-                    <div className="grid grid-cols-2 md:grid-cols-4 min-[1400px]:grid-cols-7 gap-3 py-3">
+                    <div className={`grid grid-cols-2 md:grid-cols-4 gap-3 py-3 ${role === 'operation' ? 'min-[1400px]:grid-cols-7' : 'min-[1400px]:grid-cols-6'}`}>
                       {KPIS.map(k => (
                         <KpiCard key={k.key} kpi={k} count={clients.filter(k.test).length} total={clients.length} active={kpi === k.key} onPick={() => pickKpi(k.key)}
+                          measure={k.key === 'total' ? clients.length - closedCount : undefined}
                           note={k.key === 'total' ? `مفتوح ${clients.length - closedCount} (${pct(clients.length - closedCount, clients.length)}) · مغلق ${closedCount} (${pct(closedCount, clients.length)})` : `من ${clients.length} طلب`} />
                       ))}
                       <CountBars icon={<CalendarClock size={14} />} title="حسب المتابعة" total={openCount} emptyText="ما في متابعات"

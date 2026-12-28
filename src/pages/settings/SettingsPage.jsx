@@ -6,13 +6,14 @@ import client from '../../api/client';
 import { PageHeader } from '../../components/layout/Layout';
 import { Btn, Badge, Card, Modal, Input, Select, ClearableSelect, Table, Tr, Td, Loading } from '../../components/ui';
 import { useInterestLevels } from '../../lib/useInterestLevels';
-import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Flame, MapPin, Building2, Clock, Calendar, Settings, Timer, Users, Bell, Send } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Flame, MapPin, Building2, Clock, Calendar, Settings, Timer, Users, Bell, Send, Target } from 'lucide-react';
 
 // ── التبويبات ─────────────────────────────────────────────────
 const TABS = [
   { id: 'cities',          label: 'المدن والأحياء',   icon: MapPin      },
   { id: 'prop-types',      label: 'أنواع العقارات',   icon: Building2   },
   { id: 'interest-levels', label: 'درجات الاهتمام',  icon: Flame       },
+  { id: 'board-targets',   label: 'أهداف لوحتي',      icon: Target      },
   { id: 'operation-assign', label: 'تخصيص الأوبريشن', icon: Users       },
   { id: 'specialist-assign', label: 'تخصيص الأخصائيين', icon: Users      },
   { id: 'shifts',          label: 'الشفتات',           icon: Clock       },
@@ -56,6 +57,7 @@ export default function SettingsPage() {
             {tab === 'cities'         && <TabCities />}
             {tab === 'prop-types'     && <TabPropertyTypes />}
             {tab === 'interest-levels' && <TabInterestLevels />}
+            {tab === 'board-targets'  && <TabBoardTargets />}
             {tab === 'operation-assign' && <TabOperationAssignments />}
             {tab === 'specialist-assign' && <TabOperationAssignments kind="specialist" />}
             {tab === 'shifts'         && <TabShifts />}
@@ -341,6 +343,53 @@ function TabPropertyTypes() {
 // تبويب: درجات الاهتمام
 // ══════════════════════════════════════════════════════════════
 const LEVEL_COLORS = [['green', 'أخضر'], ['blue', 'كراميل'], ['purple', 'أزرق'], ['amber', 'أصفر'], ['teal', 'تركواز'], ['red', 'أحمر'], ['gray', 'رمادي']];
+// هدف بطاقات لوحتي: [المفتاح، الاسم، الشرح]. open حد أعلى والباقي حد أدنى
+const BOARD_TARGETS = [
+  ['open',    'الطلبات المفتوحة — أعلى نسبة مسموحة', 'أكتر من هاي النسبة أحمر، وأقل أو تساويها أخضر.'],
+  ['initial', 'اهتمام أولي',                          'من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+  ['search',  'طلبات بحث',                           'من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+  ['handed',  'الطلبات المحوّلة للمبيعات',           'من هاي النسبة وفوق أخضر، وأقل منها أحمر. بتظهر بلوحة الأوبريشن بس.'],
+  ['sold',    'البيع وإغلاق الصفقات',                'من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+];
+
+function TabBoardTargets() {
+  const qc = useQueryClient();
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['board-targets'],
+    queryFn:  () => client.get('/lookups/board-targets').then(r => r.data.data),
+  });
+  const [edits, setEdits] = useState({});
+  const val = (k) => edits[k] ?? data?.[k] ?? '';
+  const mut = useMutation({
+    mutationFn: (d) => client.put('/lookups/board-targets', d),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['board-targets'] }); setEdits({}); toast.success('تم حفظ الأهداف'); },
+    onError: handleFormError,
+  });
+  const save = () => {
+    const d = Object.fromEntries(BOARD_TARGETS.map(([k]) => [k, val(k) === '' ? null : Number(val(k))]));
+    if (Object.values(d).some(v => v !== null && !(v >= 0.1 && v <= 100))) { toast.error('الهدف لازم يكون رقم من 0.1 إلى 100'); return; }
+    mut.mutate(d);
+  };
+
+  if (isLoading) return <Loading />;
+  if (isError) return <p className="text-sm text-red-400">ما قدرنا نجيب الأهداف، حدّث الصفحة</p>;
+  return (
+    <div className="max-w-md space-y-5">
+      <div>
+        <h3 className="text-sm font-bold text-gray-200">أهداف بطاقات لوحتي</h3>
+        <p className="mt-1 text-xs text-gray-500">كل نسبة محسوبة من إجمالي طلبات الموظف. الخانة الفاضية = بدون تلوين.</p>
+      </div>
+      {BOARD_TARGETS.map(([k, label, hint]) => (
+        <div key={k}>
+          <Input label={`${label} (%)`} type="number" min="0.1" max="100" step="0.1" value={val(k)} onChange={e => setEdits(x => ({ ...x, [k]: e.target.value }))} />
+          <p className="mt-1 text-xs text-gray-500">{hint}</p>
+        </div>
+      ))}
+      <Btn onClick={save} disabled={mut.isPending}>{mut.isPending ? 'جاري الحفظ…' : 'حفظ'}</Btn>
+    </div>
+  );
+}
+
 function TabInterestLevels() {
   const qc = useQueryClient();
   const { levels, isLoading } = useInterestLevels();
@@ -364,7 +413,7 @@ function TabInterestLevels() {
       <SectionHeader label="درجات الاهتمام" onAdd={() => setForm({})} addLabel="إضافة درجة" />
       <p className="text-xs text-gray-500 mb-3">بتظهر بهاد الترتيب بصفحة المهتمين وبلوحتي. تغيير الاسم بيتغيّر عند كل المهتمين اللي عليهم الدرجة.</p>
       {isLoading ? <Loading /> : levels.length === 0 ? <EmptyState msg="لا توجد درجات اهتمام" /> : (
-        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'التارجت', 'الحالة', 'إجراءات']}>
+        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'الحالة', 'إجراءات']}>
           {levels.map((item, i) => (
             <Tr key={item.id}>
               <Td>
@@ -375,7 +424,6 @@ function TabInterestLevels() {
               </Td>
               <Td><Badge label={item.name} color={item.color} /></Td>
               <Td className="tabular-nums">{item.leads_count ?? '—'}</Td>
-              <Td className="tabular-nums">{item.target_percent ? `${item.target_percent}%` : '—'}</Td>
               <Td><Badge label={item.is_active ? 'ظاهرة' : 'مخفية'} color={item.is_active ? 'green' : 'gray'} /></Td>
               <Td>
                 <div className="flex items-center gap-1">
@@ -395,12 +443,8 @@ function TabInterestLevels() {
   );
 }
 
-// الدرجات اللي إلها بطاقة بلوحتي، فبينحط لها تارجت
-const TARGET_LEVELS = ['initial', 'search'];
-
 function InterestLevelFormModal({ item, onClose, onSaved }) {
-  const hasTarget = TARGET_LEVELS.includes(item?.key);
-  const [form, setForm] = useState({ name: item?.name || '', color: item?.color || 'blue', is_active: item?.is_active ?? true, ...(hasTarget && { target_percent: item.target_percent ?? '' }) });
+  const [form, setForm] = useState({ name: item?.name || '', color: item?.color || 'blue', is_active: item?.is_active ?? true });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const mut = useMutation({
     mutationFn: (d) => item ? client.put(`/lookups/interest-levels/${item.id}`, d) : client.post('/lookups/interest-levels', d),
@@ -411,8 +455,7 @@ function InterestLevelFormModal({ item, onClose, onSaved }) {
     <Modal open onClose={onClose} title={item ? 'تعديل درجة اهتمام' : 'إضافة درجة اهتمام'}
       footer={<FormFooter onSave={() => {
         if (!form.name.trim()) { toast.error('اسم الدرجة مطلوب'); return; }
-        if (form.target_percent && !(form.target_percent >= 1 && form.target_percent <= 100)) { toast.error('التارجت لازم يكون رقم من 1 إلى 100'); return; }
-        mut.mutate(hasTarget ? { ...form, target_percent: form.target_percent || null } : form);
+        mut.mutate(form);
       }} loading={mut.isPending} onClose={onClose} />}>
       <div className="space-y-4">
         <Input label="اسم الدرجة *" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} placeholder="مثال: اهتمام متوسط" />
@@ -428,12 +471,6 @@ function InterestLevelFormModal({ item, onClose, onSaved }) {
             ))}
           </div>
         </div>
-        {hasTarget && (
-          <div>
-            <Input label="التارجت (% من طلبات الموظف)" type="number" min="1" max="100" step="1" value={form.target_percent} onChange={e => set('target_percent', e.target.value)} placeholder="مثال: 10" />
-            <p className="mt-1 text-xs text-gray-500">بلوحتي: من هاي النسبة وفوق أخضر، وأقل منها أحمر. فاضي = بدون تلوين.</p>
-          </div>
-        )}
         <CheckboxField label="ظاهرة بالقوائم" checked={form.is_active} onChange={v => set('is_active', v)} />
       </div>
     </Modal>

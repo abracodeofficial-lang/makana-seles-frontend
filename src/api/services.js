@@ -239,6 +239,7 @@ export const lookupApi = {
   permissionDurations: ()        => client.get('/lookups/permission-durations'),
   propertyTypes:       ()        => client.get('/lookups/property-types'),
   interestLevels:      ()        => client.get('/lookups/interest-levels'),
+  boardTargets:        ()        => client.get('/lookups/board-targets'),
 };
 
 // ── تخصيص موظفي الأوبريشن لأنواع العقارات
