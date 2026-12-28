@@ -242,7 +242,6 @@ export default function LeadsPage() {
         'الصفة':            l.applicant_type,
         'نوع العقار':        l.property_type?.name || '—',
         'الاتجاه':          l.direction || '—',
-        'تاريخ الإضافة التجريبي': l.trial_added_date ? String(l.trial_added_date).slice(0, 10) : '—',
         'الميزانية':        l.budget,
         'فئة السعر':        l.price_category || '—',
         'درجة الاهتمام':    l.update_status || '—',
@@ -456,7 +455,6 @@ function PropertyChip({ p, onRemove, bare }) {
         <div>
           <p className="text-gray-500">الكود</p>
           <p className="font-mono font-bold text-gray-100" dir="ltr">{p.property_code}</p>
-          {p.trial_property_code && <p className="text-gray-400" dir="ltr" title="الكود التجريبي">{p.trial_property_code}</p>}
         </div>
         <div><p className="text-gray-500">الحي</p><p className="text-gray-200">{p.neighborhood?.name || '—'}</p></div>
         <div><p className="text-gray-500">المنطقة</p><p className="text-gray-200">{p.city?.name || '—'}</p></div>
@@ -511,8 +509,7 @@ function PropertySuggest({ q, onPick, excludeIds = [], children }) {
           ) : items.map((p, i) => (
             <button key={p.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(p)} onMouseEnter={() => setHi(i)}
               className={`w-full text-right px-3 py-2 flex items-center gap-2 border-b border-gray-800 last:border-0 ${i === hi ? 'bg-blue-500/15' : ''}`}>
-              <span className="font-mono font-bold text-gray-100" dir="ltr">{p.trial_property_code || p.property_code}</span>
-              {p.trial_property_code && <span className="font-mono text-gray-500" dir="ltr">{p.property_code}</span>}
+              <span className="font-mono font-bold text-gray-100" dir="ltr">{p.property_code}</span>
               <span className="text-gray-400 truncate flex-1">{[p.property_type?.name, p.neighborhood?.name].filter(Boolean).join(' · ')}</span>
               {p.listed_price ? <span className="text-blue-300 shrink-0">{formatMoney(p.listed_price)}</span> : null}
             </button>
@@ -548,7 +545,7 @@ function InterestedProperties({ value = [], onChange }) {
           <PropertySuggest q={code} excludeIds={value.map(x => x.id)}
             onPick={p => { onChange([...value, p]); setCode(''); }}>
             {(suggestKey) => (
-              <Input dir="ltr" label="كود العقار المهتم فيه (الكود أو الكود التجريبي)" value={code} placeholder="اكتب أول الكود… مثلاً 7" autoComplete="off"
+              <Input dir="ltr" label="كود العقار المهتم فيه" value={code} placeholder="اكتب أول الكود… مثلاً 7" autoComplete="off"
                 onChange={e => setCode(e.target.value)}
                 onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
             )}
@@ -618,7 +615,6 @@ function LeadForm({ open, onClose, editing }) {
         operation_employee_id: editing.operation_employee_id != null ? String(editing.operation_employee_id) : '',
         follow_up_date: toDateInput(editing.follow_up_date),
         update_date:    toDateInput(editing.update_date),
-        trial_added_date: toDateInput(editing.trial_added_date),
         properties: editing.properties || [],
       } : { ...LEAD_DEFAULTS, first_channel: 'اتصال', follow_up_date: daysFromNow(2) });
     }
@@ -667,8 +663,6 @@ function LeadForm({ open, onClose, editing }) {
           options={['مهتم','مشتري','مستأجر','وسيط','وكيل','مطور'].map(v => ({ value: v, label: v }))} />
         <Select label="مصدر الطلب"      value={form.source}            onChange={e => set('source', e.target.value)}
           options={SOURCES.map(v => ({ value: v, label: v }))} />
-        <Input label="تاريخ الإضافة التجريبي" type="date" min="2000-01-01" max={todayISO()}
-          value={form.trial_added_date || ''} onChange={e => set('trial_added_date', e.target.value)} />
         {!editing && (
           <Select label="موظف الأوبريشن *"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
@@ -1122,7 +1116,7 @@ function LeadRequests({ lead, onChanged, onActive }) {
         ) : (
           <div className="flex items-center gap-2 p-1.5 rounded-xl border border-gray-600">
             <PropertySuggest q={code} excludeIds={requests.map(r => r.property_id).filter(Boolean)}
-              onPick={p => { setCode(p.trial_property_code || p.property_code); createMut.mutate(p.property_code); }}>
+              onPick={p => { setCode(p.property_code); createMut.mutate(p.property_code); }}>
               {(suggestKey) => (
                 <input autoFocus dir="ltr" value={code} onChange={e => setCode(e.target.value)} placeholder="كود العقار" autoComplete="off"
                   onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') createMut.mutate(); if (e.key === 'Escape') setAdding(false); }}
@@ -1193,7 +1187,7 @@ const timeText = (t) => {
   const [h, m] = String(t || '').split(':').map(Number);
   return Number.isNaN(h) || m === undefined ? '' : `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'صباحاً' : 'مساءً'}`;
 };
-const visitCode = (p) => p?.trial_property_code || p?.property_code || '';
+const visitCode = (p) => p?.property_code || '';
 const isoDay    = (d) => String(d || '').slice(0, 10);
 const visitMessage = ({ name, code, date, time, link, notes }) => [
   `${name?.trim() || '(اسم العميل)'}، ${link ? 'تم تأكيد اهتمامكم في' : 'تم تأكيد حجز زيارتكم إلى'} العقار كود رقم ${code}`,
@@ -1274,7 +1268,7 @@ function LocationForm({ lead, requestId, visit, booking = false, onClose, onSent
   const [notes, setNotes]   = useState(booking ? BOOKING_NOTES : LOCATION_NOTES);
 
   const r    = requests.find(x => x.id === picked) || requests[0];
-  const code = r?.property.trial_property_code || r?.property.property_code;
+  const code = r?.property.property_code;
   const link = isUrl(r?.property.map_url) ? r.property.map_url : '';
   const problem = !r ? 'الطلب مش مربوط بعقار، اربطه بعقار أول'
     : !link && !booking ? `العقار ${code} ما عليه رابط موقع، لازم ينضاف من صفحة العقارات`
@@ -1394,7 +1388,6 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="المصدر"          value={l.source} />
       <InfoRow label="الميزانية"       value={l.budget ? `${Number(l.budget).toLocaleString('en-US')} ريال` : '—'} valueClass="text-blue-400" />
       <InfoRow label="هدف الشراء"     value={l.purchase_goal} />
-      <InfoRow label="تاريخ الإضافة التجريبي" value={l.trial_added_date ? formatDate(l.trial_added_date) : null} />
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}

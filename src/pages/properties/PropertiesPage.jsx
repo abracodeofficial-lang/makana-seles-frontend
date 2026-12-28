@@ -170,7 +170,6 @@ export default function PropertiesPage() {
 
       const rows = records.map(p => ({
         'الكود':          p.property_code,
-        'الكود التجريبي': p.trial_property_code || '—',
         'تاريخ النشر التجريبي': publishDate(p.trial_publish_date) || '—',
         'الاسم':          p.name,
         'نوع العقار':      p.property_type?.name || '—',
@@ -295,7 +294,7 @@ export default function PropertiesPage() {
               options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
             <Select label="سعر العقار" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)}
               options={priceCategories} />
-            <Input label="بحث بالكود" placeholder="مثال: RE-2026-001" value={filters.code || ''}
+            <Input label="بحث بالكود" placeholder="مثال: 7145 أو F1285" value={filters.code || ''}
               onChange={e => setF('code', e.target.value)} />
           </div>
         </FilterPanel>
@@ -674,7 +673,6 @@ function DraftsModal({ open, onClose, drafts, onOpen }) {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-gray-100">
                   {d.data.name || 'عقار بدون اسم'}
-                  {d.data.trial_property_code && <span dir="ltr" className="mr-2 text-xs font-normal text-gray-400">{d.data.trial_property_code}</span>}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
                   {[d.created_by && shortName(d.created_by), `آخر حفظ ${new Date(d.updated_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}`].filter(Boolean).join(' · ')}
@@ -826,7 +824,8 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   });
 
   // الكود بيعطيه النظام: حسب فئة العقارات، وF لما يكون نوع التسويق "اتفاق مرن"
-  const savedCode = editing?.trial_property_code || '';
+  // عقار لسا على الكود القديم (RE-) بياخد كود جديد لما تنحط فئته
+  const savedCode = /^F?[1-7]\d{3}$/.test(editing?.property_code || '') ? editing.property_code : '';
   const { data: nextCode } = useQuery({
     queryKey: ['property-next-code', form.marketing_type_id, form.marketing_agreement || ''],
     queryFn: () => propertiesApi.nextCode({ marketing_type_id: form.marketing_type_id, marketing_agreement: form.marketing_agreement || undefined }).then(r => r.data.data.code),
@@ -950,7 +949,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       if (editing) await propertiesApi.update(editing.id, form);
       else {
         const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
-        code = created.trial_property_code;
+        code = created.property_code;
         for (const [kind, label] of [['verify', VERIFY_LABEL], ...IMAGE_SLOTS]) {
           if (!pendingImages[kind]) continue;
           try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }

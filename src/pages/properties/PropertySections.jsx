@@ -47,7 +47,7 @@ export function PropertyBasicSection({ p }) {
       <InfoRow label="المدينة"       value={p.city?.name} />
       <InfoRow label="الحي"          value={p.neighborhood?.name} />
       <InfoRow label="الاستخدام"     value={p.usage_type?.name} />
-      <InfoRow label="الكود"         value={p.trial_property_code} />
+      <InfoRow label="الكود"         value={p.property_code} />
       <InfoRow label="فئة العقارات"  value={p.marketing_type?.name} />
       <InfoRow label="فئة السعر"     value={p.price_category} />
       <InfoRow label="فئة المواقع"   value={p.location_category} />

@@ -321,7 +321,7 @@ function ClientsTable({ rows, onOpen }) {
               <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
               <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
               <Td className="text-xs">{l.property_type?.name || dash}</Td>
-              <Td className="text-xs">{r.property ? (r.property.property_code || r.property.trial_property_code || r.property.name) : dash}</Td>
+              <Td className="text-xs">{r.property ? (r.property.property_code || r.property.name) : dash}</Td>
               <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'} /> : dash}</Td>
               <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
             </Tr>

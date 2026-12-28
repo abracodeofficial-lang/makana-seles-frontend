@@ -82,7 +82,7 @@ function RequestsTab({ items, today }) {
       (f === 'today' && r.follow_up_date === today) || (f === 'none' && !r.follow_up_date)));
     if (!ok) return false;
     if (!s) return true;
-    return [r.lead?.name, r.lead?.phone, r.lead?.lead_code, r.property?.property_code, r.property?.trial_property_code]
+    return [r.lead?.name, r.lead?.phone, r.lead?.lead_code, r.property?.property_code]
       .some(v => String(v || '').toLowerCase().includes(s));
   });
 
@@ -112,7 +112,7 @@ function RequestsTab({ items, today }) {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-bold text-gray-100">{r.lead?.name || 'بدون اسم'}</span>
                   <span className="text-xs text-gray-400" dir="ltr"><PhoneText value={r.lead?.phone} /></span>
-                  {r.property && <span className="text-[11px] font-mono text-gray-300 bg-gray-900/60 rounded px-1.5 py-0.5" dir="ltr">{r.property.trial_property_code || r.property.property_code}</span>}
+                  {r.property && <span className="text-[11px] font-mono text-gray-300 bg-gray-900/60 rounded px-1.5 py-0.5" dir="ltr">{r.property.property_code}</span>}
                   <span className="text-[11px] text-gray-500">{ROLE_LABEL[r.role]}</span>
                   <span className="mr-auto flex items-center gap-1.5">
                     {r.request_status === 'مغلق' ? <Badge label="مغلق" color="gray" /> : (
@@ -167,7 +167,7 @@ function TimelineTab({ items }) {
                         · {x.lead.name || x.lead.lead_code}
                       </button>
                     )}
-                    {x.property && <span dir="ltr" className="font-mono">{x.property.trial_property_code || x.property.property_code}</span>}
+                    {x.property && <span dir="ltr" className="font-mono">{x.property.property_code}</span>}
                     {x.edited && <span className="text-amber-400">· معدّل</span>}
                   </div>
                   <p className={`text-sm mt-0.5 whitespace-pre-line ${sys ? 'text-gray-400' : 'text-gray-100'}`}>{x.body}</p>
@@ -193,7 +193,7 @@ function VisitsTab({ items }) {
           <Td label="التاريخ">{fmtDate(String(v.visit_date).slice(0, 10))}</Td>
           <Td label="الوقت">{v.visit_time ? String(v.visit_time).slice(0, 5) : '—'}</Td>
           <Td label="المهتم"><span className="font-semibold text-gray-100">{v.lead?.name || '—'}</span></Td>
-          <Td label="العقار"><span dir="ltr" className="font-mono text-xs">{v.property?.trial_property_code || v.property?.property_code || '—'}</span></Td>
+          <Td label="العقار"><span dir="ltr" className="font-mono text-xs">{v.property?.property_code || '—'}</span></Td>
           <Td label="الحالة"><Badge label={v.status || '—'} color={v.status === 'تمت' ? 'green' : ['ملغية', 'لم تتم'].includes(v.status) ? 'red' : 'amber'} /></Td>
           <Td label="ملاحظات"><span className="text-xs text-gray-400">{v.notes || '—'}</span></Td>
         </Tr>
