@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { InfoRow, formatArea } from '../../components/ui';
-import { isBuilding, isLand } from '../../lib/propertyDescription';
+import { isBuilding, isFloors, isLand } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { RichText } from '../../components/ui/RichText';
 
@@ -100,10 +100,26 @@ export function PropertyDetailsSection({ p }) {
           <InfoRow label="المستندات المتوفرة" value={p.available_documents} />
           <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />
         </>}
+        {isFloors(p.property_type?.name) && <InfoRow label="الموقع والخدمات" value={p.nearby_places && <span className="whitespace-pre-line">{p.nearby_places}</span>} />}
+        {p.warranties && <InfoRow label="الضمانات" value={<span className="whitespace-pre-line">{p.warranties}</span>} />}
         <InfoRow label="الاتجاه"       value={p.direction} />
         <InfoRow label="واجهة العقار"  value={p.facade} />
         {!isEmpty(p.latitude) && !isEmpty(p.longitude) && <InfoRow label="الإحداثيات" value={<span dir="ltr">{Number(p.latitude)}, {Number(p.longitude)}</span>} />}
       </DetailSection>
+      {p.unit_models?.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs text-gray-500 mb-1.5">نماذج الوحدات ({p.unit_models.length})</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {p.unit_models.map((m, i) => (
+              <div key={i} className="bg-gray-800 rounded-xl p-3 space-y-1">
+                <p className="text-sm font-bold text-gray-100">نموذج {m.name || i + 1}{m.floor && <span className="font-normal text-gray-400"> · {m.floor}</span>}</p>
+                <p className="text-sm"><span className="font-bold text-blue-400">{Number(m.price) ? `${fmt(m.price)} ريال` : '—'}</span>{Number(m.area) > 0 && <span className="text-gray-400"> · {Number(m.area)} م²</span>}</p>
+                {m.contents && <p className="text-xs text-gray-400">{m.contents}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {p.description && (
         <div className="mt-3">
           <p className="text-xs text-gray-500 mb-1.5">وصف العقار</p>

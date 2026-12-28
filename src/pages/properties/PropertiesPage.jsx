@@ -1,6 +1,6 @@
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
-import { PAYMENT_OPTIONS, DOCUMENT_OPTIONS, LAND_DOCUMENT_OPTIONS, descriptionLines, hasTemplate, isBuilding, isLand, linesToHtml, mergeDescription, splitList, syncCode, toggleList } from '../../lib/propertyDescription';
+import { PAYMENT_OPTIONS, DOCUMENT_OPTIONS, LAND_DOCUMENT_OPTIONS, descriptionLines, hasTemplate, isBuilding, isFloors, isLand, linesToHtml, mergeDescription, splitList, syncCode, toggleList } from '../../lib/propertyDescription';
 import { shortName } from '../../lib/shortName';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import {
 } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { PROPERTY_STATUSES, DetailSection, LinkValue, PropertyBasicSection, PropertyDetailsSection, fmt, isEmpty, isUrl, publishDate, publishISO } from './PropertySections';
+import { UnitModels } from './UnitModels';
 import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
@@ -475,7 +476,7 @@ const FORM_DEFAULTS = {
   building_age: 0, is_furnished: false, has_pool: false, has_garden: false,
   has_elevator: false, parking: 'غير متوفر',
   description: '', features: '',
-  dimensions: '', units_count: '', street_width_2: '', kitchen_type: '', rental_info: '', contract_duration: '', electricity_meters: '', payment_methods: '', available_documents: '',
+  unit_models: [], warranties: '', dimensions: '', units_count: '', street_width_2: '', kitchen_type: '', rental_info: '', contract_duration: '', electricity_meters: '', payment_methods: '', available_documents: '',
   rating_location: '', rating_specs: '', rating_price: '',
   photo_status: 'جديد', design_status: 'جديد',
   video_status: 'جديد',
@@ -535,7 +536,7 @@ const Rating = ({ value }) => (isEmpty(value)
   : <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-300"><Star size={14} fill="currentColor" /> {Number(value)} من 5</span>);
 
 // المميزات: كل ميزة بسطر لحالها. بتنحفظ كقائمة HTML بنفس الحقل، فالعرض والنشر بيضلوا شغالين عليها
-const FEATURES_MIN = 3, FEATURES_MAX = 5;
+const FEATURES_MIN = 3, FEATURES_MAX = 5, PROJECT_FEATURES_MAX = 10; // الأدوار مشروع كامل فمميزاته أكتر
 const parseFeatures = (value) => {
   if (!value) return [];
   const doc = new DOMParser().parseFromString(toHtml(value), 'text/html');
@@ -548,7 +549,7 @@ const buildFeatures = (rows) => {
   return items.length ? `<ul>${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
 };
 
-function FeatureList({ value, onChange }) {
+function FeatureList({ value, onChange, max = FEATURES_MAX }) {
   const [rows, setRows] = useState(() => {
     const items = parseFeatures(value);
     return [...items, ...Array(Math.max(0, FEATURES_MIN - items.length)).fill('')];
@@ -556,7 +557,7 @@ function FeatureList({ value, onChange }) {
   const update = (next) => { setRows(next); onChange(buildFeatures(next)); };
   return (
     <div className="space-y-2">
-      <p className="text-sm font-bold text-gray-200">مميزات العقار <span className="text-xs font-normal text-gray-500">(من {FEATURES_MIN} إلى {FEATURES_MAX} ميزات)</span></p>
+      <p className="text-sm font-bold text-gray-200">مميزات العقار <span className="text-xs font-normal text-gray-500">(من {FEATURES_MIN} إلى {max} ميزات)</span></p>
       {rows.map((row, i) => (
         <div key={i} className="flex items-center gap-2">
           <span className="w-6 text-center text-xs font-bold text-gray-500">{i + 1}</span>
@@ -568,7 +569,7 @@ function FeatureList({ value, onChange }) {
             className="p-2 text-gray-500 hover:text-red-400"><X size={15} /></button>
         </div>
       ))}
-      {rows.length < FEATURES_MAX && (
+      {rows.length < max && (
         <Btn size="sm" variant="outline" onClick={() => setRows([...rows, ''])}><Plus size={14} /> إضافة ميزة</Btn>
       )}
     </div>
@@ -627,6 +628,8 @@ const TAB_RULES = {
     floors_count:    badInt(f.floors_count) && 'لازم رقم صحيح (0 أو أكتر)',
     units_count:        badInt(f.units_count) && 'لازم رقم صحيح (0 أو أكتر)',
     electricity_meters: badInt(f.electricity_meters) && 'لازم رقم صحيح (0 أو أكتر)',
+    unit_models:        (f.unit_models || []).some(m => negative(m.area) || negative(m.price)) && 'المساحة والسعر بالنماذج ما بيصيروا سالب',
+    warranties:         tooLong(f.warranties, 3000) && 'الضمانات طويلة',
     dimensions:         tooLong(f.dimensions, 255) && 'الأطوال طويلة (255 حرف كحد أقصى)',
     street_width_2:     negative(f.street_width_2) && 'عرض الشارع ما بيصير سالب',
     building_age:    badInt(f.building_age) && 'لازم رقم صحيح (0 أو أكتر)',
@@ -911,7 +914,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const labelOf    = (items, id) => (Array.isArray(items) ? items : []).find(x => String(x.id) === String(id))?.name || '';
   const linesReady = !!typesData && (!form.city_id || (!!citiesData && !!neighborhoodsData)) && (!form.marketing_type_id || !!shownCode);
   const lines = linesReady ? descriptionLines(typeLabel, {
-    ...form, code: shownCode, city: labelOf(citiesData, form.city_id), neighborhood: labelOf(neighborhoodsData, form.neighborhood_id),
+    ...form, features_list: isFloors(typeLabel) ? parseFeatures(form.features) : [], code: shownCode, city: labelOf(citiesData, form.city_id), neighborhood: labelOf(neighborhoodsData, form.neighborhood_id),
     usage: USAGE_OPTIONS.find(u => u.value === String(form.usage_type_id))?.label,
   }) : null;
   const linesKey = lines ? JSON.stringify(lines) : '';
@@ -1307,6 +1310,14 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             <Textarea label="الموقع والخدمات (كل نقطة بسطر)" rows={3} placeholder={'بالقرب من طريق الأمير فيصل بن بندر\nيقع شمال طريق الملك سلمان'} value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} />
           </div>
         )}
+        {isFloors(typeLabel) && (
+          <div className="space-y-4 p-4 rounded-xl border border-gray-700">
+            <UnitModels value={form.unit_models} onChange={v => set('unit_models', v)} error={errors.unit_models} />
+            <Textarea label="الموقع والخدمات (كل نقطة بسطر)" rows={3} placeholder={'على بُعد دقيقتين من طريق الملك سلمان\nقريب من مطار الملك خالد الدولي'} value={form.nearby_places || ''} onChange={e => set('nearby_places', e.target.value)} />
+            <Textarea error={errors.warranties} label="الضمانات (كل ضمان بسطر)" rows={3} placeholder={'سنة = ضمان شامل\n10 سنوات = أعمال العزل المائي والحراري'} value={form.warranties || ''} onChange={e => set('warranties', e.target.value)} />
+            <p className="text-xs text-gray-500">مميزات المشروع بالنص بتنقرأ من قسم المميزات.</p>
+          </div>
+        )}
         {hasTemplate(typeLabel) && (
           <div className="flex flex-wrap items-center gap-3">
             <Btn type="button" disabled={!lines} onClick={generateDescription}><Sparkles size={15} /> توليد النص</Btn>
@@ -1347,7 +1358,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
               </div>
             ) : boolSelect('is_opportunity', 'هل العقار يعتبر فرصة؟', 'نعم')}
           </div>
-          <FeatureList value={form.features} onChange={v => set('features', v)} />
+          <FeatureList max={isFloors(typeLabel) ? PROJECT_FEATURES_MAX : FEATURES_MAX} value={form.features} onChange={v => set('features', v)} />
         </div>
       )}
 

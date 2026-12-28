@@ -1,5 +1,5 @@
 // توليد وصف العقار من حقوله، ومزامنته معها: كل سطر بالقالب إله مفتاح، ولما يتغيّر حقل بيتبدّل سطره بس.
-// القوالب حسب نوع العقار: العمارة والأرض، وأي نوع جديد بينضاف على TEMPLATES
+// القوالب حسب نوع العقار: العمارة والأرض والأدوار، وأي نوع جديد بينضاف على TEMPLATES
 const OPENING = 'من مكانة العقارية اخترنا لك هذه الفرصة';
 const CONTACT = '0539063687';
 
@@ -19,8 +19,11 @@ const shortMoney = (n) => (n < 1_000_000 && n % 1000 === 0 ? `${n / 1000} ألف
 const count = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
 
 const hoodOf  = (p) => (p.neighborhood ? (/^حي\s/.test(p.neighborhood) ? p.neighborhood : `حي ${p.neighborhood}`) : '');
+// المدن بالنظام مناطق (شمال الرياض)، والإعلان بيكتب المدينة بس
+const cityOf  = (p) => p.city?.replace(/^(شمال|جنوب|شرق|غرب|وسط)\s+(?=الرياض)/, '');
 const listOf  = (prefix, items, mark) => items.map((x, i) => [`${prefix}${i}`, `${mark}${x}`]);
-const places  = (p) => String(p.nearby_places || '').split('\n').map(x => x.trim()).filter(Boolean);
+const linesOf = (text) => String(text || '').split('\n').map(x => x.trim()).filter(Boolean);
+const places  = (p) => linesOf(p.nearby_places);
 const heading = (p, name) => ['', '', [['opening', OPENING], ['title', [name, hoodOf(p), p.code && `كود ${p.code}`].filter(Boolean).join(' - ')]]];
 const docs    = (p) => ['docs', '✦ المستندات المتوفرة', splitList(p.available_documents).map(d => [`doc:${d}`, `▪️${d}`])];
 const closing = (price) => [
@@ -99,8 +102,7 @@ const land = (p) => {
   return [
     heading(p, title),
     ['about', `✦ ${name}`, [
-      // المدن بالنظام مناطق (شمال الرياض)، والإعلان بيكتب المدينة بس
-      ['place', [hoodOf(p), p.city?.replace(/^(شمال|جنوب|شرق|غرب|وسط)\s+(?=الرياض)/, '')].filter(Boolean).join(' - ')],
+      ['place', [hoodOf(p), cityOf(p)].filter(Boolean).join(' - ')],
       ['usage', p.usage],
       ['area', num(p.total_area_text) && `المساحة : ${num(p.total_area_text)} م`],
     ]],
@@ -115,7 +117,52 @@ const land = (p) => {
   ];
 };
 
-const TEMPLATES = [[/عمار/, building], [/^\s*(أرض|ارض|أراض|اراض)/, land]];
+export const FLOOR_OPTIONS = ['الدور الأرضي', 'الدور الأول', 'الدور الثاني', 'الدور الثالث', 'الملحق'];
+export const isModelFilled = (m) => ['area', 'floor', 'contents', 'price'].some(k => String(m?.[k] ?? '').trim() && String(m[k]) !== '0');
+// أقل وأعلى قيمة: "من X إلى Y"، أو القيمة لحالها إذا وحدة
+const range = (values, unit, show) => {
+  const all = values.map(num).filter(Boolean);
+  if (!all.length) return null;
+  const min = Math.min(...all), max = Math.max(...all);
+  return { min, single: min === max, text: min === max ? `${show(min)} ${unit}` : `من ${show(min)} ${unit} إلى ${show(max)} ${unit}` };
+};
+
+const floors = (p) => {
+  const models = (Array.isArray(p.unit_models) ? p.unit_models : []).filter(isModelFilled);
+  // بدون نماذج: السعر والمساحة من معلومات العقار
+  const prices = range(models.map(m => m.price), 'ريال', money) || range([p.listed_price], 'ريال', money);
+  const areas  = range(models.map(m => m.area), 'م', String) || range([p.total_area_text], 'م', String);
+  const model  = (m, i) => {
+    const price = num(m.price) && `السعر: ${money(num(m.price))} ريال`;
+    const text  = [m.contents?.trim() && `مكونة من ${m.contents.trim()}`, price].filter(Boolean).join(' = ');
+    return [
+      [`model${i}`, `▪️ ${[`نموذج ${String(m.name || '').trim()}`.trim(), num(m.area) && `المساحة ${num(m.area)} م`, m.floor?.trim() && `(${m.floor.trim()})`].filter(Boolean).join(' ')}`],
+      [`contents${i}`, text && `(${text})`],
+    ];
+  };
+
+  return [
+    heading(p, p.name || 'أدوار للبيع'),
+    ['about', `✦ ${p.name || 'أدوار للبيع'}`, [['place', [hoodOf(p), cityOf(p)].filter(Boolean).join(' – ')]]],
+    ['', '', [['prices', prices && `💵 ${prices.single ? 'السعر' : 'الأسعار'} ${prices.text}`]]],
+    ['', '', [['areas', areas && `📐 ${areas.single ? 'المساحة' : 'المساحات'} ${areas.text}`]]],
+    ...models.map((m, i) => [i ? '' : 'models', i ? '' : '✦ تفاصيل الوحدات المتاحة', model(m, i)]),
+    ['features', '✦ مميزات المشروع', listOf('feature', p.features_list || [], '▪️ ')],
+    ['services', '✦ الموقع والخدمات', listOf('service', places(p), '📍 ')],
+    ['warranties', '✦ الضمانات', listOf('warranty', linesOf(p.warranties), '▪️ ')],
+    ['', '', [['price', prices && `💵 | ${prices.single ? 'السعر:' : 'الأسعار تبدأ من:'} ${money(prices.min)} ريال (غير شامل السعي)`]]],
+    ['', '', [['contact', `📲 | للاستفسار أو الحجز التواصل معنا على واتساب (${CONTACT})`]]],
+    ['', '', [
+      ['trust', '❇️ | ثقة عملاؤنا مصدر تميزنا'],
+      ['proof', 'يمكنك الاطلاع على كافة المستندات والتحقق من صحتها حال إثبات الجدية.'],
+    ]],
+    ['', '', [['promise', '✦ من مكانة ننتقي لك أفضل العقارات مع الملاك مباشرة، ونقدمها لك بموثوقية واحترافية وتجربة أسهل.']]],
+    ['', '', [['follow', 'تابعنا على حساباتنا في منصات التواصل الاجتماعي وقناتنا على الواتساب ليصلك أحدث الفرص العقارية.']]],
+  ];
+};
+
+const TEMPLATES = [[/عمار/, building], [/^\s*(أرض|ارض|أراض|اراض)/, land], [/^\s*(أدوار|ادوار|دور)/, floors]];
+export const isFloors = (type) => TEMPLATES[2][0].test(type || '');
 export const isLand = (type) => TEMPLATES[1][0].test(type || '');
 export const hasTemplate = (type) => TEMPLATES.some(([re]) => re.test(type || ''));
 export const isBuilding = (type) => /عمار/.test(type || '');
