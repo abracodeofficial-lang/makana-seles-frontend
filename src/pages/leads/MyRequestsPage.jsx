@@ -179,30 +179,39 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
 // بطاقتين منهم درجات اهتمام: الاسم من الإعدادات، والبطاقة بتختفي إذا انحذفت الدرجة
 const kpisFor = (byKey) => [
   { key: 'total',   label: 'إجمالي عدد الطلبات',              icon: ClipboardList, test: () => true },
-  byKey.initial && { key: 'initial', label: byKey.initial.name, icon: Star, test: r => r.lead?.update_status === byKey.initial.name },
-  byKey.search && { key: 'search', label: byKey.search.name, icon: SearchCheck, test: r => r.lead?.update_status === byKey.search.name },
+  byKey.initial && { key: 'initial', label: byKey.initial.name, target: byKey.initial.target_percent, icon: Star, test: r => r.lead?.update_status === byKey.initial.name },
+  byKey.search && { key: 'search', label: byKey.search.name, target: byKey.search.target_percent, icon: SearchCheck, test: r => r.lead?.update_status === byKey.search.name },
   { key: 'handed',  label: 'الطلبات المحوّلة للمبيعات',        icon: Send,          test: r => r.handed_over },
   { key: 'sold',    label: 'البيع وإغلاق الصفقات',            icon: Trophy,        test: r => r.sold },
 ].filter(Boolean);
-const pct = (n, total) => total ? `${Math.round((n / total) * 1000) / 10}%` : '0%';
+const share = (n, total) => total ? Math.round((n / total) * 1000) / 10 : 0;
+const pct = (n, total) => `${share(n, total)}%`;
+// لون البطاقة حسب التارجت من الإعدادات: أخضر وصل، أحمر تحته، وبدون تارجت اللون العادي
+const TONES = {
+  met:   { text: 'text-green-400', bar: 'bg-green-500', card: 'bg-green-500/10 border-green-500/50 text-gray-200 hover:border-green-500', label: 'تحقق' },
+  below: { text: 'text-red-400',   bar: 'bg-red-500',   card: 'bg-red-500/10 border-red-500/50 text-gray-200 hover:border-red-500',       label: 'تحت التارجت' },
+  none:  { text: 'text-blue-400',  bar: 'bg-blue-500',  card: 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500' },
+};
 
 export function KpiCard({ kpi, count, total, active, onPick, note }) {
   const Icon = kpi.icon;
+  const tone = TONES[!kpi.target || !total ? 'none' : share(count, total) >= kpi.target ? 'met' : 'below'];
   return (
     <button type="button" onClick={onPick} aria-pressed={active} title={active ? 'اضغط لإلغاء الفلتر' : 'اضغط لعرض عملاءها بالجدول'}
       className={`min-w-0 rounded-xl border p-3 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
-        ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500'}`}>
+        ${active ? 'bg-blue-600 border-blue-600 text-white' : tone.card}`}>
       <span className="flex items-center gap-1.5 text-xs font-bold">
-        {active ? <Check size={14} strokeWidth={3} className="shrink-0" /> : <Icon size={14} className="shrink-0 text-blue-400" />} {kpi.label}
+        {active ? <Check size={14} strokeWidth={3} className="shrink-0" /> : <Icon size={14} className={`shrink-0 ${tone.text}`} />} {kpi.label}
       </span>
       <span className="mt-2 flex items-baseline justify-between gap-2">
         <span className="text-2xl font-bold tabular-nums">{count}</span>
-        <span className={`text-sm font-bold tabular-nums ${active ? 'text-white' : 'text-blue-400'}`}>{pct(count, total)}</span>
+        <span className={`text-sm font-bold tabular-nums ${active ? 'text-white' : tone.text}`}>{pct(count, total)}</span>
       </span>
       <span className={`mt-1.5 block h-1.5 rounded-full overflow-hidden ${active ? 'bg-white/30' : 'bg-gray-700'}`}>
-        <span className={`block h-full rounded-full ${active ? 'bg-white' : 'bg-blue-500'}`} style={{ width: `${count ? Math.max(2, (count / total) * 100) : 0}%` }} />
+        <span className={`block h-full rounded-full ${active ? 'bg-white' : tone.bar}`} style={{ width: `${count ? Math.max(2, (count / total) * 100) : 0}%` }} />
       </span>
       <span className={`mt-1.5 block text-[11px] ${active ? 'text-white/80' : 'text-gray-500'}`}>{note}</span>
+      {tone.label && <span className={`mt-0.5 block text-[11px] font-bold ${active ? 'text-white' : tone.text}`}>التارجت {kpi.target}% · {tone.label}</span>}
     </button>
   );
 }

@@ -364,7 +364,7 @@ function TabInterestLevels() {
       <SectionHeader label="درجات الاهتمام" onAdd={() => setForm({})} addLabel="إضافة درجة" />
       <p className="text-xs text-gray-500 mb-3">بتظهر بهاد الترتيب بصفحة المهتمين وبلوحتي. تغيير الاسم بيتغيّر عند كل المهتمين اللي عليهم الدرجة.</p>
       {isLoading ? <Loading /> : levels.length === 0 ? <EmptyState msg="لا توجد درجات اهتمام" /> : (
-        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'الحالة', 'إجراءات']}>
+        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'التارجت', 'الحالة', 'إجراءات']}>
           {levels.map((item, i) => (
             <Tr key={item.id}>
               <Td>
@@ -375,6 +375,7 @@ function TabInterestLevels() {
               </Td>
               <Td><Badge label={item.name} color={item.color} /></Td>
               <Td className="tabular-nums">{item.leads_count ?? '—'}</Td>
+              <Td className="tabular-nums">{item.target_percent ? `${item.target_percent}%` : '—'}</Td>
               <Td><Badge label={item.is_active ? 'ظاهرة' : 'مخفية'} color={item.is_active ? 'green' : 'gray'} /></Td>
               <Td>
                 <div className="flex items-center gap-1">
@@ -394,8 +395,12 @@ function TabInterestLevels() {
   );
 }
 
+// الدرجات اللي إلها بطاقة بلوحتي، فبينحط لها تارجت
+const TARGET_LEVELS = ['initial', 'search'];
+
 function InterestLevelFormModal({ item, onClose, onSaved }) {
-  const [form, setForm] = useState({ name: item?.name || '', color: item?.color || 'blue', is_active: item?.is_active ?? true });
+  const hasTarget = TARGET_LEVELS.includes(item?.key);
+  const [form, setForm] = useState({ name: item?.name || '', color: item?.color || 'blue', is_active: item?.is_active ?? true, ...(hasTarget && { target_percent: item.target_percent ?? '' }) });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const mut = useMutation({
     mutationFn: (d) => item ? client.put(`/lookups/interest-levels/${item.id}`, d) : client.post('/lookups/interest-levels', d),
@@ -406,7 +411,8 @@ function InterestLevelFormModal({ item, onClose, onSaved }) {
     <Modal open onClose={onClose} title={item ? 'تعديل درجة اهتمام' : 'إضافة درجة اهتمام'}
       footer={<FormFooter onSave={() => {
         if (!form.name.trim()) { toast.error('اسم الدرجة مطلوب'); return; }
-        mut.mutate(form);
+        if (form.target_percent && !(form.target_percent >= 1 && form.target_percent <= 100)) { toast.error('التارجت لازم يكون رقم من 1 إلى 100'); return; }
+        mut.mutate(hasTarget ? { ...form, target_percent: form.target_percent || null } : form);
       }} loading={mut.isPending} onClose={onClose} />}>
       <div className="space-y-4">
         <Input label="اسم الدرجة *" value={form.name} maxLength={100} onChange={e => set('name', e.target.value)} placeholder="مثال: اهتمام متوسط" />
@@ -422,6 +428,12 @@ function InterestLevelFormModal({ item, onClose, onSaved }) {
             ))}
           </div>
         </div>
+        {hasTarget && (
+          <div>
+            <Input label="التارجت (% من طلبات الموظف)" type="number" min="1" max="100" step="1" value={form.target_percent} onChange={e => set('target_percent', e.target.value)} placeholder="مثال: 10" />
+            <p className="mt-1 text-xs text-gray-500">بلوحتي: من هاي النسبة وفوق أخضر، وأقل منها أحمر. فاضي = بدون تلوين.</p>
+          </div>
+        )}
         <CheckboxField label="ظاهرة بالقوائم" checked={form.is_active} onChange={v => set('is_active', v)} />
       </div>
     </Modal>
