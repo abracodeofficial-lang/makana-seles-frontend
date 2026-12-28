@@ -25,7 +25,7 @@ import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
 const RichTextEditor = lazy(() => import('../../components/ui/RichTextEditor'));
-import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Sparkles, Image as ImageIcon, UploadCloud, ExternalLink, Star, UserPlus } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Sparkles, Image as ImageIcon, UploadCloud, ExternalLink, Star, UserPlus } from 'lucide-react';
 
 const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
@@ -78,6 +78,90 @@ function MediaBar({ photo, design, video }) {
 }
 
 
+// واتساب مالك العقار مع رسالة جاهزة عن العقار، أو null إذا ما في رقم
+const ownerWa = (p) => {
+  const phone = p.owner?.whatsapp || p.owner?.phone;
+  return phone ? `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(`السلام عليكم، بخصوص العقار: ${p.name} (${p.property_code})`)}` : null;
+};
+const canSend   = (p) => ['draft', 'returned'].includes(p.workflow_status);
+const sendLabel = (p) => (p.workflow_status === 'returned' ? 'إعادة الإرسال للمراجعة' : 'إرسال للمراجعة');
+const placeOf   = (p) => [p.neighborhood?.name, p.city?.name].filter(Boolean).join('، ');
+const priceOf   = (p) => (Number(p.listed_price) > 0 ? `${Number(p.listed_price).toLocaleString('en-US')} ريال` : null);
+const meterOf   = (p) => (Number(p.price_per_meter) > 0 ? `${Number(p.price_per_meter).toLocaleString('en-US')} ريال/م²` : null);
+const areaOf    = (p) => { const a = formatArea(p); return a && a !== '0' && a !== '—' ? `${a} م²` : null; };
+const Dash      = () => <span className="text-gray-600 text-xs">—</span>;
+
+// كرت العقار على الجوال: المهم ظاهر دايماً، والباقي لما ينفتح (نفس كرت المهتم)
+function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sending, onOpen, onEdit, onStatus, onSend, onReview }) {
+  const [open, setOpen] = useState(false);
+  const wa = seesOwners && ownerWa(p);
+  const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800 disabled:opacity-50';
+  const row = (label, value) => (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-xs text-gray-500 shrink-0">{label}</dt>
+      <dd className="text-sm text-gray-200 text-left min-w-0 break-words">{value || '—'}</dd>
+    </div>
+  );
+  return (
+    <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full p-3 text-start active:bg-gray-800/60">
+        <span className="flex items-center gap-2">
+          <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{p.name || 'بدون اسم'}</span>
+          <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
+          <bdi dir="ltr" className="font-semibold">{p.property_code}</bdi>
+          <span className="ms-auto flex flex-wrap items-center gap-1.5">
+            {p.is_opportunity && <OpportunityBadge />}
+            {p.status && <Badge label={p.status} color={STATUS_COLOR[p.status]} />}
+            {p.property_type?.name && <Badge label={p.property_type.name} color="blue" />}
+          </span>
+        </span>
+        <span className="mt-2 grid grid-cols-2 gap-3 text-xs">
+          <span className="min-w-0">
+            <span className="block text-gray-500">الموقع</span>
+            <span className="block truncate text-gray-200">{placeOf(p) || '—'}</span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-gray-500">السعر</span>
+            <span className="block truncate font-semibold text-blue-400">{priceOf(p) || '—'}</span>
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="border-t border-gray-700 px-3 pb-3">
+          <dl className="divide-y divide-gray-800">
+            {row('حالة العقار', <InlineSelect label="حالة العقار" value={p.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canStatus} onChange={onStatus} />)}
+            {row('المساحة', areaOf(p))}
+            {row('سعر المتر', meterOf(p))}
+            {row('الاستخدام', p.usage_type?.name)}
+            {p.publish_state && p.publish_state.key !== 'none' && row('النشر', <PublishStateBadge state={p.publish_state} />)}
+            {p.is_verified && row('التحقق', <Badge label="محقق" color="green" />)}
+            {seesOwners && row('المالك', p.owner?.name && <>{p.owner.name}{p.owner.owner_code && <bdi dir="ltr" className="text-xs text-gray-500"> {p.owner.owner_code}</bdi>}</>)}
+            {seesOwners && p.owner?.phone && row('جوال المالك', <PhoneText value={p.owner.phone} />)}
+            {seesOwners && p.owner?.whatsapp && p.owner.whatsapp !== p.owner.phone && row('واتساب المالك', <PhoneText value={p.owner.whatsapp} />)}
+          </dl>
+          {p.workflow_status === 'returned' && p.return_note && (
+            <p className="mt-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-gray-200">ملاحظات المدير: {p.return_note}</p>
+          )}
+          <MediaBar photo={p.photo_status} design={p.design_status} video={p.video_status} />
+          <Btn onClick={onOpen} className="w-full h-11 justify-center mt-3">فتح صفحة العقار</Btn>
+          {seesOwners && p.owner?.phone && (
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <a href={`tel:${p.owner.phone}`} className={action}><Phone size={15} /> اتصال بالمالك</a>
+              <a href={wa} target="_blank" rel="noopener noreferrer" className={action}><MessageCircle size={15} /> واتساب المالك</a>
+            </div>
+          )}
+          {canReview && <button type="button" onClick={onReview} className={`w-full mt-2 ${action}`}><CheckCircle size={14} /> مراجعة</button>}
+          {canWrite && canSend(p) && <button type="button" disabled={sending} onClick={onSend} className={`w-full mt-2 ${action}`}><Send size={14} /> {sendLabel(p)}</button>}
+          {canWrite && <button type="button" onClick={onEdit} className={`w-full mt-2 ${action}`}><Pencil size={14} /> تعديل</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PropertiesPage() {
   const priceCategories = usePriceCategories();
   const qc = useQueryClient();
@@ -124,8 +208,8 @@ export default function PropertiesPage() {
     placeholderData: keepPreviousData,
   });
   const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
-  // الضغط على أي مكان بالكارد بيفتح التفاصيل، إلا الأزرار والروابط والقوائم وتحديد النص للنسخ
-  const openFromCard = (e, id) => {
+  // الضغط على أي مكان بالسطر بيفتح التفاصيل، إلا الأزرار والروابط والقوائم وتحديد النص للنسخ
+  const openFromRow = (e, id) => {
     if (e.target.closest('button, a, select, input, label') || window.getSelection()?.toString()) return;
     detail.open(id);
   };
@@ -149,6 +233,7 @@ export default function PropertiesPage() {
     onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['properties'] }); },
   });
 
+  const rows        = data?.data?.data   || [];
   const stats       = data?.stats        || {};
   const byType      = data?.by_type      || [];
   const byDirection = data?.by_direction || [];
@@ -318,131 +403,89 @@ export default function PropertiesPage() {
           </div>
         </FilterPanel>
 
-        {/* Cards Grid */}
-        {isLoading && <Loading />}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {data?.data?.data?.map(prop => (
-            <div key={prop.id} onClick={e => openFromCard(e, prop.id)}
-              className="cursor-pointer flex flex-col bg-gray-800 border border-gray-700 rounded-xl overflow-hidden hover:border-gray-600 transition-all">
-
-              {/* Content */}
-              <div className="p-4">
-                <div className="flex items-start justify-between mb-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      {prop.is_opportunity && <OpportunityBadge />}
-                      <Badge label={prop.property_type?.name || '—'} color="blue" />
-                      <InlineSelect label="حالة العقار" value={prop.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canStatus}
-                        onChange={v => statusMut.mutateAsync({ id: prop.id, status: v })} />
-                      <PublishStateBadge state={prop.publish_state} />
-                      {prop.is_verified && <Badge label="محقق" color="green" />}
-                    </div>
-                    <h3 className="font-bold text-gray-100 text-sm">{prop.name}</h3>
-                    <p className="text-xs text-gray-500 font-mono">{prop.property_code}</p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-gray-400 mb-2">
-                  📍 {prop.neighborhood?.name}{prop.city?.name ? `، ${prop.city.name}` : ''}
-                </p>
-
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <p className="text-lg font-black text-blue-400">
-                      {Number(prop.listed_price).toLocaleString('en-US')} ريال
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {formatArea(prop) || 0} م²{Number(prop.price_per_meter) > 0 && ` •${Number(prop.price_per_meter).toLocaleString('en-US')} ريال/م²`}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Owner + WhatsApp */}
-                {seesOwners && <div className="border-t border-gray-700 pt-3 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Avatar name={prop.owner?.name || ''} size="sm" />
-                      <div>
-                        <p className="text-xs font-semibold text-gray-200">{prop.owner?.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</p>
-                        <p className="text-xs text-gray-500 font-mono">{prop.owner?.owner_code}</p>
-                      </div>
-                    </div>
-                    {(prop.owner?.whatsapp || prop.owner?.phone) && (
-                      <a
-                        href={`https://wa.me/${waPhone(prop.owner.whatsapp || prop.owner.phone)}?text=${encodeURIComponent(`السلام عليكم، بخصوص العقار: ${prop.name} (${prop.property_code})`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 bg-green-600 hover:bg-green-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors flex-shrink-0"
-                      >
-                        <MessageCircle size={11}/> واتساب
-                      </a>
+        {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
+        <Card title="قائمة العقارات">
+        {isLoading ? <Loading /> : (<>
+          <div className="sm:hidden p-2.5 space-y-2.5">
+            {rows.map(p => (
+              <PropertyMobileCard key={p.id} p={p} seesOwners={seesOwners} canWrite={canWrite} canStatus={canStatus}
+                canReview={canApprove && p.publish_state?.key === 'review'} sending={readyMut.isPending && readyMut.variables === p.id}
+                onOpen={() => detail.open(p.id)} onEdit={() => { setEditing(p); setShowForm(true); }}
+                onStatus={v => statusMut.mutateAsync({ id: p.id, status: v })}
+                onSend={() => readyMut.mutate(p.id)} onReview={() => navigate(`/publishing/${p.id}`)} />
+            ))}
+          </div>
+          {rows.length > 0 && <div className="hidden sm:block">
+            <Table headers={['الكود', 'العقار', 'الموقع', 'السعر والمساحة', 'الحالة', 'النشر والمحتوى', ...(seesOwners ? ['المالك'] : []), '']}>
+              {rows.map(p => (
+                <Tr key={p.id} onClick={e => openFromRow(e, p.id)}>
+                  <Td className="text-xs font-semibold whitespace-nowrap">
+                    <bdi dir="ltr" className="block text-right">{p.property_code}</bdi>
+                    {p.is_opportunity && <span className="mt-1 block"><OpportunityBadge /></span>}
+                    {p.is_verified && <span className="mt-1 block"><Badge label="محقق" color="green" /></span>}
+                  </Td>
+                  <Td>
+                    <span className="block whitespace-nowrap font-semibold text-gray-100">{p.name}</span>
+                    <span className="block text-xs text-gray-500">{[p.property_type?.name, p.usage_type?.name].filter(Boolean).join(' · ') || '—'}</span>
+                  </Td>
+                  <Td className="text-xs whitespace-nowrap">
+                    {p.neighborhood?.name || p.city?.name || <Dash />}
+                    {p.neighborhood?.name && p.city?.name && <span className="block text-gray-500">{p.city.name}</span>}
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    <span className="font-bold text-blue-400">{priceOf(p) || <Dash />}</span>
+                    <span className="block text-xs text-gray-500">{[areaOf(p), meterOf(p)].filter(Boolean).join(' • ')}</span>
+                  </Td>
+                  <Td>
+                    <InlineSelect label="حالة العقار" value={p.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canStatus}
+                      onChange={v => statusMut.mutateAsync({ id: p.id, status: v })} />
+                  </Td>
+                  <Td className="max-w-[170px]">
+                    {p.publish_state && p.publish_state.key !== 'none' ? <PublishStateBadge state={p.publish_state} /> : null}
+                    {p.workflow_status === 'returned' && p.return_note && (
+                      <p className="mt-1 text-xs text-amber-400 truncate" title={p.return_note}>ملاحظات المدير: {p.return_note}</p>
                     )}
-                  </div>
-                  <div className="space-y-0.5">
-                    {prop.owner?.phone && (
-                      <p className="text-xs text-gray-500 font-mono flex items-center gap-1">
-                        <Phone size={10}/> <PhoneText value={prop.owner.phone} />
-                      </p>
-                    )}
-                    {prop.owner?.whatsapp && prop.owner.whatsapp !== prop.owner.phone && (
-                      <p className="text-xs text-green-400 font-mono flex items-center gap-1">
-                        <MessageCircle size={10}/> <PhoneText value={prop.owner.whatsapp} />
-                      </p>
-                    )}
-                  </div>
-                </div>}
-
-                {prop.workflow_status === 'returned' && prop.return_note && (
-                  <p className="mt-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-gray-200">ملاحظات المدير: {prop.return_note}</p>
-                )}
-
-                {/* Usage + Action Buttons */}
-                <div className="flex items-center justify-between mt-3">
-                  <div className="text-xs text-gray-500">
-                    <span>{prop.usage_type?.name || '—'}</span>
-                    {prop.marketing_type?.name && <><span className="mx-1">·</span><span>{prop.marketing_type.name}</span></>}
-                  </div>
-                  <div className="flex gap-1 flex-wrap justify-end">
-                    <Btn size="sm" onClick={() => detail.open(prop.id)}>
-                      <Eye size={12}/> عرض
-                    </Btn>
-                    {canApprove && prop.publish_state?.key === 'review' && (
-                      <Btn size="sm" onClick={() => navigate(`/publishing/${prop.id}`)}>
-                        <CheckCircle size={12}/> مراجعة
-                      </Btn>
-                    )}
-                    {canWrite && (
-                      <>
-                        {['draft', 'returned'].includes(prop.workflow_status) && (
-                          <Btn size="sm" variant="outline" loading={readyMut.isPending && readyMut.variables === prop.id}
-                            onClick={() => readyMut.mutate(prop.id)}>
-                            <Send size={12}/> {prop.workflow_status === 'returned' ? 'إعادة الإرسال للمراجعة' : 'إرسال للمراجعة'}
-                          </Btn>
+                    <div className="w-28"><MediaBar photo={p.photo_status} design={p.design_status} video={p.video_status} /></div>
+                  </Td>
+                  {seesOwners && (
+                    <Td className="max-w-[190px]">
+                      <span className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 text-xs">
+                          <span className="block truncate text-gray-200" title={p.owner?.name || undefined}>{p.owner?.name || <span className="text-gray-500">بدون اسم</span>}</span>
+                          {p.owner?.phone && <PhoneText value={p.owner.phone} className="text-gray-500" />}
+                        </span>
+                        {ownerWa(p) && (
+                          <a href={ownerWa(p)} target="_blank" rel="noopener noreferrer" title="واتساب المالك" aria-label="واتساب المالك"
+                            className="shrink-0 rounded-lg bg-green-600 hover:bg-green-500 text-white p-1.5 transition-colors"><MessageCircle size={13} /></a>
                         )}
-                        <Btn size="sm" variant="outline" onClick={() => { setEditing(prop); setShowForm(true); }}>
-                          <Pencil size={12}/> تعديل
-                        </Btn>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
+                      </span>
+                    </Td>
+                  )}
+                  <Td>
+                    <div className="flex items-center gap-0.5">
+                      {canApprove && p.publish_state?.key === 'review' && (
+                        <Btn size="sm" variant="ghost" className="!px-2" title="مراجعة" aria-label="مراجعة" onClick={() => navigate(`/publishing/${p.id}`)}><CheckCircle size={14} /></Btn>
+                      )}
+                      {canWrite && canSend(p) && (
+                        <Btn size="sm" variant="ghost" className="!px-2" title={sendLabel(p)} aria-label={sendLabel(p)} loading={readyMut.isPending && readyMut.variables === p.id}
+                          onClick={() => readyMut.mutate(p.id)}><Send size={14} /></Btn>
+                      )}
+                      {canWrite && <Btn size="sm" variant="ghost" className="!px-2" title="تعديل" aria-label="تعديل" onClick={() => { setEditing(p); setShowForm(true); }}><Pencil size={14} /></Btn>}
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </Table>
+          </div>}
+        </>)}
 
-              {/* تصوير / تصميم / فيديو — ثابت بأسفل الكرت */}
-              <div className="mt-auto px-4 pb-3 border-t border-gray-700">
-                <MediaBar photo={prop.photo_status} design={prop.design_status} video={prop.video_status} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {!isLoading && data?.data?.data?.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <p className="text-center text-sm text-gray-500 py-10">لا توجد عقارات مطابقة</p>
         )}
 
         {/* الصفحات */}
         {(data?.data?.last_page || 1) > 1 && (
-          <div className="flex items-center justify-center gap-3 text-sm">
+          <div className="flex items-center justify-center gap-3 text-sm p-3 border-t border-gray-700">
             <Btn size="sm" variant="outline" disabled={(data.data.current_page || 1) <= 1}
               onClick={() => setFilters(f => ({ ...f, page: (data.data.current_page || 1) - 1 }))}>
               <ChevronRight size={14}/> السابق
@@ -456,6 +499,7 @@ export default function PropertiesPage() {
             </Btn>
           </div>
         )}
+        </Card>
       </div>
 
       <PropertyForm
