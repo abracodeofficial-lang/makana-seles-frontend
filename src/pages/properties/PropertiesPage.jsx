@@ -487,6 +487,10 @@ const FORM_DEFAULTS = {
 
 const USAGE_OPTIONS = [{value:'1',label:'سكني'},{value:'2',label:'تجاري'},{value:'3',label:'سكني تجاري'},{value:'4',label:'مستودعات'},{value:'5',label:'زراعي'}];
 
+// حقول المباني: ما بتظهر للأرض
+const BUILT_FIELDS = ['rooms_count', 'bathrooms_count', 'halls_count', 'floors_count', 'building_age', 'parking', 'is_furnished', 'has_pool', 'has_garden', 'has_elevator', 'rental_status', 'annual_income'];
+const withoutBuilt = (f) => ({ ...f, ...Object.fromEntries(BUILT_FIELDS.map(k => [k, FORM_DEFAULTS[k]])) });
+
 const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
 
 // ── فحص فورم العقار تاب تاب (نفس قواعد السيرفر) ─────────────────
@@ -957,7 +961,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       let code = '';
       if (editing) await propertiesApi.update(editing.id, form);
       else {
-        const created = (await propertiesApi.create(draftId ? { ...form, draft_id: draftId } : form)).data.data;
+        // أرض جديدة: أي شي انكتب بحقول المباني قبل ما يتغيّر النوع ما بينحفظ
+        const data = isLand(typeLabel) ? withoutBuilt(form) : form;
+        const created = (await propertiesApi.create(draftId ? { ...data, draft_id: draftId } : data)).data.data;
         code = created.property_code;
         for (const [kind, label] of [['verify', VERIFY_LABEL], ...IMAGE_SLOTS]) {
           if (!pendingImages[kind]) continue;
@@ -1232,28 +1238,30 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       {/* Tab: التفاصيل */}
       {tab === 'details' && (
         <div className="space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-          <Input error={errors.rooms_count} label={isBuilding(typeLabel) ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={form.rooms_count}     onChange={e => set('rooms_count',     e.target.value)} type="number" />
-          <Input error={errors.bathrooms_count} label={isBuilding(typeLabel) ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={form.bathrooms_count} onChange={e => set('bathrooms_count', e.target.value)} type="number" />
-          <Input error={errors.halls_count} label="عدد الصالات"    value={form.halls_count}     onChange={e => set('halls_count',     e.target.value)} type="number" />
-          <Input error={errors.floors_count} label="عدد الأدوار"    value={form.floors_count}    onChange={e => set('floors_count',    e.target.value)} type="number" />
-          <Input error={errors.building_age} label="عمر العقار (سنة)" value={form.building_age}  onChange={e => set('building_age',    e.target.value)} type="number" />
-          <Select label="موقف سيارات"   value={form.parking}         onChange={e => set('parking', e.target.value)}
-            options={['متوفر','غير متوفر'].map(v => ({ value: v, label: v }))} />
-          <Select label="مفروش"         value={form.is_furnished ? 'نعم' : 'لا'} onChange={e => set('is_furnished', e.target.value === 'نعم')}
-            options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
-          <Select label="مسبح"          value={form.has_pool    ? 'نعم' : 'لا'} onChange={e => set('has_pool',     e.target.value === 'نعم')}
-            options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
-          <Select label="حديقة"         value={form.has_garden  ? 'نعم' : 'لا'} onChange={e => set('has_garden',   e.target.value === 'نعم')}
-            options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
-          <Select label="مصعد"          value={form.has_elevator? 'نعم' : 'لا'} onChange={e => set('has_elevator', e.target.value === 'نعم')}
-            options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
-          <Select label="حالة التأجير" value={form.rental_status}    onChange={e => set('rental_status', e.target.value)}
-            options={['مؤجر','غير مؤجر','جزئي'].map(v => ({ value: v, label: v }))} />
-          {form.rental_status !== 'غير مؤجر' && (
-            <MoneyInput error={errors.annual_income} label="الإيراد السنوي" value={form.annual_income} onChange={e => set('annual_income', e.target.value)} />
-          )}
-        </div>
+        {!isLand(typeLabel) && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <Input error={errors.rooms_count} label={isBuilding(typeLabel) ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={form.rooms_count}     onChange={e => set('rooms_count',     e.target.value)} type="number" />
+            <Input error={errors.bathrooms_count} label={isBuilding(typeLabel) ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={form.bathrooms_count} onChange={e => set('bathrooms_count', e.target.value)} type="number" />
+            <Input error={errors.halls_count} label="عدد الصالات"    value={form.halls_count}     onChange={e => set('halls_count',     e.target.value)} type="number" />
+            <Input error={errors.floors_count} label="عدد الأدوار"    value={form.floors_count}    onChange={e => set('floors_count',    e.target.value)} type="number" />
+            <Input error={errors.building_age} label="عمر العقار (سنة)" value={form.building_age}  onChange={e => set('building_age',    e.target.value)} type="number" />
+            <Select label="موقف سيارات"   value={form.parking}         onChange={e => set('parking', e.target.value)}
+              options={['متوفر','غير متوفر'].map(v => ({ value: v, label: v }))} />
+            <Select label="مفروش"         value={form.is_furnished ? 'نعم' : 'لا'} onChange={e => set('is_furnished', e.target.value === 'نعم')}
+              options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
+            <Select label="مسبح"          value={form.has_pool    ? 'نعم' : 'لا'} onChange={e => set('has_pool',     e.target.value === 'نعم')}
+              options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
+            <Select label="حديقة"         value={form.has_garden  ? 'نعم' : 'لا'} onChange={e => set('has_garden',   e.target.value === 'نعم')}
+              options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
+            <Select label="مصعد"          value={form.has_elevator? 'نعم' : 'لا'} onChange={e => set('has_elevator', e.target.value === 'نعم')}
+              options={[{value:'نعم',label:'نعم'},{value:'لا',label:'لا'}]} />
+            <Select label="حالة التأجير" value={form.rental_status}    onChange={e => set('rental_status', e.target.value)}
+              options={['مؤجر','غير مؤجر','جزئي'].map(v => ({ value: v, label: v }))} />
+            {form.rental_status !== 'غير مؤجر' && (
+              <MoneyInput error={errors.annual_income} label="الإيراد السنوي" value={form.annual_income} onChange={e => set('annual_income', e.target.value)} />
+            )}
+          </div>
+        )}
         {/* الموقع: الشارع والاتجاه والإحداثيات */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input error={errors.street_width} label="عرض الشارع (متر)" value={form.street_width || ''} onChange={e => set('street_width', e.target.value)}

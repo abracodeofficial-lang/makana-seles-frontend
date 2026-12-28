@@ -70,18 +70,20 @@ export function PropertyDetailsSection({ p }) {
   return (
     <>
       <DetailSection title="التفاصيل">
-        <InfoRow label={building ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={p.rooms_count} />
-        <InfoRow label={building ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={p.bathrooms_count} />
-        <InfoRow label="عدد الصالات"   value={p.halls_count} />
-        <InfoRow label="عدد الأدوار"   value={p.floors_count} />
-        <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
-        <InfoRow label="موقف سيارات"   value={p.parking} />
-        <InfoRow label="مفروش"         value={p.rooms_count !== null ? yn(p.is_furnished) : null} />
-        <InfoRow label="مسبح"          value={yn(p.has_pool)} />
-        <InfoRow label="حديقة"         value={yn(p.has_garden)} />
-        <InfoRow label="مصعد"          value={yn(p.has_elevator)} />
-        <InfoRow label="حالة التأجير"  value={p.rental_status} />
-        {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
+        {!land && <>
+          <InfoRow label={building ? 'عدد الغرف بكل شقة' : 'عدد الغرف'} value={p.rooms_count} />
+          <InfoRow label={building ? 'عدد الحمامات بكل شقة' : 'عدد الحمامات'} value={p.bathrooms_count} />
+          <InfoRow label="عدد الصالات"   value={p.halls_count} />
+          <InfoRow label="عدد الأدوار"   value={p.floors_count} />
+          <InfoRow label="عمر العقار"    value={p.building_age ? `${p.building_age} سنة` : null} />
+          <InfoRow label="موقف سيارات"   value={p.parking} />
+          <InfoRow label="مفروش"         value={p.rooms_count !== null ? yn(p.is_furnished) : null} />
+          <InfoRow label="مسبح"          value={yn(p.has_pool)} />
+          <InfoRow label="حديقة"         value={yn(p.has_garden)} />
+          <InfoRow label="مصعد"          value={yn(p.has_elevator)} />
+          <InfoRow label="حالة التأجير"  value={p.rental_status} />
+          {p.annual_income > 0 && <InfoRow label="الإيراد السنوي" value={`${fmt(p.annual_income)} ريال`} />}
+        </>}
         <InfoRow label="عرض الشارع"    value={Number(p.street_width) ? `${Number(p.street_width)} م` : null} />
         {building && <>
           <InfoRow label="عرض الشارع الثاني" value={Number(p.street_width_2) ? `${Number(p.street_width_2)} م` : null} />
