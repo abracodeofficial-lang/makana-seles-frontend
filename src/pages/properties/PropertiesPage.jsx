@@ -123,6 +123,11 @@ export default function PropertiesPage() {
     placeholderData: keepPreviousData,
   });
   const detail = useDetailNav({ pageInfo: data?.data, current: showDetail, setCurrent: setShowDetail, setFilters });
+  // الضغط على أي مكان بالكارد بيفتح التفاصيل، إلا الأزرار والروابط والقوائم وتحديد النص للنسخ
+  const openFromCard = (e, id) => {
+    if (e.target.closest('button, a, select, input, label') || window.getSelection()?.toString()) return;
+    detail.open(id);
+  };
 
   // أي تغيير بالفلاتر بيرجّع لأول صفحة
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
@@ -303,8 +308,8 @@ export default function PropertiesPage() {
         {isLoading && <Loading />}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {data?.data?.data?.map(prop => (
-            <div key={prop.id}
-              className="flex flex-col bg-gray-800 border border-gray-700 rounded-xl overflow-hidden hover:border-gray-600 transition-all">
+            <div key={prop.id} onClick={e => openFromCard(e, prop.id)}
+              className="cursor-pointer flex flex-col bg-gray-800 border border-gray-700 rounded-xl overflow-hidden hover:border-gray-600 transition-all">
 
               {/* Content */}
               <div className="p-4">

@@ -928,6 +928,16 @@ function RequestPanel({ lead, r, onChanged }) {
       .sort((a, b) => (b.forType - a.forType) || a.full_name.localeCompare(b.full_name, 'ar'));
   })();
 
+  // الأخصائي: الأوبريشن والأدمن بس بيغيروه، والطلب مفتوح
+  const canAssign = !!r.can_assign_specialist && !closed;
+  const { options: specialistOptions } = useSpecialistOptions(r.property?.property_type_id ?? lead.property_type_id,
+    r.property?.property_type?.name ?? lead.property_type?.name, canAssign && !!r.broker_employee_id);
+  const changeSpecialist = async (id) => {
+    const to = specialistOptions.find(o => o.value === String(id))?.label.replace(/^⭐ | — مسؤول عن.*$/g, '');
+    if (!window.confirm(`نقل الطلب من ${shortName(r.broker_employee?.full_name)} إلى ${to}؟ رح يوصله إشعار بالطلب.`)) return;
+    await run.mutateAsync({ fn: leadRequestsApi.handover, data: { broker_employee_id: id } });
+  };
+
   const run = useMutation({
     mutationFn: ({ fn, data }) => fn(r.id, data),
     onSuccess: (res) => { toast.success(res.data?.message || 'تم'); onChanged(); },
@@ -978,7 +988,11 @@ function RequestPanel({ lead, r, onChanged }) {
         )}
         <div className="p-2.5 rounded-xl bg-gray-800">
           <p className="text-gray-500 mb-0.5">الأخصائي</p>
-          {r.broker_employee_id || closed ? (
+          {canAssign && r.broker_employee_id ? (
+            <InlineSelect label="الأخصائي" value={String(r.broker_employee_id)} colors={{ [r.broker_employee_id]: 'blue' }} onChange={changeSpecialist}
+              options={specialistOptions.some(o => o.value === String(r.broker_employee_id)) ? specialistOptions
+                : [{ value: String(r.broker_employee_id), label: shortName(r.broker_employee?.full_name) || '—' }, ...specialistOptions]} />
+          ) : r.broker_employee_id || !canAssign ? (
             <p className="text-gray-100 font-semibold">{shortName(r.broker_employee?.full_name) || '—'}</p>
           ) : (
             <button type="button" onClick={() => setShowHandover(true)}
@@ -1011,7 +1025,6 @@ function RequestPanel({ lead, r, onChanged }) {
             <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
             <p className="text-[11px] text-gray-500">
               سلّمه {shortName(r.handover_employee?.full_name) || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
-              {!limited && !closed && <button type="button" className="mr-2 underline hover:text-gray-200" onClick={() => setShowHandover(true)}>تغيير الأخصائي</button>}
             </p>
           </div>
           <SpecialistStepper current={r.specialist_stage || SPECIALIST_STAGES[0]}
@@ -1436,12 +1449,12 @@ function SpecialistStepper({ current, onSelect }) {
   );
 }
 
-export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeName, currentId, onClose, onAssigned }) {
-  const [picked, setPicked] = useState(null);
-
+// الأخصائيين للاختيار: المسؤول عن نوع العقار أول (⭐) وبعده الباقي
+function useSpecialistOptions(propertyTypeId, propertyTypeName, enabled = true) {
   const { data: employeesData, isLoading } = useQuery({
     queryKey: ['employees-all'],
     queryFn:  () => employeesApi.list({ per_page: 200, status: 'نشط' }).then(r => r.data),
+    enabled,
   });
   const employees = employeesData?.data?.data || [];
 
@@ -1449,19 +1462,27 @@ export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeN
   const { data: specAssign } = useQuery({
     queryKey: ['specialist-assignments'],
     queryFn:  () => specialistAssignmentsApi.list().then(r => r.data?.data || []),
+    enabled,
   });
   const responsible = (specAssign || []).filter(a => propertyTypeId && String(a.property_type_id) === String(propertyTypeId));
   const responsibleIds = [...new Set(responsible.map(a => String(a.employee_id)))];
   const specialistIds = new Set((specAssign || []).map(a => String(a.employee_id)));
-  // اقتراح تلقائي: إذا في أخصائي واحد مسؤول عن النوع
-  const specialistId = picked ?? (responsibleIds.length === 1 && String(currentId) !== responsibleIds[0] ? responsibleIds[0] : '');
-  const setSpecialistId = setPicked;
   const options = [
     ...employees.filter(e => responsibleIds.includes(String(e.id))).map(e => ({ value: String(e.id), label: `⭐ ${shortName(e.full_name)} — مسؤول عن ${propertyTypeName || 'النوع'}` })),
     // بعدهم باقي الأخصائيين بس: المسجّلين كأخصائيين أو المخصص إلهم نوع عقار بالإعدادات
     ...employees.filter(e => !responsibleIds.includes(String(e.id)) && (e.is_specialist || specialistIds.has(String(e.id))))
       .map(e => ({ value: String(e.id), label: shortName(e.full_name) })),
   ];
+  return { options, responsibleIds, isLoading };
+}
+
+export function AssignSpecialistModal({ requestId, propertyTypeId, propertyTypeName, currentId, onClose, onAssigned }) {
+  const [picked, setPicked] = useState(null);
+
+  const { options, responsibleIds, isLoading } = useSpecialistOptions(propertyTypeId, propertyTypeName);
+  // اقتراح تلقائي: إذا في أخصائي واحد مسؤول عن النوع
+  const specialistId = picked ?? (responsibleIds.length === 1 && String(currentId) !== responsibleIds[0] ? responsibleIds[0] : '');
+  const setSpecialistId = setPicked;
 
   const mut = useMutation({
     mutationFn: () => leadRequestsApi.handover(requestId, { broker_employee_id: specialistId }),
