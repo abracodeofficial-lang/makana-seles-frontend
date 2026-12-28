@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
-import { CalendarClock, CheckCircle, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
+import { CalendarClock, CheckCircle, ChevronDown, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import { KpiCard, FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, uniq, opts } from '../leads/MyRequestsPage';
 
@@ -105,6 +105,70 @@ function AgreementBadges({ properties }) {
   return <span className="inline-flex flex-wrap gap-1">{counts.map(([a, n]) => <Badge key={a} label={n > 1 ? `${a} × ${n}` : a} color={AGREEMENT_COLOR[a]} />)}</span>;
 }
 
+const FollowBadge = ({ o }) => <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} />;
+const lastTouch   = (o) => (o.last_update ? `${o.last_update.channel} · ${ago(o.last_update.at)}` : null);
+
+// كرت المالك على الجوال — نفس كرت صفحة الملاك والعقارات: المهم ظاهر دايماً، والباقي لما ينفتح
+function OwnerCard({ o, showEmployee, onOpen }) {
+  const [open, setOpen] = useState(false);
+  const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
+  const row = (label, value) => (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <dt className="text-xs text-gray-500 shrink-0">{label}</dt>
+      <dd className="text-sm text-gray-200 text-left min-w-0 break-words">{value || '—'}</dd>
+    </div>
+  );
+  return (
+    <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
+      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} className="w-full p-3 text-start active:bg-gray-800/60">
+        <span className="flex items-center gap-2">
+          <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{o.name || 'بدون اسم'}</span>
+          <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
+          {contactOf(o) ? <PhoneText value={o.phone || o.whatsapp} /> : <span className="text-gray-500">بدون رقم</span>}
+          <span className="ms-auto flex flex-wrap items-center gap-1.5">
+            {o.follow_up_date && <FollowBadge o={o} />}
+            {o.type && <Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} />}
+          </span>
+        </span>
+        <span className="mt-2 grid grid-cols-3 gap-3 text-xs">
+          <span className="min-w-0">
+            <span className="block text-gray-500">الكود</span>
+            <span className="block truncate font-semibold text-blue-400"><bdi dir="ltr">{o.owner_code}</bdi></span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-gray-500">العقارات</span>
+            <span className="block font-semibold text-gray-200 tabular-nums">{o.properties.length}</span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-gray-500">آخر تواصل</span>
+            <span className="block truncate text-gray-200">{lastTouch(o) || 'ما تم'}</span>
+          </span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="border-t border-gray-700 px-3 pb-3">
+          <dl className="divide-y divide-gray-800">
+            {showEmployee && row('الأوبريشن', shortName(o.employee?.full_name) || 'غير محدد')}
+            {row('نوع التسويق', o.properties.length > 0 && <AgreementBadges properties={o.properties} />)}
+            {row('آخر تواصل', lastTouch(o) || 'ما تم التواصل')}
+            {row('المتابعة', o.follow_up_date && <FollowBadge o={o} />)}
+          </dl>
+          <Btn onClick={onOpen} className="w-full h-11 justify-center mt-2">فتح ملف المالك</Btn>
+          {contactOf(o) && (
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <a href={`tel:${o.phone || o.whatsapp}`} className={action}><Phone size={15} /> اتصال</a>
+              <a href={`https://wa.me/${waPhone(contactOf(o))}`} target="_blank" rel="noopener noreferrer" className={action}><MessageCircle size={15} /> واتساب</a>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OwnersTable({ rows, showEmployee, onOpen, empty }) {
   const [limit, setLimit] = useState(STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">{empty}</p>;
@@ -112,21 +176,40 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
   const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'نوع المالك', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
   return (
     <>
+      {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
+      <div className="sm:hidden space-y-2.5">
+        {rows.slice(0, limit).map(o => <OwnerCard key={o.id} o={o} showEmployee={showEmployee} onOpen={() => onOpen(o.id)} />)}
+      </div>
+      <div className="hidden sm:block">
       <Table headers={headers}>
         {rows.slice(0, limit).map(o => (
           <Tr key={o.id} onClick={() => onOpen(o.id)}>
-            <Td><span className="font-mono text-xs text-blue-400">{o.owner_code}</span></Td>
-            <Td className="font-semibold text-gray-100">{o.name || 'بدون اسم'}</Td>
+            <Td className="text-xs font-semibold whitespace-nowrap"><bdi dir="ltr">{o.owner_code}</bdi></Td>
+            <Td>
+              <span className="flex items-center gap-2">
+                <Avatar name={o.name} size="sm" />
+                <span className="block max-w-[220px] truncate font-semibold text-gray-100" title={o.name || undefined}>{o.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
+              </span>
+            </Td>
             {showEmployee && <Td className="text-xs">{shortName(o.employee?.full_name) || <span className="text-gray-500">غير محدد</span>}</Td>}
             <Td><Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} /></Td>
-            <Td className="text-xs">{o.phone ? <PhoneText value={o.phone} /> : dash}</Td>
+            <Td className="text-xs">
+              {contactOf(o) ? (
+                <span className="flex items-center gap-2">
+                  <span className="flex-1"><PhoneText value={o.phone || o.whatsapp} /></span>
+                  <a href={`https://wa.me/${waPhone(contactOf(o))}`} target="_blank" rel="noopener noreferrer" title="واتساب المالك" aria-label="واتساب المالك"
+                    onClick={e => e.stopPropagation()} className="shrink-0 rounded-lg bg-green-600 hover:bg-green-500 text-white p-1.5 transition-colors"><MessageCircle size={13} /></a>
+                </span>
+              ) : dash}
+            </Td>
             <Td className="text-xs tabular-nums">{o.properties.length}</Td>
             <Td><AgreementBadges properties={o.properties} /></Td>
-            <Td className="text-xs">{o.last_update ? `${o.last_update.channel} · ${ago(o.last_update.at)}` : <span className="text-gray-500">ما تم التواصل</span>}</Td>
-            <Td>{o.follow_up_date ? <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} /> : dash}</Td>
+            <Td className="text-xs">{lastTouch(o) || <span className="text-gray-500">ما تم التواصل</span>}</Td>
+            <Td>{o.follow_up_date ? <FollowBadge o={o} /> : dash}</Td>
           </Tr>
         ))}
       </Table>
+      </div>
       {rows.length > limit && (
         <button type="button" onClick={() => setLimit(l => l + STEP)} className="w-full py-3 text-xs font-semibold text-blue-400 hover:underline">
           عرض المزيد ({rows.length - limit} باقي)

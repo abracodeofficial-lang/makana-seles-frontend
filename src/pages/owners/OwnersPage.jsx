@@ -304,17 +304,14 @@ export default function OwnersPage() {
             ))}
           </div>
           <div className="hidden sm:block">
-          <Table headers={['الكود','اسم المالك','الأوبريشن','نوع المالك','الهاتف','العقارات','حصري','المجموعة','إجراءات']}>
+          <Table headers={['الكود','اسم المالك','الأوبريشن','نوع المالك','الهاتف','العقارات','حصري','المجموعة','']}>
             {data?.data?.data?.map(owner => (
               <Tr key={owner.id} onClick={() => detail.open(owner.id)}>
-                <Td><span className="text-blue-400 font-mono text-xs">{owner.owner_code}</span></Td>
+                <Td className="text-xs font-semibold whitespace-nowrap"><bdi dir="ltr">{owner.owner_code}</bdi></Td>
                 <Td>
                   <div className="flex items-center gap-2">
                     <Avatar name={owner.name} size="sm" />
-                    <div>
-                      <p className="font-semibold text-gray-100 text-xs">{owner.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</p>
-                      <p className="text-gray-500 text-xs">{owner.properties_count} عقار</p>
-                    </div>
+                    <span className="block max-w-[220px] truncate font-semibold text-gray-100" title={owner.name || undefined}>{owner.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
                   </div>
                 </Td>
                 <Td>
@@ -325,7 +322,15 @@ export default function OwnersPage() {
                   <InlineSelect label="نوع المالك" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
                     onChange={v => quickMut.mutateAsync({ id: owner.id, type: v })} />
                 </Td>
-                <Td className="text-gray-400"><PhoneText value={owner.phone} /></Td>
+                <Td className="text-xs text-gray-400">
+                  <span className="flex items-center gap-2">
+                    <span className="flex-1"><PhoneText value={owner.phone || owner.whatsapp} /></span>
+                    {(owner.whatsapp || owner.phone) && (
+                      <a href={`https://wa.me/${waPhone(owner.whatsapp || owner.phone)}`} target="_blank" rel="noopener noreferrer" title="واتساب المالك" aria-label="واتساب المالك"
+                        onClick={e => e.stopPropagation()} className="shrink-0 rounded-lg bg-green-600 hover:bg-green-500 text-white p-1.5 transition-colors"><MessageCircle size={13} /></a>
+                    )}
+                  </span>
+                </Td>
                 <Td>
                   <button onClick={e => { e.stopPropagation(); setShowProps(owner.id); }}
                     className="text-blue-400 hover:text-blue-300 text-xs font-semibold flex items-center gap-1">
@@ -342,7 +347,7 @@ export default function OwnersPage() {
                 </Td>
                 <Td>
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                    <Btn size="sm" variant="ghost" onClick={() => { setEditing(owner); setShowForm(true); }}>
+                    <Btn size="sm" variant="ghost" className="!px-2" title="تعديل" aria-label="تعديل" onClick={() => { setEditing(owner); setShowForm(true); }}>
                       <Pencil size={13}/>
                     </Btn>
                   </div>
@@ -354,11 +359,10 @@ export default function OwnersPage() {
           {data?.data?.data?.length === 0 && (
             <p className="text-center text-sm text-gray-500 py-10">لا يوجد ملاك مطابقين</p>
           )}
-        </Card>
 
         {/* الصفحات */}
         {(data?.data?.last_page || 1) > 1 && (
-          <div className="flex items-center justify-center gap-3 text-sm">
+          <div className="flex items-center justify-center gap-3 text-sm p-3 border-t border-gray-700">
             <Btn size="sm" variant="outline" disabled={(data.data.current_page || 1) <= 1}
               onClick={() => setFilters(f => ({ ...f, page: (data.data.current_page || 1) - 1 }))}>
               السابق
@@ -370,6 +374,7 @@ export default function OwnersPage() {
             </Btn>
           </div>
         )}
+        </Card>
       </div>
 
       <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)} />
