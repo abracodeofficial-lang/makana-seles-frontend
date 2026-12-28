@@ -455,7 +455,7 @@ function PropertyChip({ p, onRemove, bare }) {
       <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-5 gap-x-3 gap-y-1 text-xs">
         <div>
           <p className="text-gray-500">الكود</p>
-          <p className="font-mono font-bold text-gray-100" dir="ltr">{p.property_code}</p>
+          <p className="font-bold text-gray-100 tabular-nums"><bdi dir="ltr">{p.property_code}</bdi></p>
         </div>
         <div><p className="text-gray-500">الحي</p><p className="text-gray-200">{p.neighborhood?.name || '—'}</p></div>
         <div><p className="text-gray-500">المنطقة</p><p className="text-gray-200">{p.city?.name || '—'}</p></div>
@@ -960,7 +960,7 @@ function RequestPanel({ lead, r, onChanged }) {
 
   return (
     <div className="space-y-3">
-      {r.property && <RequestProperty key={r.id} r={r} />}
+      {r.property && <RequestProperty key={`property-${r.id}`} r={r} />}
 
       {/* المسؤولين والحالة */}
       <div className={`grid grid-cols-2 gap-2 text-xs ${!limited && r.property ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
@@ -1043,7 +1043,7 @@ function RequestPanel({ lead, r, onChanged }) {
       {/* سجل التحديثات */}
       {closed
         ? <p className="text-xs text-gray-500 text-center py-1">الطلب مغلق — افتحه من جديد لتضيف تحديث</p>
-        : <AddUpdateForm key={r.id} requestId={r.id} onSaved={onChanged} />}
+        : <AddUpdateForm key={`update-${r.id}`} requestId={r.id} onSaved={onChanged} />}
       <div>
         <p className="text-xs font-semibold text-gray-400 mb-3 flex items-center gap-1.5"><History size={13} /> سجل الطلب ({updates.length}) <span className="font-normal text-gray-500">— مشترك بين الأوبريشن والأخصائي</span></p>
         {updates.length === 0
