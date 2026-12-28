@@ -1,6 +1,6 @@
 import { shortName } from '../../lib/shortName';
 import { useState, useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
 import { employeesApi, lookupApi, permissionGroupsApi } from '../../api/services';
@@ -37,9 +37,11 @@ export default function EmployeesPage() {
   const canEdit = can('employees', 'edit');
   const canAdd  = can('employees', 'add');
   const [showQuick, setShowQuick] = useState(false);
-  const [search, setSearch]         = useState('');
-  const [deptFilter, setDeptFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  // أي تغيير بالبحث أو الفلاتر بيرجّع لأول صفحة
+  const [filters, setFilters] = useState({ search: '', department_id: '', status: '', page: 1 });
+  const { search, department_id: deptFilter, status: statusFilter } = filters;
+  const setF = (key) => (value) => setFilters(f => ({ ...f, [key]: value, page: 1 }));
+  const setSearch = setF('search'), setDeptFilter = setF('department_id'), setStatusFilter = setF('status');
   const [showWizard, setShowWizard] = useState(false);
   const [profileId, setProfileId]   = useState(null);
   const [profileMode, setProfileMode] = useState('view');
@@ -48,9 +50,10 @@ export default function EmployeesPage() {
   useOpenParam(openProfile);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['employees', search, deptFilter, statusFilter],
-    queryFn: () => employeesApi.list({ search, department_id: deptFilter, status: statusFilter }).then(r => r.data),
+    queryKey: ['employees', filters],
+    queryFn: () => employeesApi.list({ ...filters, per_page: 20 }).then(r => r.data),
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 
   const { data: hrLookup } = useQuery({
@@ -153,6 +156,15 @@ export default function EmployeesPage() {
                 </Tr>
               ))}
             </Table>
+          )}
+          {(data?.data?.last_page || 1) > 1 && (
+            <div className="flex items-center justify-center gap-3 text-sm p-3 border-t border-gray-700">
+              <Btn size="sm" variant="outline" disabled={data.data.current_page <= 1}
+                onClick={() => setFilters(f => ({ ...f, page: data.data.current_page - 1 }))}>السابق</Btn>
+              <span className="text-gray-400">صفحة {data.data.current_page} من {data.data.last_page} · {data.data.total} موظف</span>
+              <Btn size="sm" variant="outline" disabled={data.data.current_page >= data.data.last_page}
+                onClick={() => setFilters(f => ({ ...f, page: data.data.current_page + 1 }))}>التالي</Btn>
+            </div>
           )}
         </Card>
       </div>

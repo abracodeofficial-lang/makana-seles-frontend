@@ -25,7 +25,7 @@ import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
 const RichTextEditor = lazy(() => import('../../components/ui/RichTextEditor'));
-import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Sparkles, Image as ImageIcon, UploadCloud, ExternalLink, Star } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, Eye, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft, ChevronDown, MessageCircle, Phone, Home, X, Download, Compass, TrendingUp, Send, FileText, Sparkles, Image as ImageIcon, UploadCloud, ExternalLink, Star, UserPlus } from 'lucide-react';
 
 const STATUS_COLOR = { 'متاح': 'green', 'محجوز': 'amber', 'مباع': 'red' };
 const MEDIA_COLOR  = { 'تم': 'green', 'جاري': 'amber', 'معلق': 'red', 'ملغي': 'gray', 'جديد': 'blue' };
@@ -135,7 +135,7 @@ export default function PropertiesPage() {
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
   const activeFilters = ['status', 'publish_state', 'property_type_id', 'direction', 'price_range', 'code'].filter(k => filters[k]).length;
-  const hasFilters = activeFilters > 0;
+  const hasFilters = activeFilters > 0 || !!filters.advertiser_role || !!filters.created_by;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
 
   const readyMut = useMutation({
@@ -153,9 +153,14 @@ export default function PropertiesPage() {
   const byType      = data?.by_type      || [];
   const byDirection = data?.by_direction || [];
   const byPublish   = data?.by_publish   || [];
+  const byStatus    = data?.by_status    || [];
+  const byPrice     = data?.by_price     || [];
+  const byRole      = data?.by_role      || [];
+  const byCreator   = (data?.by_creator || []).map(x => ({ ...x, label: x.id === 'none' ? x.label : shortName(x.label) }));
 
   // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
-  const BREAKDOWN = [['property_type_id', 'النوع', () => byType], ['direction', 'الاتجاه'], ['publish_state', 'النشر', () => byPublish.map(x => ({ ...x, id: x.key }))]];
+  const BREAKDOWN = [['status', 'الحالة'], ['property_type_id', 'النوع', () => byType], ['price_range', 'فئة السعر', () => byPrice],
+    ['advertiser_role', 'صفة المالك', () => byRole], ['created_by', 'أضافه', () => byCreator], ['direction', 'الاتجاه'], ['publish_state', 'النشر', () => byPublish.map(x => ({ ...x, id: x.key }))]];
   const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
     key: k, group, onClear: () => setF(k, ''),
     label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
@@ -274,11 +279,19 @@ export default function PropertiesPage() {
             <span className="text-xs text-gray-500">من أصل {stats.total ?? '—'} عقار</span>
           </div>
           <BreakdownPanel title="داش بورد العقارات" storageKey="properties-breakdown-open"
-            hint="نوع العقارات واتجاهاتها وتصنيف النشر — اضغط لعرضها"
+            hint="الحالة والنوع وفئة السعر وصفة المالك والموظف — اضغط لعرضها"
             active={breakdownActive} onClearAll={clearBreakdown}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 py-3">
+              <CountBars icon={<CheckCircle size={14}/>} title="حالات العقار" items={byStatus}
+                isActive={x => String(filters.status) === String(x.id)} onPick={x => toggleF('status', x.id)} />
               <CountBars icon={<Building2 size={14}/>} title="نوع العقارات" items={byType}
                 isActive={t => String(filters.property_type_id) === String(t.id)} onPick={t => toggleF('property_type_id', t.id)} />
+              <CountBars icon={<TrendingUp size={14}/>} title="فئة السعر" items={byPrice}
+                isActive={x => String(filters.price_range) === String(x.id)} onPick={x => toggleF('price_range', x.id)} />
+              {byRole.length > 0 && <CountBars icon={<Home size={14}/>} title="حسب صفة المالك" items={byRole}
+                isActive={x => String(filters.advertiser_role) === String(x.id)} onPick={x => toggleF('advertiser_role', x.id)} />}
+              <CountBars icon={<UserPlus size={14}/>} title="حسب الموظف اللي أضاف" items={byCreator}
+                isActive={x => String(filters.created_by) === String(x.id)} onPick={x => toggleF('created_by', x.id)} />
               <CountBars icon={<Compass size={14}/>} title="اتجاهات العقارات" items={byDirection} emptyText="ما في اتجاهات معبّاية"
                 isActive={d => filters.direction === d.label} onPick={d => toggleF('direction', d.label)} />
               <CountBars icon={<Send size={14}/>} title="تصنيف النشر" items={byPublish}
