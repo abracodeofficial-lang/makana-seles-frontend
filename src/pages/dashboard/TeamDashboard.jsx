@@ -213,7 +213,7 @@ function TeamTable({ rows, role, open }) {
     ? ['الموظف', 'الالتزام', 'عنده', 'اليوم', 'متأخر', 'بلا متابعة', 'جديد', 'سلّم', 'سكّر', 'تحديثات', 'آخر تحديث']
     : ['الموظف', 'الالتزام', 'عنده', 'اليوم', 'متأخر', 'بلا متابعة', 'استلم', 'زيارات', 'حجز', 'سكّر', 'تحديثات', 'آخر تحديث'];
   return (
-    <Table headers={headers}>
+    <Table headers={headers} card={{ badges: ['الالتزام'], grid: ['عنده', 'اليوم', 'متأخر'], openLabel: 'فتح صفحة الموظف' }}>
       {rows.map(e => {
         const p = commitment(e); const seen = lastSeen(e.last_activity);
         return (

@@ -187,7 +187,7 @@ function VisitsTab({ items }) {
   if (!items.length) return <p className="text-sm text-gray-500 text-center py-8">ما في زيارات بهالفترة</p>;
   const headers = ['التاريخ', 'الوقت', 'المهتم', 'العقار', 'الحالة', 'ملاحظات'];
   return (
-    <Table headers={headers}>
+    <Table headers={headers} card={{ title: 'المهتم', grid: ['التاريخ', 'الوقت', 'العقار'], wide: ['ملاحظات'], openLabel: 'فتح صفحة المهتم' }}>
       {items.map(v => (
         <Tr key={v.id} headers={headers} onClick={() => v.lead && nav(`/leads?open=${v.lead.id}`)}>
           <Td label="التاريخ">{fmtDate(String(v.visit_date).slice(0, 10))}</Td>
@@ -215,7 +215,7 @@ function AttendanceTab({ a }) {
         <Cell label="إجازة" value={a.leave} tone="blue" />
       </div>
       {!a.rows.length ? <p className="text-sm text-gray-500 text-center py-6">ما في سجل حضور بهالفترة</p> : (
-        <Table headers={headers}>
+        <Table headers={headers} card={{ grid: ['دخول', 'خروج', 'ساعات'], wide: ['تحديث اليوم'] }}>
           {a.rows.map(r => (
             <Tr key={r.date} headers={headers}>
               <Td label="اليوم">{fmtDate(r.date)}</Td>

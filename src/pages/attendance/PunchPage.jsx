@@ -331,7 +331,7 @@ export default function PunchPage() {
             <Table headers={[
               'م', 'التاريخ', 'الحضور', 'الانصراف', 'الاستراحة',
               'ساعات العمل', 'تأخير', 'خصم التأخير', 'مكافأة', 'الحالة', 'التحديث اليومي', 'اعتماد',
-            ]}>
+            ]} card={{ grid: ['الحضور', 'الانصراف', 'ساعات العمل'], wide: ['التحديث اليومي'] }}>
               {history.map((rec, i) => (
                 <Tr key={rec.id}>
                   <Td className="text-gray-500 text-xs">{i + 1}</Td>

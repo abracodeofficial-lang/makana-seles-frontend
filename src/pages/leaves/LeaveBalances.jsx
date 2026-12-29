@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { AlertTriangle, CalendarDays, Download, Users, TrendingDown, Info, Pencil, Check, X } from 'lucide-react';
 import { employeesApi, leaveRequestsApi } from '../../api/services';
-import { Avatar, Badge, Btn, Card, Loading, Modal, SearchBox, StatCard, DateField } from '../../components/ui';
+import { Avatar, Badge, Btn, Card, Loading, Modal, SearchBox, StatCard, DateField, Table, Tr, Td } from '../../components/ui';
 
 const fmt = (n) => (n === '∞' || n == null) ? '∞' : (Number.isInteger(Number(n)) ? String(n) : Number(n).toFixed(1));
 const dmy = (iso) => iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—';
@@ -221,22 +221,17 @@ export function EmployeeLeaveSheet({ emp, year, initialTypeId, onClose, canEditH
           <p className="text-center text-sm text-gray-500 py-6">ما في أيام مسجلة على هالرصيد بسنة {year}</p>
         ) : (
           <div className="rounded-xl border border-gray-700 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-800 text-gray-400 text-xs">
-                <tr><th className="p-2 w-10">م</th><th className="p-2">التاريخ</th><th className="p-2">اليوم</th><th className="p-2">النوع</th><th className="p-2">الطلب</th></tr>
-              </thead>
-              <tbody>
-                {b.days.map((d, i) => (
-                  <tr key={d.date + i} className="border-t border-gray-700/60 text-center">
-                    <td className="p-2 text-gray-500">{i + 1}</td>
-                    <td className="p-2 font-mono" dir="ltr">{dmy(d.date)}</td>
-                    <td className="p-2">{d.weekday}</td>
-                    <td className="p-2 text-xs text-gray-400">{d.type}</td>
-                    <td className="p-2 text-xs font-mono text-blue-400">{d.request_number}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table headers={['م', 'التاريخ', 'اليوم', 'النوع', 'الطلب']}>
+              {b.days.map((d, i) => (
+                <Tr key={d.date + i}>
+                  <Td className="text-gray-500">{i + 1}</Td>
+                  <Td className="font-mono"><bdi dir="ltr">{dmy(d.date)}</bdi></Td>
+                  <Td>{d.weekday}</Td>
+                  <Td className="text-xs text-gray-400">{d.type}</Td>
+                  <Td className="text-xs font-mono text-blue-400">{d.request_number}</Td>
+                </Tr>
+              ))}
+            </Table>
           </div>
         )}
         <p className="text-[11px] text-gray-500">الأيام المحسوبة أيام عمل بس — العطلة الأسبوعية ما بتنخصم. المصدر: طلبات الإجازة المعتمدة بالنظام.</p>

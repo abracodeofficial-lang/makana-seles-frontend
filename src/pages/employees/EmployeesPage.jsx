@@ -126,9 +126,10 @@ export default function EmployeesPage() {
         {/* Table */}
         <Card title="قائمة الموظفين">
           {isLoading ? <Loading /> : (
-            <Table headers={['الموظف','رقم الهاتف','القسم','المسمى الوظيفي','الراتب الأساسي','الحالة','إجراءات']}>
+            <Table headers={['الموظف','رقم الهاتف','القسم','المسمى الوظيفي','الراتب الأساسي','الحالة','إجراءات']}
+              card={{ line: 'رقم الهاتف', grid: ['المسمى الوظيفي', 'القسم'], openLabel: 'فتح ملف الموظف' }}>
               {employees.map(emp => (
-                <Tr key={emp.id} onClick={() => openProfile(emp.id, 'view')}>
+                <Tr key={emp.id} onClick={() => openProfile(emp.id, 'view')} contact={emp.phone}>
                   <Td>
                     <div className="flex items-center gap-2">
                       <Avatar name={shortName(emp.full_name)} size="sm" />
@@ -950,33 +951,23 @@ function PermissionsTab({ employeeId }) {
           <Btn size="sm" onClick={handleSaveOverrides} loading={savingPages}>حفظ الاستثناءات</Btn>
         </div>
         {isLoading ? <Loading /> : (
-          <div className="overflow-x-auto border border-gray-700 rounded-xl">
-            <table className="w-full border-collapse min-w-max">
-              <thead>
-                <tr className="bg-gray-800/80">
-                  <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-400 whitespace-nowrap">الصفحة</th>
+          <div className="border border-gray-700 rounded-xl overflow-hidden">
+            <Table headers={['الصفحة', ...PERM_ACTIONS.map(a => a.label)]} card={{ grid: PERM_ACTIONS.map(a => a.label), actions: [] }}>
+              {pages.map(p => (
+                <Tr key={p.page_key}>
+                  <Td className="text-xs font-semibold text-gray-200 whitespace-nowrap">{p.page_name}</Td>
                   {PERM_ACTIONS.map(a => (
-                    <th key={a.short} className="px-3 py-2.5 text-center text-xs font-semibold text-gray-400 whitespace-nowrap">{a.label}</th>
+                    <Td key={a.short}>
+                      <TriCell
+                        value={p.override[a.short]}
+                        groupValue={p.group[a.short]}
+                        onChange={(v) => setOverride(p.page_key, a.short, v)}
+                      />
+                    </Td>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {pages.map(p => (
-                  <tr key={p.page_key} className="border-t border-gray-800">
-                    <td className="px-3 py-2 text-xs font-semibold text-gray-200 whitespace-nowrap">{p.page_name}</td>
-                    {PERM_ACTIONS.map(a => (
-                      <td key={a.short} className="px-3 py-2">
-                        <TriCell
-                          value={p.override[a.short]}
-                          groupValue={p.group[a.short]}
-                          onChange={(v) => setOverride(p.page_key, a.short, v)}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </Tr>
+              ))}
+            </Table>
           </div>
         )}
         <p className="text-xs text-gray-600 mt-2">رمادي = يتبع المجموعة · أخضر = مسموح دائماً · أحمر = ممنوع دائماً — اضغط للتبديل</p>

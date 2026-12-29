@@ -93,7 +93,8 @@ export default function AuditLogPage() {
               <p className="text-sm">ما في عمليات مطابقة</p>
             </div>
           ) : (
-            <Table headers={['الوقت', 'الموظف', 'الإجراء', 'القسم', 'السجل', 'الرابط', 'التفاصيل']}>
+            <Table headers={['الوقت', 'الموظف', 'الإجراء', 'القسم', 'السجل', 'الرابط', 'التفاصيل']}
+              card={{ title: 'السجل', badges: ['الإجراء'], grid: ['الموظف', 'الوقت'], wide: ['التفاصيل'] }}>
               {rows.map(l => (
                 <Tr key={l.id}>
                   <Td className="text-xs whitespace-nowrap">{formatDateTime(l.created_at)}</Td>

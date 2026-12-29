@@ -301,7 +301,8 @@ function SalesReports() {
             {statusDist.length === 0 ? (
               <EmptyState msg="لا توجد بيانات" />
             ) : (
-              <Table headers={['الحالة', 'العدد', 'النسبة', '']}>
+              <Table headers={['الحالة', 'العدد', 'النسبة', '']}
+              card={{ title: 'الحالة', badges: [], grid: ['العدد', 'النسبة', 3] }}>
                 {statusDist.map((s, i) => (
                   <Tr key={i}>
                     <Td className="font-semibold text-gray-200">{s.status}</Td>
@@ -585,7 +586,8 @@ function HRReports() {
             {leaves.length === 0 ? (
               <EmptyState msg="لا توجد طلبات إجازة للفترة المحددة" />
             ) : (
-              <Table headers={['الموظف', 'القسم', 'نوع الإجازة', 'الأيام', 'من', 'إلى', 'الحالة']}>
+              <Table headers={['الموظف', 'القسم', 'نوع الإجازة', 'الأيام', 'من', 'إلى', 'الحالة']}
+              card={{ grid: ['نوع الإجازة', 'من', 'الأيام'] }}>
                 {leaves.slice(0, 50).map((l, i) => (
                   <Tr key={i}>
                     <Td>

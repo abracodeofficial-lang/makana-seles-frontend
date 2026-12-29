@@ -308,7 +308,8 @@ export default function AttendancePage() {
           {isLoading ? <Loading /> : records.length === 0 ? (
             <p className="text-center text-gray-500 py-10 text-sm">لا توجد سجلات لهذه الفترة</p>
           ) : (
-            <Table headers={['الموظف', 'التاريخ', 'القسم', 'وقت الدخول', 'وقت الخروج', 'ساعات العمل', 'التأخير', 'الحالة', 'التحديث اليومي', 'تعديل']}>
+            <Table headers={['الموظف', 'التاريخ', 'القسم', 'وقت الدخول', 'وقت الخروج', 'ساعات العمل', 'التأخير', 'الحالة', 'التحديث اليومي', 'تعديل']}
+              card={{ grid: ['التاريخ', 'وقت الدخول', 'وقت الخروج'] }}>
               {records.map(rec => {
                 const delay = formatDelay(rec.late_minutes);
                 return (

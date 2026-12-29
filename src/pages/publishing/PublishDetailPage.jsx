@@ -181,7 +181,8 @@ export default function PublishDetailPage() {
 
         <Card title="سجل العمليات">
           {logs.length === 0 ? <p className="text-sm text-gray-500 text-center py-8">ما في عمليات لسا</p> : (
-            <Table headers={['الوقت', 'المنصة', 'العملية', 'الحالة', 'الموظف', 'التفاصيل']}>
+            <Table headers={['الوقت', 'المنصة', 'العملية', 'الحالة', 'الموظف', 'التفاصيل']}
+              card={{ title: 'العملية', grid: ['المنصة', 'الموظف', 'الوقت'], wide: ['التفاصيل'] }}>
               {logs.map(l => (
                 <Tr key={l.id}>
                   <Td className="text-xs whitespace-nowrap">{formatDateTime(l.created_at)}</Td>

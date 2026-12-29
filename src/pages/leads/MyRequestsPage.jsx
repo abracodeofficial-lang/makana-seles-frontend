@@ -269,9 +269,10 @@ function VisitsTable({ rows, empty, onOpen, onStatus, busy }) {
   if (!rows.length) return <p className="text-sm text-gray-500 py-4 text-center">{empty}</p>;
   return (
     <>
-      <Table headers={['الرقم', 'اسم العميل', 'رقم التواصل', 'العقار', 'التاريخ', 'الوقت', 'الموظف المسؤول', 'المتابعة', 'الحالة']}>
+      <Table headers={['الرقم', 'اسم العميل', 'رقم التواصل', 'العقار', 'التاريخ', 'الوقت', 'الموظف المسؤول', 'المتابعة', 'الحالة']}
+              card={{ title: 'اسم العميل', line: 'رقم التواصل', badges: ['المتابعة'], grid: ['التاريخ', 'الوقت', 'العقار'], openLabel: 'فتح صفحة المهتم', flush: true }}>
         {rows.slice(0, limit).map(v => (
-          <Tr key={v.id} onClick={() => onOpen(v)}>
+          <Tr key={v.id} onClick={() => onOpen(v)} contact={v.lead?.phone}>
             <Td><span className="font-mono text-xs text-blue-400">{v.visit_code}</span></Td>
             <Td className="font-semibold text-gray-100">{v.lead?.name || 'بدون اسم'}</Td>
             <Td>{v.lead?.phone ? <PhoneText value={v.lead.phone} /> : '—'}</Td>
@@ -324,11 +325,12 @@ function ClientsTable({ rows, onOpen }) {
   const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'درجة الاهتمام', 'حالة الطلب'];
   return (
     <>
-      <Table headers={headers}>
+      <Table headers={headers}
+              card={{ title: 'اسم المهتم', line: 'رقم التواصل', badges: ['حالة الطلب', 'صفة المتقدم'], grid: ['الأوبريشن', 'كود العقار'], openLabel: 'فتح صفحة المهتم', flush: true }}>
         {rows.slice(0, limit).map(r => {
           const l = r.lead || {};
           return (
-            <Tr key={r.id} onClick={() => onOpen(r)}>
+            <Tr key={r.id} onClick={() => onOpen(r)} contact={l.phone}>
               <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
               <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
               <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>

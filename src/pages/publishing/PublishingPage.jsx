@@ -82,7 +82,8 @@ export default function PublishingPage() {
               <p className="text-sm">ما في عقارات هون</p>
             </div>
           ) : (
-            <Table headers={['', 'العقار', 'التصنيف', 'المدخل', 'تاريخ الإرسال', ...platforms.map(p => p.label)]}>
+            <Table headers={['', 'العقار', 'التصنيف', 'المدخل', 'تاريخ الإرسال', ...platforms.map(p => p.label)]}
+              card={{ media: 0, title: 'العقار', badges: ['التصنيف'], grid: ['المدخل', 'تاريخ الإرسال'], openLabel: 'فتح صفحة النشر' }}>
               {rows.map(r => (
                 <Tr key={r.id} onClick={() => navigate(`/publishing/${r.id}`)}>
                   <Td>

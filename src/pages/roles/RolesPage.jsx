@@ -209,37 +209,27 @@ function GroupModal({ id, onClose, onSaved }) {
                 <button type="button" onClick={() => setAll(false)} className="text-xs text-gray-500 hover:text-gray-300">إلغاء الكل</button>
               </div>
             </div>
-            <div className="overflow-x-auto border border-gray-700 rounded-xl">
-              <table className="w-full border-collapse min-w-max">
-                <thead>
-                  <tr className="bg-gray-800/80">
-                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-400 whitespace-nowrap">الصفحة</th>
+            <div className="border border-gray-700 rounded-xl overflow-hidden">
+              <Table headers={['الصفحة', ...ACTIONS.map(a => a.label)]} card={{ grid: ACTIONS.map(a => a.label), actions: [] }}>
+                {pages.map(p => (
+                  <Tr key={p.page_key}>
+                    <Td className="text-xs font-semibold text-gray-200 whitespace-nowrap">{PAGE_LABELS[p.page_key] || p.page_name || p.page_key}</Td>
                     {ACTIONS.map(a => (
-                      <th key={a.key} className="px-3 py-2.5 text-center text-xs font-semibold text-gray-400 whitespace-nowrap">{a.label}</th>
+                      <Td key={a.key}>
+                        {VIEW_ONLY.includes(p.page_key) && a.key !== 'can_view' ? <span className="text-gray-600">—</span> : (
+                          <input
+                            type="checkbox"
+                            checked={!!p[a.key]}
+                            onChange={() => toggle(p.page_key, a.key)}
+                            aria-label={`${PAGE_LABELS[p.page_key] || p.page_key} — ${a.label}`}
+                            className="w-5 h-5 sm:w-4 sm:h-4 accent-blue-600 cursor-pointer"
+                          />
+                        )}
+                      </Td>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {pages.map(p => (
-                    <tr key={p.page_key} className="border-t border-gray-800">
-                      <td className="px-3 py-2 text-xs font-semibold text-gray-200 whitespace-nowrap">{PAGE_LABELS[p.page_key] || p.page_name || p.page_key}</td>
-                      {ACTIONS.map(a => (
-                        <td key={a.key} className="px-3 py-2 text-center">
-                          {VIEW_ONLY.includes(p.page_key) && a.key !== 'can_view' ? <span className="text-gray-600">—</span> : (
-                            <input
-                              type="checkbox"
-                              checked={!!p[a.key]}
-                              onChange={() => toggle(p.page_key, a.key)}
-                              aria-label={`${PAGE_LABELS[p.page_key] || p.page_key} — ${a.label}`}
-                              className="w-4 h-4 accent-blue-600 cursor-pointer"
-                            />
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </Tr>
+                ))}
+              </Table>
             </div>
           </div>
         </div>

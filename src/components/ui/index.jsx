@@ -1,5 +1,5 @@
-import { Children, cloneElement, isValidElement, useState, useRef, useLayoutEffect } from 'react';
-import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3, SlidersHorizontal, Check } from 'lucide-react';
+import { Children, cloneElement, Fragment, isValidElement, useState, useRef, useLayoutEffect, useSyncExternalStore } from 'react';
+import { Loader2, AlertCircle, X, ChevronDown, Eye, EyeOff, BarChart3, SlidersHorizontal, Check, Phone, MessageCircle } from 'lucide-react';
 import { DateField } from './DateField';
 export { DateField };
 
@@ -322,13 +322,26 @@ export function Modal({ open, onClose, title, children, footer, width = 'max-w-l
   );
 }
 
-// على الموبايل كل صف بيتحوّل لكرت (CSS بـ index.css: .rtable)، وكل خلية بتعرض اسم عمودها جنبها.
-// Table بيمرر العناوين للصفوف، والصف بيعطي كل خلية عنوانها حسب ترتيبها.
-export function Table({ headers, children }) {
-  const rows = Children.map(children, row => isValidElement(row) ? cloneElement(row, { headers }) : row);
+// اللابتوب جدول، والجوال بطاقات زي بطاقة المهتم: المهم ظاهر دايماً، والباقي بينفتح بالضغط.
+// ترتيب البطاقة بينحسب لحاله من العناوين، و`card` بيحدده لما بدنا إشي معيّن:
+// { title, line, media, badges, grid, wide, foot, actions, openLabel, flush } — كل قيمة عنوان عمود أو رقمه.
+const phoneQuery = '(max-width: 639px)';
+const subscribePhone = (cb) => {
+  const m = window.matchMedia(phoneQuery);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+const useIsPhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia(phoneQuery).matches);
+
+const flatCells = (children) => Children.toArray(children).flatMap(c => (isValidElement(c) && c.type === Fragment ? flatCells(c.props.children) : [c]));
+
+export function Table({ headers, children, card = {} }) {
+  const phone = useIsPhone();
+  const rows = Children.map(children, row => isValidElement(row) ? cloneElement(row, { headers, card: phone ? card : null }) : row);
+  if (phone) return <div className={`space-y-2.5 ${card.flush ? '' : 'p-2.5'}`}>{rows}</div>;
   return (
     <div className="overflow-x-auto -mx-0">
-      <table className="rtable w-full border-collapse min-w-max">
+      <table className="w-full border-collapse min-w-max">
         <thead>
           <tr className="bg-gray-800/80">
             {headers.map((h, i) => (
@@ -344,26 +357,125 @@ export function Table({ headers, children }) {
   );
 }
 
-export function Tr({ children, onClick, headers }) {
-  const cells = headers
-    ? Children.toArray(children).map((cell, i) => isValidElement(cell) ? cloneElement(cell, { label: headers[i] }) : cell)
-    : children;
+// contact: رقم التواصل — بيضيف زر اتصال وواتساب على بطاقة الجوال
+export function Tr({ children, onClick, headers, card, contact }) {
+  if (card) return <RowCard cells={flatCells(children)} headers={headers} card={card} onClick={onClick} contact={contact} />;
   return (
     <tr
       onClick={onClick}
       className={`border-b border-gray-800 hover:bg-gray-800/50 transition-colors ${onClick ? 'cursor-pointer' : ''}`}
     >
-      {cells}
+      {children}
     </tr>
   );
 }
 
-export function Td({ children, className = '', label }) {
-  return (
-    <td data-label={label || undefined} className={`px-3 sm:px-4 py-3 text-sm text-gray-300 ${className}`}>
-      {children}
-    </td>
+const ACTION_HEADERS = ['إجراءات', 'تعديل', ''];
+const ORDER_HEADERS  = ['#', 'م', ''];
+const INTERACTIVE    = 'button,a,input,select,textarea,label';
+// مقاسات خلية الجدول ما بتلزم بالبطاقة — بنخلي الألوان والخط بس
+const cellTone = (c) => (c?.props?.className || '').split(/\s+/)
+  .filter(x => !/^(max-w-|min-w-|w-|truncate$|text-(center|xs|sm)$|whitespace-|space-y-)/.test(x)).join(' ');
+const waLink = (n) => {
+  const d = String(n).replace(/\D/g, '');
+  return `https://wa.me/${d.startsWith('966') ? d : d.startsWith('0') ? `966${d.slice(1)}` : `966${d}`}`;
+};
+
+function layoutOf(headers, card) {
+  const at   = (k) => (typeof k === 'number' ? k : headers.indexOf(k));
+  const list = (v) => [v ?? []].flat().map(at).filter(i => i >= 0);
+  const all  = headers.map((_, i) => i);
+  const title = card.title != null ? at(card.title) : all.find(i => !ORDER_HEADERS.includes(headers[i]));
+  const media = card.media != null ? at(card.media) : headers.indexOf('#');
+  const line  = card.line != null ? at(card.line) : -1;
+  const badges = card.badges ? list(card.badges) : list('الحالة').filter(i => i !== title);
+  const wide = list(card.wide);
+  const foot = list(card.foot);
+  const taken = new Set([title, media, line, ...badges, ...wide, ...foot, headers.indexOf('م'), ...list(card.grid)]);
+  const actions = card.actions ? list(card.actions) : all.filter(i => ACTION_HEADERS.includes(headers[i]) && !taken.has(i));
+  actions.forEach(i => taken.add(i));
+  const left = all.filter(i => !taken.has(i));
+  // جدول بأعمدة قليلة: كل إشي بيبين مرة وحدة، بلا فتح وإغلاق
+  const small = !card.grid && !wide.length && left.length <= 3;
+  const grid  = card.grid ? list(card.grid) : small ? left : left.slice(0, 2);
+  return { title, media, line, badges, wide, foot, actions, grid, rest: left.filter(i => !grid.includes(i)) };
+}
+
+function RowCard({ cells, headers, card, onClick, contact }) {
+  const [open, setOpen] = useState(false);
+  const { title, media, line, badges, wide, foot, actions, grid, rest } = layoutOf(headers, card);
+  const show = (i) => cells[i]?.props?.children;
+  const collapsible = rest.length > 0 || wide.length > 0 || !!contact;
+  const press = collapsible ? () => setOpen(o => !o) : onClick;
+  const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
+  const buttons = actions.length > 0 && (
+    <div className="flex items-center gap-1 shrink-0">{actions.map(i => <Fragment key={i}>{show(i)}</Fragment>)}</div>
   );
+  const footer = foot.filter(i => !cells[i]?.props?.blank);
+  return (
+    <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
+      <div className={`p-3 ${press ? 'cursor-pointer active:bg-gray-800/60' : ''}`}
+        onClick={press && (e => { if (!e.target.closest(INTERACTIVE)) press(); })}>
+        <div className="flex items-center gap-2">
+          {media >= 0 && <div className="shrink-0">{show(media)}</div>}
+          <div className="flex-1 min-w-0 break-words text-base font-bold text-gray-100 [&_p:first-child]:text-base [&_p:first-child]:font-bold [&_span]:text-inherit">{show(title)}</div>
+          {!collapsible && buttons}
+          {collapsible && (
+            <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? 'إغلاق التفاصيل' : 'فتح التفاصيل'} className="shrink-0 p-3 -m-3 text-gray-500">
+              <ChevronDown size={18} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+        </div>
+        {(line >= 0 || badges.length > 0) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
+            {line >= 0 && <div className="min-w-0">{show(line)}</div>}
+            <div className={`flex flex-wrap items-center gap-1.5 ${line >= 0 ? 'ms-auto' : ''}`}>{badges.map(i => <Fragment key={i}>{show(i)}</Fragment>)}</div>
+          </div>
+        )}
+        {grid.length > 0 && (
+          <dl className={`mt-2 grid gap-3 text-xs ${grid.length === 1 ? 'grid-cols-1' : grid.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            {grid.map(i => (
+              <div key={i} className="min-w-0">
+                {headers[i] && <dt className="text-gray-500">{headers[i]}</dt>}
+                <dd className={`mt-0.5 break-words text-gray-200 ${cellTone(cells[i])}`}>{show(i)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      {footer.length > 0 && <div className="flex flex-wrap gap-2 border-t border-gray-700 p-3">{footer.map(i => <Fragment key={i}>{show(i)}</Fragment>)}</div>}
+      {collapsible && open && (
+        <div className="border-t border-gray-700 px-3 pb-3">
+          <dl className="divide-y divide-gray-800">
+            {rest.map(i => (
+              <div key={i} className="flex items-center justify-between gap-3 py-2">
+                <dt className="text-xs text-gray-500 shrink-0">{headers[i]}</dt>
+                <dd className={`text-sm text-gray-200 text-left min-w-0 break-words ${cellTone(cells[i])}`}>{show(i)}</dd>
+              </div>
+            ))}
+            {wide.map(i => (
+              <div key={i} className="py-2">
+                <dt className="text-xs text-gray-500">{headers[i]}</dt>
+                <dd className={`mt-1 text-sm text-gray-200 min-w-0 break-words ${cellTone(cells[i])}`}>{show(i)}</dd>
+              </div>
+            ))}
+          </dl>
+          {onClick && <Btn onClick={onClick} className="w-full h-11 justify-center mt-2">{card.openLabel || 'فتح التفاصيل'}</Btn>}
+          {contact && (
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <a href={`tel:${contact}`} className={action}><Phone size={15} /> اتصال</a>
+              <a href={waLink(contact)} target="_blank" rel="noopener noreferrer" className={action}><MessageCircle size={15} /> واتساب</a>
+            </div>
+          )}
+          {buttons && <div className="mt-2 flex justify-end">{buttons}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Td({ children, className = '' }) {
+  return <td className={`px-3 sm:px-4 py-3 text-sm text-gray-300 ${className}`}>{children}</td>;
 }
 
 export function Loading() {

@@ -413,7 +413,8 @@ function TabInterestLevels() {
       <SectionHeader label="درجات الاهتمام" onAdd={() => setForm({})} addLabel="إضافة درجة" />
       <p className="text-xs text-gray-500 mb-3">بتظهر بهاد الترتيب بصفحة المهتمين وبلوحتي. تغيير الاسم بيتغيّر عند كل المهتمين اللي عليهم الدرجة.</p>
       {isLoading ? <Loading /> : levels.length === 0 ? <EmptyState msg="لا توجد درجات اهتمام" /> : (
-        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'الحالة', 'إجراءات']}>
+        <Table headers={['الترتيب', 'الدرجة', 'عدد المهتمين', 'الحالة', 'إجراءات']}
+              card={{ title: 'الدرجة', foot: ['الترتيب', 'إجراءات'] }}>
           {levels.map((item, i) => (
             <Tr key={item.id}>
               <Td>
@@ -1154,7 +1155,8 @@ function TabFollowupAutomation() {
         {p.employees.length === 0 ? (
           <p className="text-xs text-gray-500">ما في موظف عنده متابعات مستحقة اليوم.</p>
         ) : (
-          <Table headers={['الموظف', 'مستحقة اليوم', 'متأخرة', 'نص الإشعار']}>
+          <Table headers={['الموظف', 'مستحقة اليوم', 'متأخرة', 'نص الإشعار']}
+              card={{ grid: ['مستحقة اليوم', 'متأخرة'], wide: ['نص الإشعار'] }}>
             {p.employees.map(e => (
               <Tr key={e.employee_id}>
                 <Td label="الموظف" className="font-semibold">{e.name}</Td>

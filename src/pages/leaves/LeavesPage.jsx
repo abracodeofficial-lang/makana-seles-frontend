@@ -121,7 +121,8 @@ export default function LeavesPage() {
         <Card title="طلبات الإجازات">
           {/* عمود الإجراء جنب الموظف — بآخر الجدول كان بيختفي على الشاشات الصغيرة */}
           {isLoading ? <Loading /> : (
-            <Table headers={['رقم الطلب','الموظف','إجراء','نوع الإجازة','من','إلى','الأيام','السبب','حالة المدير','حالة HR','الحالة النهائية','المحادثة']}>
+            <Table headers={['رقم الطلب','الموظف','إجراء','نوع الإجازة','من','إلى','الأيام','السبب','حالة المدير','حالة HR','الحالة النهائية','المحادثة']}
+              card={{ title: 'الموظف', badges: ['الحالة النهائية'], grid: ['نوع الإجازة', 'من', 'الأيام'], foot: ['إجراء'], wide: ['السبب', 'المحادثة'] }}>
               {data?.data?.data?.map(req => (
                 <Tr key={req.id}>
                   <Td><span className="font-mono text-xs text-blue-400">{req.request_number}</span></Td>
@@ -134,7 +135,7 @@ export default function LeavesPage() {
                       </div>
                     </div>
                   </Td>
-                  <Td>
+                  <Td blank={!(canApprove && req.final_status === 'قيد المراجعة') && !(req.employee_id === employee?.id && (req.manager_status === 'إرجاع' || req.hr_status === 'إرجاع'))}>
                     {canApprove && req.final_status === 'قيد المراجعة' && (() => {
                       const role = req.manager_status !== 'موافق' ? 'manager' : 'hr';
                       return (
