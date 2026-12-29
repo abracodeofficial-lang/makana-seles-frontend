@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import toast from 'react-hot-toast';
 import { leadRequestsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
-import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
+import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, DateField } from '../../components/ui';
 import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
 import { useInterestLevels } from '../../lib/useInterestLevels';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
@@ -363,11 +363,49 @@ function ClientsTable({ rows, onOpen }) {
   );
 }
 
+// فترة الشاشة: من كذا لليوم. العملاء حسب تاريخ الإضافة والزيارات حسب موعدها
+const isoDay = (d) => new Date(d).toLocaleDateString('en-CA');
+const back = (days, months = 0) => { const d = new Date(); if (months) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() - months); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } d.setDate(d.getDate() - days); return isoDay(d); };
+const PERIODS = [
+  { key: 'all', label: 'الكل' },
+  { key: 'week', label: 'أسبوع', from: () => back(6) },
+  { key: 'month', label: 'شهر', from: () => back(0, 1) },
+  { key: 'm3', label: '3 شهور', from: () => back(0, 3) },
+  { key: 'm6', label: '6 شهور', from: () => back(0, 6) },
+  { key: 'year', label: 'سنة', from: () => back(0, 12) },
+  { key: 'custom', label: 'فترة محددة' },
+];
+
+function PeriodPicker({ period, onPeriod, custom, onCustom }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex max-w-full overflow-x-auto rounded-xl border border-gray-700 bg-gray-800 p-1" role="group" aria-label="الفترة">
+        {PERIODS.map(p => (
+          <button key={p.key} type="button" onClick={() => onPeriod(p.key)} aria-pressed={period === p.key}
+            className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${period === p.key ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {period === 'custom' && (
+        <div className="flex items-center gap-1.5">
+          <div className="w-36"><DateField compact value={custom[0]} max={custom[1]} onChange={e => onCustom([e.target.value, custom[1]])} required /></div>
+          <span className="text-gray-500 text-xs">←</span>
+          <div className="w-36"><DateField compact value={custom[1]} min={custom[0]} onChange={e => onCustom([custom[0], e.target.value])} required /></div>
+        </div>
+      )}
+      {period !== 'all' && <span className="text-xs text-gray-500">حسب تاريخ إضافة العميل. متابعة اليوم بتضل كاملة.</span>}
+    </div>
+  );
+}
+
 export default function MyRequestsPage() {
   const qc = useQueryClient();
   const [pickedRole, setRole]     = useState(''); // فاضي = السيرفر بيحدد حسب شغل الموظف
   const [kpi, setKpi]             = useState('');
   const [filters, setFilters]     = useState({});
+  const [period, setPeriod]       = useState('all');
+  const [custom, setCustom]       = useState(() => [back(0, 1), back(0)]);
   const [sections, setSection]    = useSections();
   const [visitState, setVisitState] = useState(''); // فاضي = اليوم والقادمة
   const clientsRef = useRef(null);
@@ -397,7 +435,9 @@ export default function MyRequestsPage() {
     queryFn:  () => leadRequestsApi.visits({ role, employee_id: employeeId || undefined }).then(r => r.data.data),
     enabled:  !!data,
   });
-  const visits = visitsData || [];
+  const [from, to] = period === 'custom' ? custom : [PERIODS.find(p => p.key === period).from?.(), null];
+  const inPeriod = (day) => (!from || day >= from) && (!to || day <= to);
+  const visits = (visitsData || []).filter(v => inPeriod(v.visit_date));
   const visitRows = visits.filter(v => (visitState ? v.state === visitState : ['اليوم', 'قادمة'].includes(v.state)) && matches(v, search));
   const lateVisits = visits.filter(v => v.state === 'متأخرة').length;
   const pickVisit = (label) => {
@@ -407,7 +447,8 @@ export default function MyRequestsPage() {
     setSection('visits', true);
     setTimeout(() => visitsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
-  const clients = clientsData || [];
+  const allClients = clientsData || [];
+  const clients = allClients.filter(r => period === 'all' || (r.lead?.created_at && inPeriod(isoDay(r.lead.created_at))));
   const { byKey: levelByKey } = useInterestLevels();
   const { data: targets = {} } = useQuery({ queryKey: ['board-targets'], queryFn: () => lookupApi.boardTargets().then(r => r.data.data), staleTime: 60_000 });
   const KPIS = kpisFor(levelByKey, targets, role);
@@ -432,6 +473,10 @@ export default function MyRequestsPage() {
   };
   const allItems = data?.data || [];
   const items   = search ? allItems.filter(it => matches(it, search)) : allItems;
+  // الرحلة بتتبع الفترة، ومتابعة اليوم لأ (شغل مستحق ما لازم يختفي)
+  const shown = new Set(clients.map(r => r.id));
+  const hidden = new Set(allClients.filter(r => !shown.has(r.id)).map(r => r.id));
+  const journey = items.filter(it => !hidden.has(it.id));
   const manager = data?.manager;
   const limited = !!data?.limited; // أخصائي: طلباته هو بس
   const readonly = role === 'specialist' && !!data?.readonly; // أوبريشن بيتفرّج على عملائه اللي عند الأخصائي
@@ -498,6 +543,8 @@ export default function MyRequestsPage() {
       <div className="p-4 sm:p-6 space-y-5">
         {isLoading ? <Loading /> : (
           <>
+            <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
+
             <div data-tour="stats">
               <BreakdownPanel title="داش بورد" storageKey="my-dashboard-open" defaultOpen
                 active={[
@@ -573,7 +620,7 @@ export default function MyRequestsPage() {
               {(role === 'operation' ? [...SPECIALIST_STAGES, HANDED] : SPECIALIST_STAGES).map(col => (
                 <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} onHandover={setHandover}
                   accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === HANDED ? 'text-purple-300' : undefined}
-                  items={items.filter(it => columnOf(it, role) === col)}
+                  items={journey.filter(it => columnOf(it, role) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
               ))}
             </div>
@@ -585,7 +632,7 @@ export default function MyRequestsPage() {
                 {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب العملاء — حدّث الصفحة</p>
                   : !clientsData ? <Loading /> : (
                     <div className="space-y-3">
-                      <ClientFilters limited={limited} rows={clients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
+                      <ClientFilters limited={limited} rows={allClients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
                       {(activeKpi || filters.follow) && (
                         <div className="flex flex-wrap gap-2">
                           {[activeKpi && [activeKpi.label, () => setKpi('')], filters.follow && [`المتابعة: ${filters.follow}`, () => setFilter('follow', '')]].filter(Boolean).map(([label, clear]) => (
@@ -594,7 +641,7 @@ export default function MyRequestsPage() {
                           ))}
                         </div>
                       )}
-                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
+                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters, from, to])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
                     </div>
                   )}
               </SectionTab>
