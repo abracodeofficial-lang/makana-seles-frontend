@@ -91,6 +91,18 @@ const meterOf   = (p) => (Number(p.price_per_meter) > 0 ? `${Number(p.price_per_
 const areaOf    = (p) => { const a = formatArea(p); return a && a !== '0' && a !== '—' ? `${a} م²` : null; };
 const Dash      = () => <span className="text-gray-600 text-xs">—</span>;
 
+// صورة العقار بالقائمة — وإذا ما في صورة بيظهر مكانها أيقونة
+function Thumb({ p, className }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={`relative shrink-0 overflow-hidden rounded-lg border border-gray-700 bg-gray-800 flex items-center justify-center text-gray-500 ${className}`}>
+      {p.thumbnail && !broken
+        ? <img src={p.thumbnail} alt="" loading="lazy" onError={() => setBroken(true)} className="absolute inset-0 w-full h-full object-cover" />
+        : <Building2 size={22} />}
+    </span>
+  );
+}
+
 // كرت العقار على الجوال: المهم ظاهر دايماً، والباقي لما ينفتح (نفس كرت المهتم)
 function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sending, onOpen, onEdit, onStatus, onSend, onReview }) {
   const [open, setOpen] = useState(false);
@@ -105,26 +117,20 @@ function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sen
   return (
     <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full p-3 text-start active:bg-gray-800/60">
-        <span className="flex items-center gap-2">
-          <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{p.name || 'بدون اسم'}</span>
-          <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
-          <bdi dir="ltr" className="font-semibold">{p.property_code}</bdi>
-          <span className="ms-auto flex flex-wrap items-center gap-1.5">
-            {p.is_opportunity && <OpportunityBadge />}
-            {p.status && <Badge label={p.status} color={STATUS_COLOR[p.status]} />}
-            {p.property_type?.name && <Badge label={p.property_type.name} color="blue" />}
-          </span>
-        </span>
-        <span className="mt-2 grid grid-cols-2 gap-3 text-xs">
-          <span className="min-w-0">
-            <span className="block text-gray-500">الموقع</span>
-            <span className="block truncate text-gray-200">{placeOf(p) || '—'}</span>
-          </span>
-          <span className="min-w-0">
-            <span className="block text-gray-500">السعر</span>
-            <span className="block truncate font-semibold text-blue-400">{priceOf(p) || '—'}</span>
+        <span className="flex items-stretch gap-3">
+          <Thumb p={p} className="w-24 min-h-24 self-stretch" />
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2">
+              <span className="flex-1 min-w-0 truncate text-base font-bold text-gray-100">{p.name || 'بدون اسم'}</span>
+              <ChevronDown size={18} className={`shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </span>
+            <span className="mt-0.5 block text-lg font-black text-blue-400 tabular-nums">{priceOf(p) || <span className="text-sm font-semibold text-gray-500">السعر غير محدد</span>}</span>
+            <span className="block truncate text-xs text-gray-400">{[placeOf(p), areaOf(p)].filter(Boolean).join(' • ') || '—'}</span>
+            <span className="mt-2 flex flex-wrap items-center gap-1.5">
+              <bdi dir="ltr" className="rounded-md bg-gray-800 border border-gray-700 px-1.5 py-0.5 text-xs font-bold text-gray-100">{p.property_code}</bdi>
+              {p.status && <Badge label={p.status} color={STATUS_COLOR[p.status]} />}
+              {p.is_opportunity && <OpportunityBadge />}
+            </span>
           </span>
         </span>
       </button>
@@ -133,6 +139,8 @@ function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sen
         <div className="border-t border-gray-700 px-3 pb-3">
           <dl className="divide-y divide-gray-800">
             {row('حالة العقار', <InlineSelect label="حالة العقار" value={p.status} options={PROPERTY_STATUSES} colors={STATUS_COLOR} disabled={!canStatus} onChange={onStatus} />)}
+            {row('نوع العقار', p.property_type?.name)}
+            {row('الموقع', placeOf(p))}
             {row('المساحة', areaOf(p))}
             {row('سعر المتر', meterOf(p))}
             {row('الاستخدام', p.usage_type?.name)}
@@ -416,24 +424,29 @@ export default function PropertiesPage() {
             ))}
           </div>
           {rows.length > 0 && <div className="hidden sm:block">
-            <Table headers={['الكود', 'العقار', 'الموقع', 'السعر والمساحة', 'الحالة', 'النشر والمحتوى', ...(seesOwners ? ['المالك'] : []), '']}>
+            <Table headers={['العقار', 'الموقع', 'السعر والمساحة', 'الحالة', 'النشر والمحتوى', ...(seesOwners ? ['المالك'] : []), '']}>
               {rows.map(p => (
                 <Tr key={p.id} onClick={e => openFromRow(e, p.id)}>
-                  <Td className="text-xs font-semibold whitespace-nowrap">
-                    <bdi dir="ltr" className="block text-right">{p.property_code}</bdi>
-                    {p.is_opportunity && <span className="mt-1 block"><OpportunityBadge /></span>}
-                    {p.is_verified && <span className="mt-1 block"><Badge label="محقق" color="green" /></span>}
-                  </Td>
                   <Td>
-                    <span className="block whitespace-nowrap font-semibold text-gray-100">{p.name}</span>
-                    <span className="block text-xs text-gray-500">{[p.property_type?.name, p.usage_type?.name].filter(Boolean).join(' · ') || '—'}</span>
+                    <span className="flex items-center gap-3">
+                      <Thumb p={p} className="w-20 h-16" />
+                      <span className="min-w-0">
+                        <span className="block max-w-[190px] truncate font-bold text-gray-100" title={p.name || undefined}>{p.name}</span>
+                        <span className="mt-1 flex items-center gap-1.5">
+                          <bdi dir="ltr" className="rounded-md bg-gray-900 border border-gray-700 px-1.5 py-0.5 text-xs font-bold text-gray-100">{p.property_code}</bdi>
+                          {p.is_opportunity && <OpportunityBadge />}
+                          {p.is_verified && <Badge label="محقق" color="green" />}
+                        </span>
+                        <span className="mt-1 block text-xs text-gray-500">{[p.property_type?.name, p.usage_type?.name].filter(Boolean).join(' · ') || '—'}</span>
+                      </span>
+                    </span>
                   </Td>
                   <Td className="text-xs whitespace-nowrap">
                     {p.neighborhood?.name || p.city?.name || <Dash />}
                     {p.neighborhood?.name && p.city?.name && <span className="block text-gray-500">{p.city.name}</span>}
                   </Td>
                   <Td className="whitespace-nowrap">
-                    <span className="font-bold text-blue-400">{priceOf(p) || <Dash />}</span>
+                    <span className="text-base font-black text-blue-400 tabular-nums">{priceOf(p) || <Dash />}</span>
                     <span className="block text-xs text-gray-500">{[areaOf(p), meterOf(p)].filter(Boolean).join(' • ')}</span>
                   </Td>
                   <Td>
