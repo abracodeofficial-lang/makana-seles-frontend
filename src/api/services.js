@@ -66,6 +66,18 @@ export const propertiesApi = {
   deleteImage:    (id, imageId) => client.delete(`/properties/${id}/images/${imageId}`),
 };
 
+// ── المالية: حجز العقار واستمارته
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+export const bookingsApi = {
+  show:      (propertyId)     => client.get(`/properties/${propertyId}/booking`),
+  save:      (propertyId, fd) => client.post(`/properties/${propertyId}/booking`, fd, multipart),
+  cancel:    (propertyId)     => client.delete(`/properties/${propertyId}/booking`),
+  idImage:   (propertyId)     => client.get(`/properties/${propertyId}/booking/id-image`, { responseType: 'blob' }),
+  customers: (q, propertyId)  => client.get('/properties/booking-customers', { params: { q, property_id: propertyId } }),
+  stamp:     ()               => client.get('/properties/booking-stamp', { responseType: 'blob' }),
+  saveStamp: (file)           => { const fd = new FormData(); fd.append('stamp', file); return client.post('/properties/booking-stamp', fd, multipart); },
+};
+
 // ── مسودات العقارات
 export const propertyDraftsApi = {
   list:   ()         => client.get('/property-drafts'),

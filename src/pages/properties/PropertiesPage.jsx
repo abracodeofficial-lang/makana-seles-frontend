@@ -21,6 +21,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { PROPERTY_STATUSES, DetailSection, LinkValue, PropertyBasicSection, PropertyDetailsSection, fmt, isEmpty, isUrl, publishDate, publishISO } from './PropertySections';
 import { UnitModels } from './UnitModels';
+import { BookingTab, BookingDetails, bookingError, saveBooking } from './BookingSection';
 import { PublishStateBadge } from '../publishing/shared';
 import { RichText, toHtml } from '../../components/ui/RichText';
 // المحرر (TipTap) تقيل — بينحمّل بس لما ينفتح فورم العقار
@@ -561,7 +562,7 @@ const USAGE_OPTIONS = [{value:'1',label:'سكني'},{value:'2',label:'تجاري
 const BUILT_FIELDS = ['rooms_count', 'bathrooms_count', 'halls_count', 'floors_count', 'building_age', 'parking', 'is_furnished', 'has_pool', 'has_garden', 'has_elevator', 'rental_status', 'annual_income'];
 const withoutBuilt = (f) => ({ ...f, ...Object.fromEntries(BUILT_FIELDS.map(k => [k, FORM_DEFAULTS[k]])) });
 
-const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing'];
+const TAB_KEYS = ['basic', 'owner', 'details', 'media', 'marketing', 'finance'];
 
 // ── فحص فورم العقار تاب تاب (نفس قواعد السيرفر) ─────────────────
 
@@ -716,6 +717,7 @@ const TAB_RULES = {
 };
 
 // أي حقل بأي تاب (لأخطاء السيرفر)
+TAB_RULES.finance = () => ({}); // الحجز إله فحصه وحفظه (BookingSection)
 const FIELD_TAB = Object.fromEntries(
   Object.entries(TAB_RULES).flatMap(([tab, rule]) => Object.keys(rule({})).map(k => [k, tab]))
 );
@@ -785,6 +787,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const [tab, setTab]               = useState('basic');
   const [loading, setLoading]       = useState(false);
   const [pendingImages, setPendingImages] = useState({}); // { cover: File, poster: File } لعقار جديد — بتنرفع بعد الحفظ
+  const [booking, setBooking] = useState(null); // قسم المالية: null = ما في شي مش محفوظ
   const [ownerSearch, setOwnerSearch] = useState('');
   const [selectedOwner, setSelectedOwner] = useState(null);
   const [form, setForm]             = useState(FORM_DEFAULTS);
@@ -802,6 +805,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       setNewOwner(null);
       // فورم إضافة تسكّر ورجع انفتح: الصور المختارة بتضل مع باقي البيانات
       if (editing || !draft || draftId) setPendingImages({});
+      setBooking(null);
       if (editing) {
         setForm({ ...editing, total_area_text: areaNumber(editing) });
         setSelectedOwner(editing.owner || null);
@@ -865,6 +869,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 
   // إغلاق: عقار جديد بيضل محفوظ مؤقتاً بالصفحة، والمسودة بترجع لآخر نسخة محفوظة
   const handleClose = () => {
+    if (booking?.dirty && !confirm('بيانات المالية ما انحفظت. تسكّر بدون حفظ؟')) return;
     if (draftId) {
       const changed = JSON.stringify(form) !== JSON.stringify({ ...draft, total_area_text: areaNumber(draft) });
       if (changed && !confirm('في تعديلات ما انحفظت بالمسودة. تسكّر بدون حفظ؟')) return;
@@ -876,6 +881,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const saveDraft = async () => {
     if (JSON.stringify(form) === JSON.stringify(FORM_DEFAULTS)) { toast.error('عبّي حقل واحد على الأقل'); return; }
     if (Object.values(pendingImages).some(Boolean) && !confirm('الصور اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
+    if (booking?.dirty && !confirm('بيانات المالية ما بتنحفظ مع المسودة. تكمّل؟')) return;
     setSavingDraft(true);
     try {
       await propertyDraftsApi.save(draftId, { ...form, owner_id: selectedOwner?.id || null });
@@ -1026,20 +1032,27 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     // فحص كل التابات، وبيوقف على أول تاب فيه غلط
     setTriedSave(true);
     if (validateTabs(TAB_KEYS)) return;
+    const badBooking = booking?.dirty && bookingError(booking);
+    if (badBooking) { setTab('finance'); toast.error(badBooking); return; }
     setLoading(true);
     try {
-      let code = '';
+      let code = '', savedId = editing?.id;
       if (editing) await propertiesApi.update(editing.id, form);
       else {
         // أرض جديدة: أي شي انكتب بحقول المباني قبل ما يتغيّر النوع ما بينحفظ
         const data = isLand(typeLabel) ? withoutBuilt(form) : form;
         const created = (await propertiesApi.create(draftId ? { ...data, draft_id: draftId } : data)).data.data;
         code = created.property_code;
+        savedId = created.id;
         for (const [kind, label] of [['verify', VERIFY_LABEL], ...IMAGE_SLOTS]) {
           if (!pendingImages[kind]) continue;
           try { await uploadSlotImage(created.id, kind, pendingImages[kind]); }
           catch (err) { toast.error(`انحفظ العقار بس ما انرفعت ${label}: ${uploadError(err)}`); }
         }
+      }
+      if (booking?.dirty) {
+        try { await saveBooking(savedId, booking); qc.invalidateQueries({ queryKey: ['property-booking', savedId] }); }
+        catch { toast.error('انحفظ العقار بس الحجز ما انحفظ. افتح تعديل العقار ← المالية وعبّيه من جديد', { duration: 7000 }); }
       }
       toast.success(editing ? 'تم التحديث' : `تم إضافة العقار — الكود ${code}`);
       qc.invalidateQueries(['properties']);
@@ -1067,6 +1080,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     { key: 'details',  label: 'التفاصيل' },
     { key: 'media',    label: 'المميزات' },
     { key: 'marketing', label: 'التسويق' },
+    { key: 'finance', label: 'المالية' },
   ];
 
   const mediaOpts = ['جديد','تم','جاري','معلق','ملغي'].map(v => ({ value: v, label: v }));
@@ -1078,6 +1092,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     details:  true,
     media:    true,
     marketing: true,
+    finance:  false,
   };
 
   // قائمة نعم/لا أو تم/لا: بتنحفظ صح/خطأ، وفاضية = ما تحدد
@@ -1468,6 +1483,9 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
           <UrlField error={errors.tiktok_url} label="رابط فيديو التيك توك" value={form.tiktok_url} onChange={e => set('tiktok_url', e.target.value)} />
         </div>
       )}
+
+      {/* Tab: المالية */}
+      {tab === 'finance' && <BookingTab propertyId={editing?.id} price={form.listed_price} value={booking} onChange={setBooking} />}
     </Modal>
   );
 }
@@ -1747,6 +1765,8 @@ function PropertyDetail({ id, onClose, nav }) {
       )}
 
       <div className="mt-3"><InfoRow label="رابط فيديو التيك توك" value={p.tiktok_url && <LinkValue url={p.tiktok_url} />} /></div>
+
+      <BookingDetails propertyId={p.id} />
 
       {/* بيانات مش موجودة بالفورم */}
       <DetailSection title="معلومات إضافية">
