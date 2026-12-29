@@ -25,7 +25,7 @@ const fmtTime = (s) => {
 const hhmm = (t) => (t ? String(t).slice(11, 16) || String(t).slice(0, 5) : '—');
 const followTone = (d, today) => (!d ? null : d === today ? 'amber' : d < today ? 'red' : 'green');
 const FOLLOW_LABEL = { amber: 'اليوم', red: 'متأخر', green: 'قادم' };
-const ROLE_LABEL = { operation: 'عنده كأوبريشن', specialist: 'عنده كأخصائي', handed: 'سلّمه لأخصائي' };
+const ROLE_LABEL = { operation: 'عنده كأوبريشن', specialist: 'عنده كأخصائي', handed: 'سلّمه لأخصائي', moved: 'اشتغل عليه وانتقل لغيره' };
 const AUDIT_ACTION = {
   created: ['أضاف', 'green'], updated: ['عدّل', 'blue'], deleted: ['حذف', 'red'], restored: ['استرجع', 'teal'],
   login: ['دخل النظام', 'gray'], logout: ['طلع من النظام', 'gray'],
@@ -61,7 +61,10 @@ function DailyBars({ days = [] }) {
   );
 }
 
-function RequestsTab({ items, today }) {
+function RequestsTab({ items: allItems, today }) {
+  // اللي انتقلت لأوبريشن تاني إلها فلتر لحالها وما بتنعد مع شغله الحالي
+  const items = useMemo(() => allItems.filter(r => r.role !== 'moved'), [allItems]);
+  const moved = useMemo(() => allItems.filter(r => r.role === 'moved'), [allItems]);
   const nav = useNavigate();
   const [f, setF] = useState('open');
   const [q, setQ] = useState('');
@@ -72,12 +75,13 @@ function RequestsTab({ items, today }) {
     none:    items.filter(r => r.request_status !== 'مغلق' && !r.follow_up_date).length,
     closed:  items.filter(r => r.request_status === 'مغلق').length,
     all:     items.length,
-  }), [items, today]);
-  const FILTERS = [['open', 'مفتوحة'], ['overdue', 'متأخرة'], ['today', 'متابعة اليوم'], ['none', 'بلا متابعة'], ['closed', 'مغلقة'], ['all', 'الكل']];
+    moved:   moved.length,
+  }), [items, moved, today]);
+  const FILTERS = [['open', 'مفتوحة'], ['overdue', 'متأخرة'], ['today', 'متابعة اليوم'], ['none', 'بلا متابعة'], ['closed', 'مغلقة'], ['all', 'الكل'], ...(moved.length ? [['moved', 'انتقلت لغيره']] : [])];
   const s = q.trim().toLowerCase();
-  const rows = items.filter(r => {
+  const rows = (f === 'moved' ? moved : items).filter(r => {
     const open = r.request_status !== 'مغلق';
-    const ok = f === 'all' || (f === 'closed' ? !open : open && (
+    const ok = f === 'all' || f === 'moved' || (f === 'closed' ? !open : open && (
       f === 'open' || (f === 'overdue' && r.follow_up_date && r.follow_up_date < today) ||
       (f === 'today' && r.follow_up_date === today) || (f === 'none' && !r.follow_up_date)));
     if (!ok) return false;
@@ -132,6 +136,7 @@ function RequestsTab({ items, today }) {
                     <span className="truncate">{r.last_note.body}</span>
                   </p>
                 )}
+                {r.role === 'moved' && r.operation && <p className="mt-1 text-[11px] text-teal-400">الأوبريشن هلق {r.operation}</p>}
                 {r.role === 'handed' && r.specialist && <p className="mt-1 text-[11px] text-teal-400">صار عند {r.specialist}</p>}
               </button>
             );

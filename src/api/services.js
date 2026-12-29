@@ -102,6 +102,7 @@ export const leadsApi = {
   assignSpecialist:      (id, data) => client.patch(`/leads/${id}/assign-specialist`, data),
   updateSpecialistStage: (id, data) => client.patch(`/leads/${id}/specialist-stage`, data),
   export:                (params)   => client.get('/leads/export', { params }),
+  phoneCheck:            (phone, except) => client.get('/leads/phone-check', { params: { phone, except } }),
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
   propertySuggest:       (q)        => client.get('/leads/property-suggest', { params: { q } }),
 };

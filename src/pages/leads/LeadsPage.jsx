@@ -623,8 +623,25 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
     }
   }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // الرقم ممنوع يتكرر: تنبيه وقت الكتابة، والسيرفر بيرفض الحفظ بكل الأحوال
+  const phoneDigits = (form.phone || '').replace(/\D/g, '');
+  const phoneChanged = !editing || form.phone !== editing.phone;
+  const [phoneToCheck, setPhoneToCheck] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setPhoneToCheck(open && phoneChanged && phoneDigits.length >= 8 ? form.phone : ''), 350);
+    return () => clearTimeout(t);
+  }, [open, form.phone, phoneChanged, phoneDigits.length]);
+  const { data: phoneCheck } = useQuery({
+    queryKey: ['lead-phone-check', phoneToCheck, editing?.id],
+    queryFn:  () => leadsApi.phoneCheck(phoneToCheck, editing?.id).then(r => r.data.data),
+    enabled:  !!phoneToCheck,
+    staleTime: 0,
+  });
+  const phoneTaken = phoneToCheck && phoneToCheck === form.phone && phoneCheck?.taken ? phoneCheck.message : '';
+
   const handleSave = async () => {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
+    if (phoneTaken) { toast.error(phoneTaken); return; }
     if (!editing && !form.operation_employee_id) { toast.error('اختار موظف الأوبريشن'); return; }
     if (!form.update_status) { toast.error('اختار درجة الاهتمام'); return; }
     setLoading(true);
@@ -654,7 +671,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
       }>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input  label="الاسم الكامل"  value={form.name}  onChange={e => set('name', e.target.value)} />
-        <Input dir="ltr"  label="رقم التواصل *"   value={form.phone} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} />
+        <Input dir="ltr"  label="رقم التواصل *" error={phoneTaken}  value={form.phone} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} />
         <div className="sm:col-span-2">
           <InterestedProperties value={form.properties} onChange={v => {
             set('properties', v);
@@ -904,11 +921,9 @@ function RequestPanel({ lead, r, onChanged }) {
   const [showAmount, setShowAmount]     = useState(false);
   const [changingOp, setChangingOp]     = useState(false);
   const closed = r.request_status === 'مغلق';
-  // بس الأوبريشن اللي الطلب عنده بيقدر ينقله
-  const myId = useAuthStore(s => s.employee?.id);
   const limited = useAuthStore(s => s.limited);
-  // وبعد التسليم للأخصائي الأوبريشن بيثبت
-  const canMoveOp = !limited && !r.broker_employee_id && (!r.operation_employee_id || String(myId) === String(r.operation_employee_id));
+  // الأوبريشن بيغيره المدير بس، بأي وقت
+  const canMoveOp = useAuthStore(s => s.isAdmin() || s.can('leads', 'approve'));
 
   // نقل الطلب لأوبريشن تاني: بس موظفين الأوبريشن المحددين بالإعدادات ← تخصيص الأوبريشن
   // (المسؤول عن نوع عقار الطلب أول القائمة ⭐)
@@ -947,6 +962,15 @@ function RequestPanel({ lead, r, onChanged }) {
     onError: showErrors,
   });
 
+  const changeOperation = (id) => {
+    setChangingOp(false);
+    if (!id) return;
+    const to = shortName(opEmployees.find(e => String(e.id) === String(id))?.full_name);
+    const from = shortName(r.operation_employee?.full_name);
+    if (from && !window.confirm(`نقل الطلب من ${from} إلى ${to}؟ سجل الطلب وشغل ${from} بيضلوا محفوظين باسمه.`)) return;
+    run.mutate({ fn: leadRequestsApi.operationEmployee, data: { operation_employee_id: id } });
+  };
+
   const toggleStatus = () => {
     if (closed) return run.mutate({ fn: leadRequestsApi.status, data: { request_status: 'مفتوح' } });
     const reason = window.prompt('سبب إغلاق الطلب (اختياري):', '');
@@ -968,7 +992,7 @@ function RequestPanel({ lead, r, onChanged }) {
           <p className="text-gray-500 mb-0.5">الأوبريشن</p>
           {changingOp ? (
             <select autoFocus className="w-full bg-gray-900 border border-gray-700 rounded-md text-xs py-1" defaultValue=""
-              onChange={e => { if (e.target.value) { run.mutate({ fn: leadRequestsApi.operationEmployee, data: { operation_employee_id: e.target.value } }); setChangingOp(false); } }}
+              onChange={e => changeOperation(e.target.value)}
               onBlur={() => setChangingOp(false)}>
               <option value="">{opAssignData && !opEmployees.length ? 'ما في أوبريشن تاني بالإعدادات' : 'اختار…'}</option>
               {opEmployees.map(e => <option key={e.id} value={e.id}>{e.forType ? '⭐ ' : ''}{shortName(e.full_name)}</option>)}
@@ -977,7 +1001,7 @@ function RequestPanel({ lead, r, onChanged }) {
             <p className="text-gray-100 font-semibold flex items-center gap-1">
               {shortName(r.operation_employee?.full_name) || '—'}
               {canMoveOp && (
-                <button type="button" title="نقل الطلب لأوبريشن تاني" className="text-gray-500 hover:text-blue-300" onClick={() => setChangingOp(true)}><Pencil size={11} /></button>
+                <button type="button" title="تغيير الأوبريشن" aria-label="تغيير الأوبريشن" disabled={run.isPending} className="p-1 rounded-md text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 disabled:opacity-50" onClick={() => setChangingOp(true)}><Pencil size={12} /></button>
               )}
             </p>
           )}
