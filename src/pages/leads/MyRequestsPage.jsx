@@ -168,7 +168,7 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
   }
   return (
     <>
-      <Table headers={['المتابعة وآخر تحديث', 'إجراءات', ...CLIENT_HEADERS]}
+      <Table headers={['المتابعة وآخر تحديث', ...CLIENT_HEADERS, 'إجراءات']}
              card={{ title: 'اسم المهتم', line: 'رقم التواصل', badges: [], grid: ['المتابعة وآخر تحديث'], foot: ['إجراءات'], openLabel: 'فتح صفحة المهتم', flush: true }}>
         {(all ? items : items.slice(0, LIMIT)).map(it => (
           <Tr key={it.id} onClick={() => onOpen(it)}>
@@ -183,6 +183,7 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
                 ) : <p className="mt-1.5 text-gray-500">بدون تحديثات</p>}
               </div>
             </Td>
+            {clientCells(it, levelColors)}
             <Td>
               <div className="flex sm:flex-col items-stretch gap-1.5" onClick={e => e.stopPropagation()}>
                 {it.lead?.phone && (
@@ -199,7 +200,6 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
                 )}
               </div>
             </Td>
-            {clientCells(it, levelColors)}
           </Tr>
         ))}
       </Table>
