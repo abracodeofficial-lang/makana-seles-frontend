@@ -136,8 +136,30 @@ function Column({ title, items, role, onDrop, onOpen, onHandover, showOwner, acc
   );
 }
 
-// متابعاتي اليوم: المستحقة اليوم والمتأخرة — واتساب مباشر + تحديث سريع بدون فتح الملف
+// أعمدة العميل: نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي. مشتركة بين "عملائي" و"متابعة اليوم"
+const CLIENT_HEADERS = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'درجة الاهتمام', 'حالة الطلب'];
+const clientCells = (r, levelColors) => {
+  const l = r.lead || {};
+  const dash = <span className="text-gray-600">—</span>;
+  return (
+    <>
+              <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
+              <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
+              <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>
+              <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
+              <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
+              <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
+              <Td className="text-xs">{l.property_type?.name || dash}</Td>
+              <Td className="text-xs">{r.property ? (r.property.property_code || r.property.name) : dash}</Td>
+              <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'} /> : dash}</Td>
+              <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
+    </>
+  );
+};
+
+// متابعة اليوم: المستحقة اليوم والمتأخرة، بنفس أعمدة عملائي + الموعد وآخر تحديث + واتساب وتحديث سريع بدون فتح الملف
 function FollowUps({ items, onOpen, onSaved, readonly }) {
+  const { colors: levelColors } = useInterestLevels();
   const [quick, setQuick] = useState(null);
   const [all, setAll]     = useState(false);
   const LIMIT = 5;
@@ -145,42 +167,51 @@ function FollowUps({ items, onOpen, onSaved, readonly }) {
     return <p className="text-sm text-gray-500 py-4 text-center">ما في متابعات مستحقة اليوم 👌</p>;
   }
   return (
-    <div className="divide-y divide-gray-800">
-      {(all ? items : items.slice(0, LIMIT)).map(it => (
-        <div key={it.id} className="py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge label={it.follow_up_state === 'متأخر' ? `متأخر · ${fmtDay(it.follow_up_date)}` : 'اليوم'} color={FOLLOW_COLOR[it.follow_up_state]} />
-            <button type="button" onClick={() => onOpen(it)} className="text-right min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-100 truncate">{it.lead?.name || 'بدون اسم'} <span className="text-xs font-normal text-gray-500">· {itemLabel(it)}</span></p>
-              {it.last_note && <p className="text-xs text-gray-500 truncate">آخر شي: {it.last_note.body}</p>}
-            </button>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {it.lead?.phone && (
-                <a href={`https://wa.me/${waPhone(it.lead.phone)}`} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-bold">
-                  <MessageCircle size={13} /> واتساب
-                </a>
-              )}
-              {!readonly && <button type="button" onClick={() => setQuick(q => q === it.id ? null : it.id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold
-                  ${quick === it.id ? 'border-blue-500 text-blue-300 bg-blue-500/10' : 'border-gray-700 text-gray-300 hover:border-gray-600'}`}>
-                <PenLine size={13} /> تحديث سريع
-              </button>}
-            </div>
-          </div>
-          {quick === it.id && (
-            <div className="mt-3">
-              <AddUpdateForm requestId={it.id} onSaved={() => { setQuick(null); onSaved(); }} />
-            </div>
-          )}
-        </div>
-      ))}
+    <>
+      <Table headers={['المتابعة وآخر تحديث', 'إجراءات', ...CLIENT_HEADERS]}
+             card={{ title: 'اسم المهتم', line: 'رقم التواصل', badges: [], grid: ['المتابعة وآخر تحديث'], foot: ['إجراءات'], openLabel: 'فتح صفحة المهتم', flush: true }}>
+        {(all ? items : items.slice(0, LIMIT)).map(it => (
+          <Tr key={it.id} onClick={() => onOpen(it)}>
+            <Td className="text-xs">
+              <div className="sm:w-44">
+                <Badge label={it.follow_up_state === 'متأخر' ? `متأخر · ${fmtDay(it.follow_up_date)}` : 'اليوم'} color={FOLLOW_COLOR[it.follow_up_state]} />
+                {it.last_note ? (
+                  <>
+                    <p className="mt-1.5 line-clamp-2" title={it.last_note.body}>{it.last_note.body}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">{[it.last_note.by, ago(it.last_note.at)].filter(Boolean).join(' · ')}</p>
+                  </>
+                ) : <p className="mt-1.5 text-gray-500">بدون تحديثات</p>}
+              </div>
+            </Td>
+            <Td>
+              <div className="flex sm:flex-col items-stretch gap-1.5" onClick={e => e.stopPropagation()}>
+                {it.lead?.phone && (
+                  <a href={`https://wa.me/${waPhone(it.lead.phone)}`} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-bold whitespace-nowrap">
+                    <MessageCircle size={13} /> واتساب
+                  </a>
+                )}
+                {!readonly && (
+                  <button type="button" onClick={() => setQuick(it)}
+                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 text-gray-300 hover:border-blue-500 text-xs font-semibold whitespace-nowrap">
+                    <PenLine size={13} /> تحديث سريع
+                  </button>
+                )}
+              </div>
+            </Td>
+            {clientCells(it, levelColors)}
+          </Tr>
+        ))}
+      </Table>
       {items.length > LIMIT && (
-        <button type="button" onClick={() => setAll(a => !a)} className="w-full pt-3 text-xs font-semibold text-blue-300 hover:text-blue-200">
+        <button type="button" onClick={() => setAll(a => !a)} className="w-full py-3 text-xs font-semibold text-blue-400 hover:underline">
           {all ? 'عرض أقل' : `عرض الكل (${items.length})`}
         </button>
       )}
-    </div>
+      <Modal open={!!quick} onClose={() => setQuick(null)} title={`تحديث سريع — ${quick?.lead?.name || 'بدون اسم'}`}>
+        {quick && <AddUpdateForm requestId={quick.id} onSaved={() => { setQuick(null); onSaved(); }} />}
+      </Modal>
+    </>
   );
 }
 
@@ -329,27 +360,14 @@ function ClientsTable({ rows, onOpen }) {
   const { colors: levelColors } = useInterestLevels();
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
-  const dash = <span className="text-gray-600">—</span>;
-  // نفس ترتيب جدول المهتمين عند الإدارة + عمود الأخصائي، بالقسمين
-  const headers = ['تاريخ الإضافة', 'الأوبريشن', 'الأخصائي', 'صفة المتقدم', 'اسم المهتم', 'رقم التواصل', 'فئة العقار', 'كود العقار', 'درجة الاهتمام', 'حالة الطلب'];
   return (
     <>
-      <Table headers={headers}
+      <Table headers={CLIENT_HEADERS}
               card={{ title: 'اسم المهتم', line: 'رقم التواصل', badges: ['حالة الطلب', 'صفة المتقدم'], grid: ['الأوبريشن', 'كود العقار'], openLabel: 'فتح صفحة المهتم', flush: true }}>
         {rows.slice(0, limit).map(r => {
-          const l = r.lead || {};
           return (
-            <Tr key={r.id} onClick={() => onOpen(r)} contact={l.phone}>
-              <Td className="text-xs whitespace-nowrap">{l.created_at ? formatDate(l.created_at) : dash}</Td>
-              <Td className="text-xs">{shortName(r.operation_employee?.full_name) || dash}</Td>
-              <Td className="text-xs">{shortName(r.broker_employee?.full_name) || dash}</Td>
-              <Td className="text-xs">{l.applicant_type ? <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} /> : dash}</Td>
-              <Td className="font-semibold text-gray-100">{l.name || 'بدون اسم'}</Td>
-              <Td className="text-xs">{l.phone ? <PhoneText value={l.phone} /> : dash}</Td>
-              <Td className="text-xs">{l.property_type?.name || dash}</Td>
-              <Td className="text-xs">{r.property ? (r.property.property_code || r.property.name) : dash}</Td>
-              <Td className="text-xs">{l.update_status ? <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'} /> : dash}</Td>
-              <Td className="text-xs"><Badge label={r.request_status} color={STATUS_COLOR[r.request_status]} /></Td>
+            <Tr key={r.id} onClick={() => onOpen(r)} contact={r.lead?.phone}>
+              {clientCells(r, levelColors)}
             </Tr>
           );
         })}
@@ -504,6 +522,9 @@ export default function MyRequestsPage() {
 
   const mineForFollow = items.filter(it => (role === 'specialist' ? it.handed_over : !it.handed_over)
     && (it.follow_up_state === 'اليوم' || it.follow_up_state === 'متأخر'));
+  // بيانات العميل الكاملة من "عملائي"، والموعد وآخر تحديث من اللوحة
+  const clientById = new Map(allClients.map(r => [r.id, r]));
+  const followRows = mineForFollow.map(it => ({ request_status: 'مفتوح', ...clientById.get(it.id), ...it, lead: clientById.get(it.id)?.lead || it.lead }));
   const lateCount = mineForFollow.filter(it => it.follow_up_state === 'متأخر').length;
   const showOwner = (manager && !employeeId) || readonly;
 
@@ -592,7 +613,7 @@ export default function MyRequestsPage() {
             <div data-tour="followups">
               <SectionTab icon={<CalendarClock size={16} />} title={`متابعة اليوم (${mineForFollow.length})`} badge={lateCount > 0 && <Badge label={`${lateCount} متأخر`} color="red" />}
                 open={sections.follow} onToggle={() => setSection('follow', !sections.follow)}>
-                <FollowUps items={mineForFollow} readonly={readonly} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
+                <FollowUps items={followRows} readonly={readonly} onOpen={it => setOpenLead(it.lead.id)} onSaved={refresh} />
               </SectionTab>
             </div>
 
