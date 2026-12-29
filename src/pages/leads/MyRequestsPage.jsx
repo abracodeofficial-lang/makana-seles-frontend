@@ -56,6 +56,9 @@ const matches = (it, q) => {
 };
 // نفس مراحل الرحلة للأوبريشن والأخصائي
 const stageOf = (it) => it.specialist_stage || SPECIALIST_STAGES[0];
+// عند الأوبريشن: المراحل للي لسا عنده بس، والمسلّمين بعمود لحالهم
+const HANDED = 'سُلّمت للأخصائي';
+const columnOf = (it, role) => role === 'operation' && it.handed_over ? HANDED : stageOf(it);
 
 function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
   const late = it.follow_up_state === 'متأخر';
@@ -89,7 +92,7 @@ function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
         </p>
       )}
       {locked && (
-        <p className="mt-1.5 text-[11px] font-semibold text-purple-300 flex items-center gap-1"><UserCheck size={12} className="shrink-0" /> عند الأخصائي {shortName(it.broker_employee?.full_name) || '—'}</p>
+        <p className="mt-1.5 text-[11px] font-semibold text-purple-300 flex items-center gap-1"><UserCheck size={12} className="shrink-0" /> عند الأخصائي {shortName(it.broker_employee?.full_name) || '—'} · {current}</p>
       )}
       {['حجز', 'بيع'].includes(it.specialist_stage) && it.agreed_amount && (
         <p className="mt-1.5 text-[11px] font-semibold text-green-300">{Number(it.agreed_amount).toLocaleString('en-US')} ريال</p>
@@ -447,8 +450,9 @@ export default function MyRequestsPage() {
   const onDrop = (id, column) => {
     if (readonly) return;
     const it = items.find(x => x.id === id);
-    if (!it || stageOf(it) === column) return;
+    if (!it || columnOf(it, role) === column) return;
     if (role === 'operation' && it.handed_over) return toast.error('الطلب مسلّم للأخصائي — مرحلته بتتغيّر من شاشة الأخصائي');
+    if (column === HANDED) return setHandover(it);
     if (column === 'حجز') return setBooking(it);
     move.mutate({ fn: leadRequestsApi.stage, id, payload: { specialist_stage: column } });
   };
@@ -566,10 +570,10 @@ export default function MyRequestsPage() {
             <div data-tour="board">
               <SectionTab icon={<KanbanSquare size={16} />} title="رحلة العملاء" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
             <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
-              {SPECIALIST_STAGES.map(col => (
+              {(role === 'operation' ? [...SPECIALIST_STAGES, HANDED] : SPECIALIST_STAGES).map(col => (
                 <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} onHandover={setHandover}
-                  accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : undefined}
-                  items={items.filter(it => stageOf(it) === col)}
+                  accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === HANDED ? 'text-purple-300' : undefined}
+                  items={items.filter(it => columnOf(it, role) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
               ))}
             </div>
