@@ -137,7 +137,6 @@ export const leadRequestsApi = {
   editUpdate:        (updateId, data) => client.put(`/lead-request-updates/${updateId}`, data),
   handover:          (id, data)     => client.patch(`/lead-requests/${id}/handover`, data),
   stage:             (id, data)     => client.patch(`/lead-requests/${id}/stage`, data),
-  operationStatus:   (id, data)     => client.patch(`/lead-requests/${id}/operation-status`, data),
   operationEmployee: (id, data)     => client.patch(`/lead-requests/${id}/operation-employee`, data),
   status:            (id, data)     => client.patch(`/lead-requests/${id}/status`, data),
   propertyDetails:   (id)           => client.get(`/lead-requests/${id}/property`),

@@ -121,8 +121,7 @@ function RequestsTab({ items: allItems, today }) {
                   <span className="mr-auto flex items-center gap-1.5">
                     {r.request_status === 'مغلق' ? <Badge label="مغلق" color="gray" /> : (
                       <>
-                        {r.role === 'operation' && r.operation_status && <Badge label={r.operation_status} color="blue" />}
-                        {r.role !== 'operation' && r.specialist_stage && <Badge label={r.specialist_stage} color="purple" />}
+                        {r.specialist_stage && <Badge label={r.specialist_stage} color="purple" />}
                         {tone ? <Badge label={`${FOLLOW_LABEL[tone]} · ${fmtDate(r.follow_up_date)}`} color={tone} /> : <Badge label="بلا متابعة" color="amber" />}
                       </>
                     )}

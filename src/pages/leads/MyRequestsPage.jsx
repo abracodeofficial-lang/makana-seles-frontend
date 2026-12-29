@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { leadRequestsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText } from '../../components/ui';
-import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin } from 'lucide-react';
+import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
 import { useInterestLevels } from '../../lib/useInterestLevels';
 import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
@@ -22,14 +22,13 @@ const TOUR_STEPS = [
   { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
   { target: 'visits', title: 'الزيارات المجدولة', body: 'زيارات اليوم والقادمة لعملائك. بعد الزيارة حدد إذا "تمت" أو "لم تتم"، وإلا بتصير متأخرة لما يعدّي موعدها.' },
   { target: 'board', title: 'رحلة العملاء', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
-  { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.' },
+  { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.\nإذا إنت أوبريشن، زر "تسليم لأخصائي" على نفس الكرت.' },
   { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق، وفوقه الفلاتر. اكبس على أي سطر لتفتح تفاصيله.' },
   { target: 'transfer', title: 'للمدير: نقل جماعي', body: 'إذا موظف استقال أو بدك توزّع الشغل، انقل كل طلباته لموظف تاني بكبسة وحدة.' },
   { target: 'tour-btn', title: 'خلصنا ✅', body: 'إذا نسيت شي، اكبس "جولة" هون بأي وقت وبتعيدها.' },
 ];
 
 // شاشة "لوحتي": داش بورد ← متابعة اليوم ← الزيارات المجدولة ← رحلة العملاء (كانبان) ← عملائي (جدول)
-const OPERATION_COLUMNS  = ['بدون حالة', 'يبغى تواصل هاتفي', 'عنده استفسارات أكثر', 'اهتمام مبدئي', 'سُلّمت للأخصائي'];
 export const FOLLOW_COLOR = { اليوم: 'amber', متأخر: 'red', قادم: 'green' };
 
 export const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return d.startsWith('966') ? d : d.startsWith('0') ? '966' + d.slice(1) : '966' + d; };
@@ -55,18 +54,17 @@ const matches = (it, q) => {
   const d = digits(q);
   return d.length >= 4 && digits(it.lead?.phone).includes(d);
 };
-const columnOf = (it, role) => role === 'specialist'
-  ? it.specialist_stage || SPECIALIST_STAGES[0]
-  : it.handed_over ? 'سُلّمت للأخصائي' : (it.operation_status || 'بدون حالة');
+// نفس مراحل الرحلة للأوبريشن والأخصائي
+const stageOf = (it) => it.specialist_stage || SPECIALIST_STAGES[0];
 
-function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
+function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
   const late = it.follow_up_state === 'متأخر';
-  const current = columnOf(it, role);
+  const current = stageOf(it);
   // بدل السحب (صعب عالجوال): قائمة "نقل لـ…" بكل كرت
-  const targets = (columns || []).filter(c => c !== current && c !== 'بدون حالة');
+  const targets = SPECIALIST_STAGES.filter(c => c !== current);
   const locked = role === 'operation' && it.handed_over;
   return (
-    <div draggable={!!onMove} onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
+    <div draggable={!!onMove && !locked} onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => onOpen(it)}
       className={`group p-3 rounded-xl bg-gray-900 border cursor-pointer select-none transition-all hover:-translate-y-0.5 hover:border-blue-500/60
         ${late ? 'border-red-500/50' : 'border-gray-700'}`}>
@@ -88,26 +86,34 @@ function RequestCard({ it, role, onOpen, showOwner, columns, onMove }) {
       {showOwner && (
         <p className="mt-1.5 pt-1.5 border-t border-gray-800 text-[10px] text-gray-500">
           {role === 'specialist' ? `الأخصائي: ${shortName(it.broker_employee?.full_name) || '—'}` : `الأوبريشن: ${shortName(it.operation_employee?.full_name) || '—'}`}
-          {role === 'operation' && it.handed_over && ` · سُلّم لـ ${shortName(it.broker_employee?.full_name) || '—'}`}
         </p>
       )}
-      {role === 'specialist' && ['حجز', 'بيع'].includes(it.specialist_stage) && it.agreed_amount && (
+      {locked && (
+        <p className="mt-1.5 text-[11px] font-semibold text-purple-300 flex items-center gap-1"><UserCheck size={12} className="shrink-0" /> عند الأخصائي {shortName(it.broker_employee?.full_name) || '—'}</p>
+      )}
+      {['حجز', 'بيع'].includes(it.specialist_stage) && it.agreed_amount && (
         <p className="mt-1.5 text-[11px] font-semibold text-green-300">{Number(it.agreed_amount).toLocaleString('en-US')} ريال</p>
       )}
-      {onMove && !locked && targets.length > 0 && (
+      {onMove && !locked && (
         <div className="mt-2 relative" data-tour="move" onClick={e => e.stopPropagation()}>
           <select value="" onChange={e => { if (e.target.value) onMove(it.id, e.target.value); }}
             className="w-full appearance-none text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-blue-300 text-center cursor-pointer hover:border-blue-500">
             <option value="">نقل لـ… ⇠</option>
             {targets.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
+          {role === 'operation' && (
+            <button type="button" onClick={() => onHandover(it)}
+              className="mt-1.5 w-full flex items-center justify-center gap-1 text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-purple-500/40 text-purple-300 hover:bg-purple-500/10">
+              <UserCheck size={12} /> تسليم لأخصائي
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns, readonly }) {
+function Column({ title, items, role, onDrop, onOpen, onHandover, showOwner, accent, readonly }) {
   const [over, setOver] = useState(false);
   return (
     <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -121,7 +127,7 @@ function Column({ title, items, role, onDrop, onOpen, showOwner, accent, columns
       <div className="p-2 space-y-2 overflow-y-auto flex-1">
         {items.length === 0
           ? <p className="text-[11px] text-gray-600 text-center py-6">{readonly ? 'ما في طلبات' : 'اسحب طلب لهون'}</p>
-          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} columns={columns} onMove={readonly ? undefined : onDrop} />)}
+          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} onMove={readonly ? undefined : onDrop} onHandover={onHandover} />)}
       </div>
     </div>
   );
@@ -441,18 +447,12 @@ export default function MyRequestsPage() {
   const onDrop = (id, column) => {
     if (readonly) return;
     const it = items.find(x => x.id === id);
-    if (!it || columnOf(it, role) === column) return;
-    if (role === 'specialist') {
-      if (column === 'حجز') return setBooking(it);
-      return move.mutate({ fn: leadRequestsApi.stage, id, payload: { specialist_stage: column } });
-    }
-    if (it.handed_over) return toast.error('الطلب مسلّم للأخصائي — مرحلته بتتغيّر من شاشة الأخصائي');
-    if (column === 'سُلّمت للأخصائي') return setHandover(it);
-    if (column === 'بدون حالة') return toast.error('اختار حالة من الأعمدة');
-    move.mutate({ fn: leadRequestsApi.operationStatus, id, payload: { operation_status: column } });
+    if (!it || stageOf(it) === column) return;
+    if (role === 'operation' && it.handed_over) return toast.error('الطلب مسلّم للأخصائي — مرحلته بتتغيّر من شاشة الأخصائي');
+    if (column === 'حجز') return setBooking(it);
+    move.mutate({ fn: leadRequestsApi.stage, id, payload: { specialist_stage: column } });
   };
 
-  const columns = role === 'specialist' ? SPECIALIST_STAGES : OPERATION_COLUMNS;
   const mineForFollow = items.filter(it => (role === 'specialist' ? it.handed_over : !it.handed_over)
     && (it.follow_up_state === 'اليوم' || it.follow_up_state === 'متأخر'));
   const lateCount = mineForFollow.filter(it => it.follow_up_state === 'متأخر').length;
@@ -566,10 +566,10 @@ export default function MyRequestsPage() {
             <div data-tour="board">
               <SectionTab icon={<KanbanSquare size={16} />} title="رحلة العملاء" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
             <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
-              {columns.map(col => (
-                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} columns={columns}
-                  accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === 'سُلّمت للأخصائي' ? 'text-purple-300' : undefined}
-                  items={items.filter(it => columnOf(it, role) === col)}
+              {SPECIALIST_STAGES.map(col => (
+                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} onHandover={setHandover}
+                  accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : undefined}
+                  items={items.filter(it => stageOf(it) === col)}
                   onOpen={it => setOpenLead(it.lead.id)} />
               ))}
             </div>

@@ -1128,7 +1128,7 @@ function LeadRequests({ lead, onChanged, onActive }) {
       <div className="flex flex-wrap gap-2 mb-3">
         {requests.map(r => {
           const on = active?.id === r.id;
-          const stageText = r.broker_employee_id ? `عند الأخصائي · ${r.specialist_stage || SPECIALIST_STAGES[0]}` : 'عند الأوبريشن';
+          const stageText = r.broker_employee_id ? `عند الأخصائي · ${r.specialist_stage || SPECIALIST_STAGES[0]}` : ['عند الأوبريشن', r.specialist_stage].filter(Boolean).join(' · ');
           return (
             <div key={r.id} className="relative group">
               <button type="button" onClick={() => setActiveId(r.id)}
