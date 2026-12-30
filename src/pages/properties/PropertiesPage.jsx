@@ -975,7 +975,7 @@ function PropertyForm({ open, onClose, editing, holdMode, draft, draftOwner, dra
     }
     setSavingOwner(true);
     try {
-      const res = await ownersApi.create({ name: newOwner.name?.trim() || null, phone: newOwner.phone.trim(), whatsapp: newOwner.whatsapp.trim(), type: newOwner.type || 'مالك' });
+      const res = await ownersApi.create({ quick: true, name: newOwner.name?.trim() || null, phone: newOwner.phone.trim(), whatsapp: newOwner.whatsapp.trim(), type: newOwner.type || 'مالك' });
       handleOwnerSelect(res.data.data);
       qc.invalidateQueries(['owners']);
       toast.success('تم إضافة المالك واختياره للعقار');

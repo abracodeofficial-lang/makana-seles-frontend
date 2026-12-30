@@ -432,13 +432,22 @@ const OWNER_DEFAULTS = {
   photo_status: 'جديد', design_status: 'جديد', video_status: 'جديد', publishing_status: 'جديد',
 };
 
+// كل الحقول إلزامية، ما عدا الملاحظات و"معلومات إضافية". [الحقل، اسمه، اسمه ببيانات عقار المالك]
+const REQUIRED_FIELDS = [
+  ['name', 'اسم المعلن'], ['phone', 'رقم التواصل'], ['type', 'صفة المعلن'], ['property_type_id', 'نوع العقار', 'property_type'],
+  ['area', 'المساحة', 'area'], ['city_id', 'المدينة', 'city'], ['neighborhood_id', 'الحي', 'neighborhood'], ['map_url', 'لوكيشن', 'map_url'],
+  ['ad_url', 'رابط الإعلان'], ['ad_source', 'مصدر الإعلان'], ['marketing_type_id', 'فئة العقار', 'marketing_type'],
+  ['location_category', 'فئة الموقع', 'location_category'], ['price_category', 'فئة السعر', 'price_category'],
+  ['sales_specialist_id', 'أخصائي البيع'], ['request_status', 'حالة الطلب'], ['stage', 'رحلة البيع'], ['sales_employee_owners_id', 'الأوبريشن'],
+];
+
 function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions, typeOptions }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(OWNER_DEFAULTS);
   const [loading, setLoading] = useState(false);
   const [more, setMore] = useState(false);
+  const [tried, setTried] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const field = (k) => ({ value: form[k] ?? '', onChange: e => set(k, e.target.value) });
   const directions = useDirections(form.location_category);
   const prices     = usePriceCategories();
   const { data: cities } = useQuery({ queryKey: ['lookup-cities'], queryFn: () => lookupApi.cities().then(r => r.data), staleTime: 300_000, enabled: open });
@@ -449,9 +458,23 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
   });
   const named = (list) => (list || []).map(x => ({ value: String(x.id), label: x.name }));
 
+  // الفاضي عند المالك وموجود بعقاره المضاف بينعرض من العقار، فما بنطلبه مرة تانية
+  const fromProperty = ([k, , fact]) => (fact && !editing?.[k] ? editing?.facts?.[fact] : null);
+  const hasNoChoices = (k) => (k === 'neighborhood_id' && form.city_id && neighborhoods && !neighborhoods.length)
+    || (k === 'sales_employee_owners_id' && !operationOptions.length);
+  const isMissing = (f) => !String(form[f[0]] ?? '').trim() && !fromProperty(f) && !hasNoChoices(f[0]);
+  const field = (k) => {
+    const f = REQUIRED_FIELDS.find(x => x[0] === k);
+    const props = { value: form[k] ?? '', onChange: e => set(k, e.target.value) };
+    if (!f) return props;
+    const known = !form[k] && fromProperty(f);
+    return { ...props, label: `${f[1]}${k === 'area' ? ' (م²)' : ''} *${known ? ` — من العقار: ${k === 'map_url' ? 'موجود' : known}` : ''}`, error: tried && isMissing(f) ? 'مطلوب' : undefined };
+  };
+
   useEffect(() => {
     if (!open) return;
     setMore(false);
+    setTried(false);
     if (!editing) { setForm(OWNER_DEFAULTS); return; }
     // حقول الفورم بس، حتى ما ينبعت شي تاني من بيانات المالك
     const own = Object.fromEntries(Object.keys(OWNER_DEFAULTS).map(k => [k, editing[k] ?? OWNER_DEFAULTS[k]]));
@@ -464,11 +487,10 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
   }, [open, editing]);
 
   const handleSave = async () => {
-    if (!waCodePreview(form.phone)) {
-      toast.error(form.phone ? 'رقم التواصل لازم يكون فيه 4 أرقام على الأقل' : 'رقم التواصل مطلوب');
-      return;
-    }
-    if (!form.type) { toast.error('اختار صفة المعلن'); return; }
+    setTried(true);
+    const missing = REQUIRED_FIELDS.filter(isMissing).map(f => f[1]);
+    if (missing.length) { toast.error(`عبّي الحقول المطلوبة: ${missing.join('، ')}`); return; }
+    if (!waCodePreview(form.phone)) { toast.error('رقم التواصل لازم يكون فيه 4 أرقام على الأقل'); return; }
     setLoading(true);
     try {
       const { stage, ...rest } = form;
@@ -500,29 +522,29 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
         </>
       }>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input label="اسم المعلن" {...field('name')} placeholder="الاسم الكامل" />
+        <Input {...field('name')} placeholder="الاسم الكامل" />
         <div className="space-y-1">
-          <Input dir="ltr" label="رقم التواصل *" value={form.phone || ''} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
+          <Input dir="ltr" {...field('phone')} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
           {!editing && <p className="text-xs text-gray-500">كود المالك: {code ? <b className="text-blue-300 font-mono">{code}</b> : 'بيتولّد تلقائياً من آخر 4 أرقام'}</p>}
         </div>
-        <Select label="صفة المعلن *" clearable={false} {...field('type')} options={toOptions(OWNER_TYPES)} />
-        <Select label="نوع العقار" {...field('property_type_id')} options={typeOptions} />
-        <Input label="المساحة (م²)" type="number" min="0" step="any" dir="ltr" {...field('area')} />
-        <Select label="المدينة" value={form.city_id || ''} onChange={e => setForm(f => ({ ...f, city_id: e.target.value, neighborhood_id: '' }))} options={named(cities)} />
-        <Select label="الحي" {...field('neighborhood_id')} options={form.city_id ? named(neighborhoods) : []} disabled={!form.city_id} />
-        <Input label="لوكيشن" dir="ltr" {...field('map_url')} placeholder="https://maps.app.goo.gl/..." />
-        <Input label="رابط الإعلان" dir="ltr" {...field('ad_url')} placeholder="https://" />
+        <Select clearable={false} {...field('type')} options={toOptions(OWNER_TYPES)} />
+        <Select {...field('property_type_id')} options={typeOptions} />
+        <Input type="number" min="0" step="any" dir="ltr" {...field('area')} />
+        <Select {...field('city_id')} onChange={e => setForm(f => ({ ...f, city_id: e.target.value, neighborhood_id: '' }))} options={named(cities)} />
+        <Select {...field('neighborhood_id')} options={form.city_id ? named(neighborhoods) : []} disabled={!form.city_id} />
+        <Input dir="ltr" {...field('map_url')} placeholder="https://maps.app.goo.gl/..." />
+        <Input dir="ltr" {...field('ad_url')} placeholder="https://" />
         <div>
-          <Input label="مصدر الإعلان" {...field('ad_source')} list="ad-sources" placeholder="اختار أو اكتب" />
+          <Input {...field('ad_source')} list="ad-sources" placeholder="اختار أو اكتب" />
           <datalist id="ad-sources">{AD_SOURCES.map(v => <option key={v} value={v} />)}</datalist>
         </div>
-        <Select label="فئة العقار" {...field('marketing_type_id')} options={MARKETING_TYPES} />
-        <Select label="فئة الموقع" {...field('location_category')} options={directions} />
-        <Select label="فئة السعر" {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
-        <Select label="أخصائي البيع" {...field('sales_specialist_id')} options={specialistOptions} />
-        <Select label="حالة الطلب" clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
-        <Select label="رحلة البيع" clearable={false} {...field('stage')} options={stageOptions} />
-        <Select label="الأوبريشن" {...field('sales_employee_owners_id')} options={operationOptions} />
+        <Select {...field('marketing_type_id')} options={MARKETING_TYPES} />
+        <Select {...field('location_category')} options={directions} />
+        <Select {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
+        <Select {...field('sales_specialist_id')} options={specialistOptions} />
+        <Select clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
+        <Select clearable={false} {...field('stage')} options={stageOptions} />
+        <Select {...field('sales_employee_owners_id')} options={operationOptions} />
         <div className="sm:col-span-2"><Textarea label="ملاحظات" {...field('notes')} /></div>
         <div className="sm:col-span-2">
           <SectionTab icon={<Info size={16} />} title="معلومات إضافية" open={more} onToggle={() => setMore(m => !m)}>
