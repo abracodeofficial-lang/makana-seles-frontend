@@ -352,6 +352,17 @@ const BOARD_TARGETS = [
   ['sold',    'البيع وإغلاق الصفقات',                'من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
 ];
 
+// أهداف لوحتي (الملاك): كلها حد أدنى
+const OWNER_TARGETS = [
+  ['owner_contact',  'التواصل',  'الملاك اللي تم التواصل معهم. من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+  ['owner_approval', 'الموافقة', 'الملاك اللي وصلوا للموافقة أو الإضافة. من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+  ['owner_added',    'الإضافة',  'الملاك اللي وصلوا للإضافة. من هاي النسبة وفوق أخضر، وأقل منها أحمر.'],
+];
+const TARGET_GROUPS = [
+  ['أهداف بطاقات لوحتي', 'كل نسبة محسوبة من إجمالي طلبات الموظف. الخانة الفاضية = بدون تلوين.', BOARD_TARGETS],
+  ['أهداف لوحتي (الملاك)', 'كل نسبة محسوبة من عدد ملاك الموظف. الخانة الفاضية = بدون تلوين.', OWNER_TARGETS],
+];
+
 function TabBoardTargets() {
   const qc = useQueryClient();
   const { data, isLoading, isError } = useQuery({
@@ -366,7 +377,7 @@ function TabBoardTargets() {
     onError: handleFormError,
   });
   const save = () => {
-    const d = Object.fromEntries(BOARD_TARGETS.map(([k]) => [k, val(k) === '' ? null : Number(val(k))]));
+    const d = Object.fromEntries([...BOARD_TARGETS, ...OWNER_TARGETS].map(([k]) => [k, val(k) === '' ? null : Number(val(k))]));
     if (Object.values(d).some(v => v !== null && !(v >= 0.1 && v <= 100))) { toast.error('الهدف لازم يكون رقم من 0.1 إلى 100'); return; }
     mut.mutate(d);
   };
@@ -374,17 +385,23 @@ function TabBoardTargets() {
   if (isLoading) return <Loading />;
   if (isError) return <p className="text-sm text-red-400">ما قدرنا نجيب الأهداف، حدّث الصفحة</p>;
   return (
-    <div className="max-w-md space-y-5">
-      <div>
-        <h3 className="text-sm font-bold text-gray-200">أهداف بطاقات لوحتي</h3>
-        <p className="mt-1 text-xs text-gray-500">كل نسبة محسوبة من إجمالي طلبات الموظف. الخانة الفاضية = بدون تلوين.</p>
+    <div className="max-w-4xl space-y-5">
+      <div className="grid gap-8 md:grid-cols-2">
+        {TARGET_GROUPS.map(([title, about, fields]) => (
+          <section key={title} className="space-y-5">
+            <div>
+              <h3 className="text-sm font-bold text-gray-200">{title}</h3>
+              <p className="mt-1 text-xs text-gray-500">{about}</p>
+            </div>
+            {fields.map(([k, label, hint]) => (
+              <div key={k}>
+                <Input label={`${label} (%)`} type="number" min="0.1" max="100" step="0.1" value={val(k)} onChange={e => setEdits(x => ({ ...x, [k]: e.target.value }))} />
+                <p className="mt-1 text-xs text-gray-500">{hint}</p>
+              </div>
+            ))}
+          </section>
+        ))}
       </div>
-      {BOARD_TARGETS.map(([k, label, hint]) => (
-        <div key={k}>
-          <Input label={`${label} (%)`} type="number" min="0.1" max="100" step="0.1" value={val(k)} onChange={e => setEdits(x => ({ ...x, [k]: e.target.value }))} />
-          <p className="mt-1 text-xs text-gray-500">{hint}</p>
-        </div>
-      ))}
       <Btn onClick={save} disabled={mut.isPending}>{mut.isPending ? 'جاري الحفظ…' : 'حفظ'}</Btn>
     </div>
   );
