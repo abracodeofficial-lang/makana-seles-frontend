@@ -925,6 +925,71 @@ function RequestProperty({ r }) {
   );
 }
 
+// موعد الزيارة بالنسبة لليوم: اليوم، بكرا، بعد بكرا، قادمة، أو متأخرة إذا عدّى وما تحددت نتيجتها
+const visitDayBadge = (day) => day < daysFromNow(0) ? ['متأخرة', 'red']
+  : ({ [daysFromNow(0)]: ['اليوم', 'amber'], [daysFromNow(1)]: ['بكرا', 'blue'], [daysFromNow(2)]: ['بعد بكرا', 'blue'] })[day] || ['قادمة', 'gray'];
+
+// بوكسات الزيارة بالطلب: الموعد (بيتعدل) وهل تمت الزيارة (نعم / لا) — بتبين بس لما يكون في زيارة محجوزة
+function RequestVisit({ visit: v, onChanged }) {
+  const day  = isoDay(v.visit_date);
+  const time = v.visit_time ? String(v.visit_time).slice(0, 5) : '';
+  const [editing, setEditing] = useState(false);
+  const [date, setDate]       = useState(day);
+  const [at, setAt]           = useState(time);
+  const open = ['مجدولة', 'مؤكدة'].includes(v.status);
+  const mut = useMutation({
+    mutationFn: (data) => leadRequestsApi.visitStatus(v.id, data),
+    onSuccess: (res) => { toast.success(res.data?.message || 'تم الحفظ'); setEditing(false); return onChanged(); },
+    onError: (err) => { if (!err.response) toast.error('ما انحفظ، جرّب مرة تانية'); },
+  });
+  const setResult = (status) => {
+    if (status === 'تمت' && day > daysFromNow(0) && !window.confirm('موعد الزيارة لسا ما إجا. متأكد إنها تمت؟')) return undefined;
+    return mut.mutateAsync({ status });
+  };
+  const startEdit = () => { setDate(day < daysFromNow(0) ? '' : day); setAt(time); setEditing(true); };
+  const [label, color] = visitDayBadge(day);
+
+  return (
+    <div className="grid grid-cols-2 gap-2 text-xs" data-visit-boxes>
+      <div className="p-2.5 rounded-xl bg-gray-800">
+        <p className="text-gray-500 mb-0.5">تاريخ الزيارة</p>
+        <p className="text-gray-100 font-semibold flex flex-wrap items-center gap-1">
+          {formatDate(v.visit_date)}{time && ` · ${timeText(time)}`}
+          {open && <Badge label={label} color={color} />}
+          {v.status !== 'تمت' && !editing && (
+            <button type="button" title="تعديل موعد الزيارة" aria-label="تعديل موعد الزيارة" onClick={startEdit}
+              className="p-1 rounded-md text-blue-300 bg-blue-500/10 hover:bg-blue-500/20"><Pencil size={12} /></button>
+          )}
+        </p>
+      </div>
+      <div className="p-2.5 rounded-xl bg-gray-800">
+        <p className="text-gray-500 mb-0.5">هل تمت الزيارة؟</p>
+        <InlineSelect label="هل تمت الزيارة" value={open ? '' : v.status} emptyLabel="حدد نعم أو لا" colors={{ تمت: 'green', 'لم تتم': 'red' }}
+          onChange={setResult} options={[{ value: 'تمت', label: 'نعم' }, { value: 'لم تتم', label: 'لا' }]} />
+      </div>
+      {editing && (
+        <div className="col-span-2 p-3 rounded-xl bg-gray-800 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-gray-300">الموعد الجديد</span>
+            {['اليوم', 'بكرا', 'بعد بكرا'].map((name, i) => (
+              <button key={name} type="button" onClick={() => setDate(daysFromNow(i))} aria-pressed={date === daysFromNow(i)}
+                className={`px-3 py-1.5 rounded-lg font-semibold border transition-colors ${date === daysFromNow(i) ? 'bg-blue-500/15 border-blue-500 text-blue-300' : 'border-gray-700 text-gray-300 hover:border-blue-500'}`}>{name}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input label="تاريخ الزيارة" type="date" min={daysFromNow(0)} value={date} onChange={e => setDate(e.target.value)} />
+            <Input label="وقت الزيارة (اختياري)" type="time" value={at} onChange={e => setAt(e.target.value)} />
+          </div>
+          <div className="flex gap-2">
+            <Btn size="sm" disabled={!date || date < daysFromNow(0)} loading={mut.isPending} onClick={() => mut.mutate({ visit_date: date, visit_time: at || null })}>حفظ الموعد</Btn>
+            <Btn size="sm" variant="ghost" onClick={() => setEditing(false)}>إلغاء</Btn>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RequestPanel({ lead, r, onChanged }) {
   const [showHandover, setShowHandover] = useState(false);
   const [changingOp, setChangingOp]     = useState(false);
@@ -988,6 +1053,9 @@ function RequestPanel({ lead, r, onChanged }) {
 
   const updates = r.updates || [];
   const typeId = r.property?.property_type_id ?? lead.property_type_id;
+  // زيارة هالعقار: اللي لسا ما تحددت نتيجتها أول، وبعدها الأحدث
+  const visit = r.property && (lead.visits || []).filter(v => v.property_id === r.property.id && v.status !== 'ملغية')
+    .sort((a, b) => ['تمت', 'لم تتم'].includes(a.status) - ['تمت', 'لم تتم'].includes(b.status) || b.id - a.id)[0];
   const typeName = r.property?.property_type?.name ?? lead.property_type?.name;
 
   return (
@@ -1052,6 +1120,8 @@ function RequestPanel({ lead, r, onChanged }) {
           </div>
         </div>
       </div>
+
+      {visit && <RequestVisit key={`visit-${visit.id}`} visit={visit} onChanged={onChanged} />}
 
       {/* المرحلة بتتغير من رحلة العملاء بلوحتي بس */}
       {['حجز', 'بيع'].includes(r.specialist_stage) && r.agreed_amount && (
@@ -1443,7 +1513,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
           ))}
         </div>
       )}
-      <LeadRequests key={l.id} lead={l} onChanged={invalidate} onActive={setActiveRequest} />
+      <LeadRequests key={l.id} lead={l} onChanged={visitsChanged} onActive={setActiveRequest} />
 
       </div>
 
