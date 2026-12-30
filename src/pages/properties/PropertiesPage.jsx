@@ -10,6 +10,7 @@ import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav'
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import useAuthStore from '../../store/authStore';
 import * as XLSX from 'xlsx';
+import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { propertiesApi, propertyDraftsApi, ownersApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import {
@@ -1176,7 +1177,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             options={USAGE_OPTIONS} />
           <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />
           <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
-            options={[{value:'1',label:'ملاك أفراد'},{value:'2',label:'مزادات'},{value:'3',label:'مشاريع على الخارطة'},{value:'4',label:'مشاريع جاهزة'}]} />
+            options={MARKETING_TYPES} />
           <Select error={errors.price_category} label="فئة السعر *" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
             options={priceCategories.map(p => ({ value: p.label, label: p.label }))} />
           <Select error={errors.location_category} label="فئة المواقع *" value={form.location_category || ''} onChange={e => set('location_category', e.target.value)} options={locationCategories} />

@@ -12,6 +12,7 @@ import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/Property
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
 import { CalendarClock, CheckCircle, ChevronDown, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
+import { STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
 import { KpiCard, FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, uniq, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
@@ -106,6 +107,7 @@ function AgreementBadges({ properties }) {
 }
 
 const FollowBadge = ({ o }) => <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} />;
+const StageBadge  = ({ o }) => <Badge label={stageValue(o).replace(':', ' · ')} color={STAGE_COLOR[stageValue(o)] || 'gray'} />;
 const lastTouch   = (o) => (o.last_update ? `${o.last_update.channel} · ${ago(o.last_update.at)}` : null);
 
 // كرت المالك على الجوال — نفس كرت صفحة الملاك والعقارات: المهم ظاهر دايماً، والباقي لما ينفتح
@@ -153,6 +155,8 @@ function OwnerCard({ o, showEmployee, onOpen }) {
           <dl className="divide-y divide-gray-800">
             {showEmployee && row('الأوبريشن', shortName(o.employee?.full_name) || 'غير محدد')}
             {row('نوع التسويق', o.properties.length > 0 && <AgreementBadges properties={o.properties} />)}
+            {row('رحلة البيع', <StageBadge o={o} />)}
+            {row('حالة الطلب', <Badge label={o.request_status} color={REQUEST_COLOR[o.request_status]} />)}
             {row('آخر تواصل', lastTouch(o) || 'ما تم التواصل')}
             {row('المتابعة', o.follow_up_date && <FollowBadge o={o} />)}
           </dl>
@@ -173,7 +177,7 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
   const [limit, setLimit] = useState(STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">{empty}</p>;
   const dash = <span className="text-gray-600">—</span>;
-  const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'نوع المالك', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
+  const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'نوع المالك', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'رحلة البيع', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
   return (
     <>
       {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
@@ -204,6 +208,7 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
             </Td>
             <Td className="text-xs tabular-nums">{o.properties.length}</Td>
             <Td><AgreementBadges properties={o.properties} /></Td>
+            <Td><StageBadge o={o} />{o.request_status === 'مغلق' && <span className="block mt-1"><Badge label="مغلق" color="gray" /></span>}</Td>
             <Td className="text-xs">{lastTouch(o) || <span className="text-gray-500">ما تم التواصل</span>}</Td>
             <Td>{o.follow_up_date ? <FollowBadge o={o} /> : dash}</Td>
           </Tr>
@@ -288,6 +293,7 @@ function OwnerFile({ id, onClose, onSaved }) {
     queryFn: () => ownerBoardApi.show(id).then(r => r.data.data),
   });
   const saved = () => { qc.invalidateQueries({ queryKey: ['owner-board-file', id] }); onSaved(); };
+  const saveJourney = async (patch) => { await ownerBoardApi.journey(id, patch); toast.success('تم الحفظ'); saved(); };
   const changeStatus = async (propertyId, status) => {
     await propertiesApi.changeStatus(propertyId, status);
     toast.success('تم تحديث حالة العقار');
@@ -313,6 +319,8 @@ function OwnerFile({ id, onClose, onSaved }) {
           <div>
             <InfoRow label="الهاتف" value={o.phone ? <PhoneText value={o.phone} /> : null} />
             <InfoRow label="الأوبريشن" value={shortName(o.employee?.full_name) || null} />
+            <InfoRow label="رحلة البيع" value={<InlineSelect label="رحلة البيع" value={stageValue(o)} options={STAGE_OPTIONS} colors={STAGE_COLOR} onChange={v => saveJourney(stagePatch(v))} />} />
+            <InfoRow label="حالة الطلب" value={<InlineSelect label="حالة الطلب" value={o.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} onChange={v => saveJourney({ request_status: v })} />} />
             <InfoRow label="المدينة" value={o.city} />
             <InfoRow label="المتابعة الجاية" value={o.follow_up_date ? <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} /> : null} />
             {o.notes && <InfoRow label="ملاحظات" value={o.notes} />}

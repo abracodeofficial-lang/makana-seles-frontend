@@ -1,5 +1,9 @@
 import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
+import { usePriceCategories } from '../../lib/usePriceCategories';
+import { MARKETING_TYPES } from '../../lib/marketingTypes';
+import { isUrl } from '../properties/PropertySections';
+import { STAGE_OPTIONS, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -7,28 +11,30 @@ import { useOpenParam } from '../../lib/useOpenParam';
 import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
-import { ownersApi, ownerBoardApi } from '../../api/services';
+import { ownersApi, ownerBoardApi, lookupApi } from '../../api/services';
 import useAuthStore from '../../store/authStore';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, FilterPanel, BreakdownPanel, CountBars,
-  InlineSelect,
+  InlineSelect, SectionTab,
 } from '../../components/ui';
-import { Plus, Pencil, Trash2, Building2, Users, Star, MessageCircle, X, Download, CheckCircle, ShieldCheck, Compass, Banknote, ChevronDown, Phone } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, Users, MessageCircle, X, Download, Route, FileSignature, ClipboardCheck, FolderOpen, Info, ExternalLink, ChevronDown, Phone } from 'lucide-react';
 
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 const waPhone = (p = '') => { const d = p.replace(/\D/g,''); return d.startsWith('966') ? d : d.startsWith('0') ? '966'+d.slice(1) : '966'+d; };
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-const STATUS_COLOR = { تم: 'green', لا: 'gray', جاري: 'amber', ملغي: 'red' };
 const TYPE_COLOR   = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
 const OWNER_TYPES  = Object.keys(TYPE_COLOR);
-const DEAL_STATUSES = ['لا', 'جاري', 'تم', 'ملغي'];
-const GROUPS = [{ value: 'A', label: 'المجموعة A' }, { value: 'B', label: 'المجموعة B' }, { value: 'C', label: 'المجموعة C' }];
+const AD_SOURCES   = ['تطبيق عقار', 'بيوت', 'حراج', 'لوحة على العقار', 'سوشال ميديا', 'معرفة شخصية'];
+const factPlace = (o) => [o.facts?.neighborhood, o.facts?.city].filter(Boolean).join('، ');
+const areaText  = (o) => (o.facts?.area ? `${Number(o.facts.area).toLocaleString('en-US')} م²` : null);
+const OutLink = ({ href, children }) => (isUrl(href)
+  ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-400 hover:underline">{children} <ExternalLink size={12} /></a> : null);
 
 // كرت المالك على الجوال — نفس كرت المهتم: المهم ظاهر دايماً، والباقي لما ينفتح
-function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onProps, onQuick }) {
+function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, onOpen, onEdit, onProps, onQuick }) {
   const [open, setOpen] = useState(false);
   const wa     = owner.whatsapp || owner.phone;
   const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
@@ -47,20 +53,23 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onP
         </span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
           {owner.phone ? <PhoneText value={owner.phone} /> : <span className="text-gray-500">بدون رقم</span>}
-          {owner.type && <span className="ms-auto"><Badge label={owner.type} color={TYPE_COLOR[owner.type] || 'gray'} /></span>}
+          <span className="ms-auto flex flex-wrap gap-1.5">
+            <Badge label={stageValue(owner).replace(':', ' · ')} color={STAGE_COLOR[stageValue(owner)] || 'gray'} />
+            {owner.request_status === 'مغلق' && <Badge label="مغلق" color="gray" />}
+          </span>
         </span>
         <span className="mt-2 grid grid-cols-3 gap-3 text-xs">
           <span className="min-w-0">
-            <span className="block text-gray-500">الأوبريشن</span>
-            <span className="block truncate text-gray-200">{shortName(owner.sales_employee_owners?.full_name) || '—'}</span>
+            <span className="block text-gray-500">نوع العقار</span>
+            <span className="block truncate text-gray-200">{owner.facts?.property_type || '—'}</span>
           </span>
           <span className="min-w-0">
             <span className="block text-gray-500">الكود</span>
             <span className="block truncate font-semibold text-blue-400"><bdi dir="ltr">{owner.owner_code}</bdi></span>
           </span>
           <span className="min-w-0">
-            <span className="block text-gray-500">العقارات</span>
-            <span className="block font-semibold text-gray-200 tabular-nums">{owner.properties_count}</span>
+            <span className="block text-gray-500">الموقع</span>
+            <span className="block truncate text-gray-200">{factPlace(owner) || '—'}</span>
           </span>
         </span>
       </button>
@@ -70,12 +79,20 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onP
           <dl className="divide-y divide-gray-800">
             {row('الأوبريشن', <InlineSelect label="الأوبريشن" value={owner.sales_employee_owners_id} options={operationOptions} disabled={!canEdit}
               allowEmpty emptyLabel="غير محدد" onChange={v => onQuick({ sales_employee_owners_id: v })} />)}
-            {row('نوع المالك', <InlineSelect label="نوع المالك" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
+            {row('أخصائي البيع', <InlineSelect label="أخصائي البيع" value={owner.sales_specialist_id} options={specialistOptions} disabled={!canEdit}
+              allowEmpty emptyLabel="غير محدد" onChange={v => onQuick({ sales_specialist_id: v })} />)}
+            {row('صفة المعلن', <InlineSelect label="صفة المعلن" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
               onChange={v => onQuick({ type: v })} />)}
-            {row('الحصري', <InlineSelect label="الحصرية" value={owner.exclusive_status} options={DEAL_STATUSES} colors={STATUS_COLOR} disabled={!canEdit}
-              onChange={v => onQuick({ exclusive_status: v })} />)}
-            {row('المجموعة', <InlineSelect label="المجموعة" value={owner.group} options={GROUPS} colors={{ A: 'purple', B: 'purple', C: 'purple' }} disabled={!canEdit}
-              allowEmpty emptyLabel="بدون مجموعة" onChange={v => onQuick({ group: v })} />)}
+            {row('رحلة البيع', <InlineSelect label="رحلة البيع" value={stageValue(owner)} options={STAGE_OPTIONS} colors={STAGE_COLOR} disabled={!canEdit}
+              onChange={v => onQuick(stagePatch(v))} />)}
+            {row('حالة الطلب', <InlineSelect label="حالة الطلب" value={owner.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} disabled={!canEdit}
+              onChange={v => onQuick({ request_status: v })} />)}
+            {row('المساحة', areaText(owner))}
+            {row('فئة العقار', owner.facts?.marketing_type)}
+            {row('فئة الموقع', owner.facts?.location_category)}
+            {row('فئة السعر', owner.facts?.price_category)}
+            {row('اللوكيشن', isUrl(owner.facts?.map_url) && <OutLink href={owner.facts.map_url}>فتح الموقع</OutLink>)}
+            {row('الإعلان', isUrl(owner.ad_url) ? <OutLink href={owner.ad_url}>{owner.ad_source || 'فتح الإعلان'}</OutLink> : owner.ad_source)}
           </dl>
           <Btn onClick={onOpen} className="w-full h-11 justify-center mt-2">فتح صفحة المالك</Btn>
           <button type="button" onClick={onProps} className={`${action} w-full mt-2`}><Building2 size={15} /> عقارات المالك ({owner.properties_count})</button>
@@ -94,6 +111,11 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onP
   );
 }
 
+const withCurrentSpecialist = (options, owner) => {
+  const id = owner?.sales_specialist_id;
+  if (!id || options.some(o => o.value === String(id))) return options;
+  return [...options, { value: String(id), label: shortName(owner.sales_specialist?.full_name) || `#${id}` }];
+};
 // الموظف المحدد حالياً لازم يضل ظاهر بالقائمة حتى لو انشال من الفريق
 const withCurrent = (options, owner) => {
   const id = owner?.sales_employee_owners_id;
@@ -103,6 +125,8 @@ const withCurrent = (options, owner) => {
 
 export default function OwnersPage() {
   const directions = useDirections();
+  const prices     = usePriceCategories();
+  const { data: typesData } = usePropertyTypes();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   const [filters, setFilters]       = useState({});
@@ -133,12 +157,12 @@ export default function OwnersPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const FILTER_KEYS = ['sales_employee_owners_id', 'exclusive_status', 'property_type_id', 'direction', 'price_range', 'type'];
+  const FILTER_KEYS = ['type', 'phone', 'request_status', 'property_type_id', 'price_range', 'location_category', 'marketing_type_id', 'stage'];
   const activeFilters = FILTER_KEYS.filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
 
-  // تعديل مباشر من الجدول (الصفة / الحصرية / المجموعة)
+  // تعديل مباشر من الجدول (الصفة / المرحلة / الحالة / الموظفين)
   const canEdit = useAuthStore(s => s.can)('owners', 'edit');
   const quickMut = useMutation({
     mutationFn: ({ id, ...data }) => ownersApi.update(id, data),
@@ -150,22 +174,17 @@ export default function OwnersPage() {
     onSuccess: () => { toast.success('تم حذف المالك'); detail.close(); qc.invalidateQueries(['owners']); },
   });
 
-  const stats          = data?.stats            || {};
-  const byOwnerType    = data?.by_owner_type    || [];
-  const byPropertyType = data?.by_property_type || [];
-  const byDirection    = data?.by_direction     || [];
-  const byPrice        = data?.by_price         || [];
+  const stats       = data?.stats || {};
+  const specialists = (data?.specialists || []).map(e => ({ value: String(e.id), label: shortName(e.full_name) }));
+  const typeOptions = (typesData || []).map(t => ({ value: String(t.id), label: t.name }));
 
-  // لوحة التوزيع: الفلاتر اللي بتتحكم فيها البوكسات
-  const BREAKDOWN = [
-    ['property_type_id', 'النوع', () => byPropertyType], ['direction', 'الاتجاه'],
-    ['price_range', 'السعر', () => byPrice.map(p => ({ id: p.value, label: p.label }))], ['type', 'نوع المالك'],
-  ];
-  const breakdownActive = BREAKDOWN.filter(([k]) => filters[k]).map(([k, group, list]) => ({
-    key: k, group, onClear: () => setF(k, ''),
-    label: list ? (list().find(x => String(x.id) === String(filters[k]))?.label || filters[k]) : filters[k],
+  // الفلاتر اللي بتتحكم فيها أرقام الداش بورد
+  const breakdownActive = [['stage', 'رحلة البيع'], ['request_status', 'حالة الطلب']].filter(([k]) => filters[k]).map(([key, group]) => ({
+    key, group, onClear: () => setF(key, ''),
+    label: key === 'stage' ? (filters.stage === 'إضافة:none' ? 'إضافة · غير محدد' : filters.stage.replace(':', ' · ')) : filters[key],
   }));
-  const clearBreakdown = () => setFilters(f => ({ ...f, ...Object.fromEntries(BREAKDOWN.map(([k]) => [k, undefined])), page: undefined }));
+  const clearBreakdown = () => setFilters(f => ({ ...f, stage: undefined, request_status: undefined, page: undefined }));
+  const stageBars = { isActive: i => filters.stage === i.value, onPick: i => toggleF('stage', i.value) };
 
   // التصدير بياخد نفس الفترة والفلاتر المطبّقة على الصفحة
   const handleExport = async () => {
@@ -181,14 +200,25 @@ export default function OwnersPage() {
 
       const rows = records.map(o => ({
         'الكود':            o.owner_code,
-        'الاسم':            o.name,
-        'نوع المالك':       o.type,
-        'الهاتف':           o.phone,
-        'المدينة':          o.city?.name || '—',
+        'اسم المعلن':       o.name,
+        'رقم التواصل':      o.phone,
+        'صفة المعلن':       o.type,
+        'نوع العقار':       o.facts?.property_type,
+        'المساحة':          o.facts?.area,
+        'المدينة':          o.facts?.city,
+        'الحي':             o.facts?.neighborhood,
+        'لوكيشن':           o.facts?.map_url,
+        'رابط الإعلان':     o.ad_url,
+        'مصدر الإعلان':     o.ad_source,
+        'فئة العقار':       o.facts?.marketing_type,
+        'فئة الموقع':       o.facts?.location_category,
+        'فئة السعر':        o.facts?.price_category,
+        'أخصائي البيع':     o.sales_specialist?.full_name,
+        'الأوبريشن':        o.sales_employee_owners?.full_name,
+        'رحلة البيع':       o.sale_stage,
+        'تفاصيل المرحلة':   o.sale_stage_detail,
+        'حالة الطلب':       o.request_status,
         'عدد العقارات':     o.properties_count,
-        'حالة الحصري':      o.exclusive_status,
-        'المجموعة':         o.group || '—',
-        'موظف الأوبريشن':   o.sales_employee_owners?.full_name || '—',
         'تاريخ الإضافة':    o.created_at?.slice(0, 10),
       }));
 
@@ -212,7 +242,7 @@ export default function OwnersPage() {
         subtitle="عرض وإدارة جميع الملاك والوكلاء"
         actions={
           <>
-            <SearchBox value={search} onChange={v => { setSearch(v); setFilters(f => ({ ...f, page: undefined })); }} placeholder="بحث بالاسم أو الكود..." />
+            <SearchBox value={search} onChange={v => { setSearch(v); setFilters(f => ({ ...f, page: undefined })); }} placeholder="بحث بالاسم أو الكود أو الجوال..." />
             <Btn onClick={() => { setEditing(null); setShowForm(true); }}>
               <Plus size={16} /> إضافة مالك جديد
             </Btn>
@@ -244,50 +274,37 @@ export default function OwnersPage() {
           </div>
         </div>
 
-        {/* ② العدادات — نفس عرض المهتمين، وكل رقم بالداش بورد بيفلتر القائمة */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {[
-              ['العقارات المضافة',        stats.properties_added,    Building2,   'text-blue-400'],
-              ['العقارات المقبولة',       stats.properties_accepted, CheckCircle, 'text-green-400'],
-              ['العقارات المضافة رسمياً', stats.properties_verified, ShieldCheck, 'text-purple-400'],
-            ].map(([label, value, Icon, tone]) => (
-              <div key={label} className="flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
-                <Icon size={18} className={`${tone} shrink-0`} />
-                <span className="text-sm font-bold text-gray-300">{label}</span>
-                <span className={`ms-auto sm:ms-0 text-2xl font-black tabular-nums ${tone}`}>{value ?? '—'}</span>
-              </div>
-            ))}
-          </div>
-          <BreakdownPanel title="داش بورد الملاك" storageKey="owners-breakdown-open"
-            hint="نوع العقار، الاتجاه، السعر ونوع المالك — اضغط لعرضها"
-            active={breakdownActive} onClearAll={clearBreakdown}>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 py-3">
-              <CountBars icon={<Building2 size={14}/>} title="حسب نوع العقار" items={byPropertyType}
-                isActive={i => String(filters.property_type_id) === String(i.id)} onPick={i => toggleF('property_type_id', i.id)} />
-              <CountBars icon={<Compass size={14}/>} title="حسب الاتجاه" items={byDirection}
-                isActive={i => filters.direction === i.label} onPick={i => toggleF('direction', i.label)} />
-              <CountBars icon={<Banknote size={14}/>} title="حسب السعر" items={byPrice}
-                isActive={i => filters.price_range === i.value} onPick={i => toggleF('price_range', i.value)} />
-              <CountBars icon={<Users size={14}/>} title={`حسب نوع المالك (${stats.total ?? 0})`} items={byOwnerType}
-                isActive={i => filters.type === i.label} onPick={i => toggleF('type', i.label)} />
+        {/* ② الداش بورد — كل رقم بيفلتر القائمة */}
+        <BreakdownPanel title="داش بورد الملاك" storageKey="owners-dashboard-open" defaultOpen
+          hint="عدد الملاك، رحلة البيع وحالة الطلب — اضغط لعرضها" active={breakdownActive} onClearAll={clearBreakdown}>
+          <div className="space-y-3 py-3">
+            <div className="flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
+              <Users size={18} className="text-blue-400 shrink-0" />
+              <span className="text-sm font-bold text-gray-300">عدد الملاك</span>
+              <span className="text-2xl font-black tabular-nums text-blue-400">{stats.total ?? '—'}</span>
             </div>
-          </BreakdownPanel>
-        </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <CountBars icon={<Route size={14}/>} title="رحلة البيع" items={data?.by_stage || []} {...stageBars} />
+              <CountBars icon={<ClipboardCheck size={14}/>} title="الموافقة" emptyText="ما في طلبات بالموافقة" items={data?.by_approval || []} {...stageBars} />
+              <CountBars icon={<FileSignature size={14}/>} title="الإضافة" emptyText="ما في عقارات مضافة" items={data?.by_added || []} {...stageBars} />
+              <CountBars icon={<FolderOpen size={14}/>} title="حالة الطلب" items={data?.by_status || []}
+                isActive={i => filters.request_status === i.value} onPick={i => toggleF('request_status', i.value)} />
+            </div>
+          </div>
+        </BreakdownPanel>
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <Select label="اسم الأوبريشن" value={filters.sales_employee_owners_id || ''}
-              onChange={e => setF('sales_employee_owners_id', e.target.value)} options={operationEmployees} />
-            <Select label="الحالة (حصري)" value={filters.exclusive_status || ''} onChange={e => setF('exclusive_status', e.target.value)}
-              options={['تم', 'لا', 'جاري', 'ملغي'].map(v => ({ value: v, label: v }))} />
-            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
-              options={byPropertyType.map(t => ({ value: String(t.id), label: t.label }))} />
-            <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
-              options={directions} />
-            <Select label="سعر العقار" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)}
-              options={byPrice.map(p => ({ value: p.value, label: p.label }))} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <Select label="صفة المعلن" value={filters.type || ''} onChange={e => setF('type', e.target.value)} options={toOptions(OWNER_TYPES)} />
+            <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" value={filters.phone || ''} onChange={e => setF('phone', e.target.value)} />
+            <Select label="حالة الطلب" value={filters.request_status || ''} onChange={e => setF('request_status', e.target.value)} options={toOptions(REQUEST_STATUSES)} />
+            <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)} options={typeOptions} />
+            <Select label="فئة السعر" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)} options={prices} />
+            <Select label="فئة الموقع" value={filters.location_category || ''} onChange={e => setF('location_category', e.target.value)} options={directions} />
+            <Select label="فئة العقار" value={filters.marketing_type_id || ''} onChange={e => setF('marketing_type_id', e.target.value)} options={MARKETING_TYPES} />
+            <Select label="مرحلة الطلب" value={filters.stage || ''} onChange={e => setF('stage', e.target.value)}
+              options={filters.stage === 'إضافة:none' ? [...STAGE_FILTERS, { value: 'إضافة:none', label: 'إضافة · غير محدد' }] : STAGE_FILTERS} />
           </div>
         </FilterPanel>
 
@@ -296,7 +313,7 @@ export default function OwnersPage() {
           {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
           <div className="sm:hidden p-2.5 space-y-2.5">
             {data?.data?.data?.map(owner => (
-              <OwnerMobileCard key={owner.id} owner={owner} canEdit={canEdit} operationOptions={withCurrent(operationEmployees, owner)}
+              <OwnerMobileCard key={owner.id} owner={owner} canEdit={canEdit} operationOptions={withCurrent(operationEmployees, owner)} specialistOptions={withCurrentSpecialist(specialists, owner)}
                 onOpen={() => detail.open(owner.id)}
                 onProps={() => setShowProps(owner.id)}
                 onEdit={() => { setEditing(owner); setShowForm(true); }}
@@ -304,46 +321,50 @@ export default function OwnersPage() {
             ))}
           </div>
           <div className="hidden sm:block">
-          <Table headers={['الكود','اسم المالك','الأوبريشن','نوع المالك','الهاتف','العقارات','حصري','المجموعة','']}>
+          <Table headers={['اسم المعلن','رقم التواصل','صفة المعلن','نوع العقار','الموقع','فئة السعر','أخصائي البيع','الأوبريشن','رحلة البيع','حالة الطلب','العقارات','']}>
             {data?.data?.data?.map(owner => (
               <Tr key={owner.id} onClick={() => detail.open(owner.id)}>
-                <Td className="text-xs font-semibold whitespace-nowrap"><bdi dir="ltr">{owner.owner_code}</bdi></Td>
                 <Td>
-                  <div className="flex items-center gap-2">
-                    <Avatar name={owner.name} size="sm" />
-                    <span className="block max-w-[220px] truncate font-semibold text-gray-100" title={owner.name || undefined}>{owner.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
-                  </div>
+                  <span className="block max-w-[180px] truncate font-semibold text-gray-100" title={owner.name || undefined}>{owner.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
+                  <bdi dir="ltr" className="text-xs text-gray-500">{owner.owner_code}</bdi>
+                </Td>
+                <Td className="text-xs text-gray-400">
+                  <span className="flex items-center gap-2">
+                    <span className="flex-1"><PhoneText value={owner.phone || owner.whatsapp} /></span>
+                    {(owner.whatsapp || owner.phone) && (
+                      <a href={`https://wa.me/${waPhone(owner.whatsapp || owner.phone)}`} target="_blank" rel="noopener noreferrer" title="واتساب المعلن" aria-label="واتساب المعلن"
+                        onClick={e => e.stopPropagation()} className="shrink-0 rounded-lg bg-green-600 hover:bg-green-500 text-white p-1.5 transition-colors"><MessageCircle size={13} /></a>
+                    )}
+                  </span>
+                </Td>
+                <Td>
+                  <InlineSelect label="صفة المعلن" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
+                    onChange={v => quickMut.mutateAsync({ id: owner.id, type: v })} />
+                </Td>
+                <Td className="text-xs">{owner.facts?.property_type || <Dash />}{areaText(owner) && <span className="block text-gray-500">{areaText(owner)}</span>}</Td>
+                <Td className="text-xs">{factPlace(owner) || <Dash />}{owner.facts?.location_category && <span className="block text-gray-500">{owner.facts.location_category}</span>}</Td>
+                <Td className="text-xs whitespace-nowrap">{owner.facts?.price_category || <Dash />}</Td>
+                <Td>
+                  <InlineSelect label="أخصائي البيع" value={owner.sales_specialist_id} options={withCurrentSpecialist(specialists, owner)} disabled={!canEdit}
+                    allowEmpty emptyLabel="غير محدد" onChange={v => quickMut.mutateAsync({ id: owner.id, sales_specialist_id: v })} />
                 </Td>
                 <Td>
                   <InlineSelect label="الأوبريشن" value={owner.sales_employee_owners_id} options={withCurrent(operationEmployees, owner)} disabled={!canEdit}
                     allowEmpty emptyLabel="غير محدد" onChange={v => quickMut.mutateAsync({ id: owner.id, sales_employee_owners_id: v })} />
                 </Td>
                 <Td>
-                  <InlineSelect label="نوع المالك" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
-                    onChange={v => quickMut.mutateAsync({ id: owner.id, type: v })} />
+                  <InlineSelect label="رحلة البيع" value={stageValue(owner)} options={STAGE_OPTIONS} colors={STAGE_COLOR} disabled={!canEdit}
+                    onChange={v => quickMut.mutateAsync({ id: owner.id, ...stagePatch(v) })} />
                 </Td>
-                <Td className="text-xs text-gray-400">
-                  <span className="flex items-center gap-2">
-                    <span className="flex-1"><PhoneText value={owner.phone || owner.whatsapp} /></span>
-                    {(owner.whatsapp || owner.phone) && (
-                      <a href={`https://wa.me/${waPhone(owner.whatsapp || owner.phone)}`} target="_blank" rel="noopener noreferrer" title="واتساب المالك" aria-label="واتساب المالك"
-                        onClick={e => e.stopPropagation()} className="shrink-0 rounded-lg bg-green-600 hover:bg-green-500 text-white p-1.5 transition-colors"><MessageCircle size={13} /></a>
-                    )}
-                  </span>
+                <Td>
+                  <InlineSelect label="حالة الطلب" value={owner.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} disabled={!canEdit}
+                    onChange={v => quickMut.mutateAsync({ id: owner.id, request_status: v })} />
                 </Td>
                 <Td>
                   <button onClick={e => { e.stopPropagation(); setShowProps(owner.id); }}
                     className="text-blue-400 hover:text-blue-300 text-xs font-semibold flex items-center gap-1">
                     <Building2 size={13}/> {owner.properties_count}
                   </button>
-                </Td>
-                <Td>
-                  <InlineSelect label="الحصرية" value={owner.exclusive_status} options={DEAL_STATUSES} colors={STATUS_COLOR} disabled={!canEdit}
-                    onChange={v => quickMut.mutateAsync({ id: owner.id, exclusive_status: v })} />
-                </Td>
-                <Td>
-                  <InlineSelect label="المجموعة" value={owner.group} options={GROUPS} colors={{ A: 'purple', B: 'purple', C: 'purple' }} disabled={!canEdit}
-                    allowEmpty emptyLabel="بدون مجموعة" onChange={v => quickMut.mutateAsync({ id: owner.id, group: v })} />
                 </Td>
                 <Td>
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -377,7 +398,8 @@ export default function OwnersPage() {
         </Card>
       </div>
 
-      <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)} />
+      <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)}
+        specialistOptions={withCurrentSpecialist(specialists, editing)} typeOptions={typeOptions} />
       {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending}
         onDelete={() => confirm('حذف المالك؟') && deleteMut.mutate(showDetail)} />}
       {showProps  && <OwnerProperties id={showProps} onClose={() => setShowProps(null)} />}
@@ -393,52 +415,79 @@ const waCodePreview = (n = '') => {
   return d.length >= 4 ? d.slice(-4) : '';
 };
 
+const Dash = () => <span className="text-gray-600">—</span>;
+const toOptions = (list) => list.map(v => ({ value: v, label: v }));
+const usePropertyTypes = () => useQuery({
+  queryKey: ['lookup-property-types', 'active'],
+  queryFn: () => lookupApi.propertyTypes().then(r => (r.data?.data || []).filter(t => t.is_active !== false)),
+  staleTime: 300_000,
+});
+
 const OWNER_DEFAULTS = {
-  name: '', type: 'مالك', phone: '', whatsapp: '', address: '',
-  sales_employee_owners_id: '', exclusive_status: 'لا', brokerage_status: 'لا', group: '',
-  photo_status: 'جديد', design_status: 'جديد',
-  video_status: 'جديد', publishing_status: 'جديد', notes: '',
+  name: '', type: 'مالك', phone: '', property_type_id: '', area: '', city_id: '', neighborhood_id: '',
+  map_url: '', ad_url: '', ad_source: '', marketing_type_id: '', location_category: '', price_category: '',
+  sales_specialist_id: '', request_status: 'مفتوح', stage: 'تواصل', sales_employee_owners_id: '', notes: '',
+  // معلومات إضافية (قديمة)
+  whatsapp: '', exclusive_status: 'لا', brokerage_status: 'لا', group: '', price_update_date: '', agreement_end_date: '', address: '',
+  photo_status: 'جديد', design_status: 'جديد', video_status: 'جديد', publishing_status: 'جديد',
 };
 
-function OwnerForm({ open, onClose, editing, operationOptions }) {
+function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions, typeOptions }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(OWNER_DEFAULTS);
   const [loading, setLoading] = useState(false);
+  const [more, setMore] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const field = (k) => ({ value: form[k] ?? '', onChange: e => set(k, e.target.value) });
+  const directions = useDirections(form.location_category);
+  const prices     = usePriceCategories();
+  const { data: cities } = useQuery({ queryKey: ['lookup-cities'], queryFn: () => lookupApi.cities().then(r => r.data), staleTime: 300_000, enabled: open });
+  const { data: neighborhoods } = useQuery({
+    queryKey: ['lookup-neighborhoods', String(form.city_id || '')],
+    queryFn: () => lookupApi.neighborhoods(form.city_id).then(r => r.data),
+    enabled: open && !!form.city_id,
+  });
+  const named = (list) => (list || []).map(x => ({ value: String(x.id), label: x.name }));
 
   useEffect(() => {
-    if (open) {
-      setForm(editing ? {
-        ...OWNER_DEFAULTS,
-        ...editing,
-        price_update_date:  toDateInput(editing.price_update_date),
-        agreement_end_date: toDateInput(editing.agreement_end_date),
-      } : OWNER_DEFAULTS);
-    }
+    if (!open) return;
+    setMore(false);
+    if (!editing) { setForm(OWNER_DEFAULTS); return; }
+    // حقول الفورم بس، حتى ما ينبعت شي تاني من بيانات المالك
+    const own = Object.fromEntries(Object.keys(OWNER_DEFAULTS).map(k => [k, editing[k] ?? OWNER_DEFAULTS[k]]));
+    setForm({
+      ...own, stage: stageValue(editing),
+      whatsapp: editing.whatsapp === editing.phone ? '' : (editing.whatsapp || ''),
+      price_update_date:  toDateInput(editing.price_update_date),
+      agreement_end_date: toDateInput(editing.agreement_end_date),
+    });
   }, [open, editing]);
 
   const handleSave = async () => {
-    if (!waCodePreview(form.whatsapp)) {
-      toast.error(form.whatsapp ? 'رقم الواتساب لازم يكون فيه 4 أرقام على الأقل' : 'رقم الواتساب مطلوب');
+    if (!waCodePreview(form.phone)) {
+      toast.error(form.phone ? 'رقم التواصل لازم يكون فيه 4 أرقام على الأقل' : 'رقم التواصل مطلوب');
       return;
     }
+    if (!form.type) { toast.error('اختار صفة المعلن'); return; }
     setLoading(true);
     try {
-      if (editing) await ownersApi.update(editing.id, form);
-      else         await ownersApi.create(form);
+      const { stage, ...rest } = form;
+      const payload = { ...rest, ...stagePatch(stage || 'تواصل'), request_status: rest.request_status || 'مفتوح' };
+      if (editing) await ownersApi.update(editing.id, payload);
+      else         await ownersApi.create(payload);
       toast.success(editing ? 'تم التحديث' : 'تم إضافة المالك');
-      qc.invalidateQueries(['owners']);
+      ['owners', 'owner', 'owner-board'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
     } catch (err) {
       const errors = err.response?.data?.errors;
-      if (errors) Object.values(errors).flat().forEach(e => toast.error(e));
+      if (errors) Object.values(errors).flat().slice(1).forEach(e => toast.error(e));
     } finally { setLoading(false); }
   };
 
-  const typeOpts   = ['مالك','وكيل','وسيط','مكتب','مطور','مشروع'].map(v => ({ value: v, label: v }));
-  const statusOpts = ['تم','لا','جاري','ملغي'].map(v => ({ value: v, label: v }));
-  const mediaOpts  = ['جديد','تم','جاري','معلق','ملغي'].map(v => ({ value: v, label: v }));
-  const groupOpts  = ['A','B','C'].map(v => ({ value: v, label: `المجموعة ${v}` }));
+  const statusOpts = toOptions(['تم','لا','جاري','ملغي']);
+  const mediaOpts  = toOptions(['جديد','تم','جاري','معلق','ملغي']);
+  const code = waCodePreview(form.whatsapp) || waCodePreview(form.phone);
+  const stageOptions = STAGE_OPTIONS.some(o => o.value === form.stage) ? STAGE_OPTIONS : [...STAGE_OPTIONS, { value: form.stage, label: form.stage }];
 
   return (
     <Modal open={open} onClose={onClose}
@@ -451,34 +500,46 @@ function OwnerForm({ open, onClose, editing, operationOptions }) {
         </>
       }>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input  label="اسم المالك"        value={form.name}  onChange={e => set('name', e.target.value)} placeholder="الاسم الكامل" />
-        <Select label="نوع المالك *"         value={form.type}  onChange={e => set('type', e.target.value)} options={typeOpts} />
-        <Input dir="ltr"  label="رقم الهاتف *"         value={form.phone}     onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
+        <Input label="اسم المعلن" {...field('name')} placeholder="الاسم الكامل" />
         <div className="space-y-1">
-          <Input dir="ltr"  label="رقم الواتساب *"       value={form.whatsapp || ''} onChange={e => set('whatsapp', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
-          {!editing && (
-            <p className="text-xs text-gray-500">
-              كود المالك: {waCodePreview(form.whatsapp)
-                ? <b className="text-blue-300 font-mono">{waCodePreview(form.whatsapp)}</b>
-                : 'بيتولّد تلقائياً من آخر 4 أرقام بالواتساب'}
-            </p>
-          )}
+          <Input dir="ltr" label="رقم التواصل *" value={form.phone || ''} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
+          {!editing && <p className="text-xs text-gray-500">كود المالك: {code ? <b className="text-blue-300 font-mono">{code}</b> : 'بيتولّد تلقائياً من آخر 4 أرقام'}</p>}
         </div>
-        <Select label="حالة الحصري"          value={form.exclusive_status}  onChange={e => set('exclusive_status', e.target.value)}  options={statusOpts} />
-        <Select label="حالة الوساطة"         value={form.brokerage_status}  onChange={e => set('brokerage_status', e.target.value)}  options={statusOpts} />
-        <Input  label="تاريخ تحديث السعر"    value={form.price_update_date || ''}    onChange={e => set('price_update_date', e.target.value)}    type="date" />
-        <Input  label="تاريخ انتهاء الاتفاق" value={form.agreement_end_date || ''}   onChange={e => set('agreement_end_date', e.target.value)}   type="date" />
-        <Select label="المجموعة"             value={form.group || ''}       onChange={e => set('group', e.target.value)}             options={groupOpts} />
-        <Select label="اسم الأوبريشن"        value={form.sales_employee_owners_id || ''} onChange={e => set('sales_employee_owners_id', e.target.value)} options={operationOptions} />
-        <Select label="حالة التصوير"         value={form.photo_status}      onChange={e => set('photo_status', e.target.value)}      options={mediaOpts} />
-        <Select label="حالة التصميم"         value={form.design_status}     onChange={e => set('design_status', e.target.value)}     options={mediaOpts} />
-        <Select label="حالة الفيديو"         value={form.video_status}      onChange={e => set('video_status', e.target.value)}      options={mediaOpts} />
-        <Select label="حالة النشر"           value={form.publishing_status} onChange={e => set('publishing_status', e.target.value)} options={mediaOpts} />
-        <div className="sm:col-span-2">
-          <Input label="العنوان" value={form.address || ''} onChange={e => set('address', e.target.value)} />
+        <Select label="صفة المعلن *" clearable={false} {...field('type')} options={toOptions(OWNER_TYPES)} />
+        <Select label="نوع العقار" {...field('property_type_id')} options={typeOptions} />
+        <Input label="المساحة (م²)" type="number" min="0" step="any" dir="ltr" {...field('area')} />
+        <Select label="المدينة" value={form.city_id || ''} onChange={e => setForm(f => ({ ...f, city_id: e.target.value, neighborhood_id: '' }))} options={named(cities)} />
+        <Select label="الحي" {...field('neighborhood_id')} options={form.city_id ? named(neighborhoods) : []} disabled={!form.city_id} />
+        <Input label="لوكيشن" dir="ltr" {...field('map_url')} placeholder="https://maps.app.goo.gl/..." />
+        <Input label="رابط الإعلان" dir="ltr" {...field('ad_url')} placeholder="https://" />
+        <div>
+          <Input label="مصدر الإعلان" {...field('ad_source')} list="ad-sources" placeholder="اختار أو اكتب" />
+          <datalist id="ad-sources">{AD_SOURCES.map(v => <option key={v} value={v} />)}</datalist>
         </div>
+        <Select label="فئة العقار" {...field('marketing_type_id')} options={MARKETING_TYPES} />
+        <Select label="فئة الموقع" {...field('location_category')} options={directions} />
+        <Select label="فئة السعر" {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
+        <Select label="أخصائي البيع" {...field('sales_specialist_id')} options={specialistOptions} />
+        <Select label="حالة الطلب" clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
+        <Select label="رحلة البيع" clearable={false} {...field('stage')} options={stageOptions} />
+        <Select label="الأوبريشن" {...field('sales_employee_owners_id')} options={operationOptions} />
+        <div className="sm:col-span-2"><Textarea label="ملاحظات" {...field('notes')} /></div>
         <div className="sm:col-span-2">
-          <Textarea label="ملاحظات" value={form.notes || ''} onChange={e => set('notes', e.target.value)} />
+          <SectionTab icon={<Info size={16} />} title="معلومات إضافية" open={more} onToggle={() => setMore(m => !m)}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input dir="ltr" label="رقم الواتساب (إذا غير رقم التواصل)" value={form.whatsapp || ''} onChange={e => set('whatsapp', e.target.value.replace(/\s+/g, ''))} />
+              <Input  label="العنوان" {...field('address')} />
+              <Select label="حالة الحصري" {...field('exclusive_status')} options={statusOpts} />
+              <Select label="حالة الوساطة" {...field('brokerage_status')} options={statusOpts} />
+              <Input  label="تاريخ تحديث السعر" type="date" {...field('price_update_date')} />
+              <Input  label="تاريخ انتهاء الاتفاق" type="date" {...field('agreement_end_date')} />
+              <Select label="المجموعة" {...field('group')} options={['A','B','C'].map(v => ({ value: v, label: `المجموعة ${v}` }))} />
+              <Select label="حالة التصوير" {...field('photo_status')} options={mediaOpts} />
+              <Select label="حالة التصميم" {...field('design_status')} options={mediaOpts} />
+              <Select label="حالة الفيديو" {...field('video_status')} options={mediaOpts} />
+              <Select label="حالة النشر" {...field('publishing_status')} options={mediaOpts} />
+            </div>
+          </SectionTab>
         </div>
       </div>
     </Modal>
@@ -510,10 +571,14 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
         <div>
           <p className="text-lg font-bold text-gray-100">{o.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</p>
           <p className="text-xs text-gray-500">{o.owner_code}</p>
-          <Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} />
+          <span className="flex flex-wrap gap-1.5 mt-1">
+            <Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} />
+            <Badge label={stageValue(o).replace(':', ' · ')} color={STAGE_COLOR[stageValue(o)] || 'gray'} />
+            <Badge label={o.request_status} color={REQUEST_COLOR[o.request_status]} />
+          </span>
         </div>
       </div>
-      <InfoRow label="الهاتف"          value={<PhoneText value={o.phone} />} />
+      <InfoRow label="رقم التواصل"     value={<PhoneText value={o.phone} />} />
       {o.whatsapp && (
         <div className="flex items-center justify-between py-1.5 border-b border-gray-800 text-xs">
           <span className="text-gray-500">واتساب</span>
@@ -527,7 +592,18 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
           </a>
         </div>
       )}
-      <InfoRow label="المدينة"         value={o.city?.name} />
+      <InfoRow label="نوع العقار"      value={o.facts.property_type} />
+      <InfoRow label="المساحة"         value={areaText(o)} />
+      <InfoRow label="المدينة"         value={o.facts.city} />
+      <InfoRow label="الحي"            value={o.facts.neighborhood} />
+      <InfoRow label="لوكيشن"          value={isUrl(o.facts.map_url) ? <OutLink href={o.facts.map_url}>فتح الموقع</OutLink> : null} />
+      <InfoRow label="رابط الإعلان"    value={isUrl(o.ad_url) ? <OutLink href={o.ad_url}>فتح الإعلان</OutLink> : null} />
+      <InfoRow label="مصدر الإعلان"    value={o.ad_source} />
+      <InfoRow label="فئة العقار"      value={o.facts.marketing_type} />
+      <InfoRow label="فئة الموقع"      value={o.facts.location_category} />
+      <InfoRow label="فئة السعر"       value={o.facts.price_category} />
+      <InfoRow label="أخصائي البيع"    value={shortName(o.sales_specialist?.full_name)} />
+      <InfoRow label="الأوبريشن"       value={shortName(o.sales_employee_owners?.full_name)} />
       <InfoRow label="حالة الحصري"    value={o.exclusive_status} />
       <InfoRow label="حالة الوساطة"   value={o.brokerage_status} />
       <InfoRow label="المجموعة"        value={o.group ? `المجموعة ${o.group}` : null} />

@@ -38,6 +38,7 @@ export const ownerBoardApi = {
   list:      (params)   => client.get('/owner-board', { params }),
   show:      (id)       => client.get(`/owner-board/${id}`),
   addUpdate: (id, data) => client.post(`/owner-board/${id}/updates`, data),
+  journey:   (id, data) => client.patch(`/owner-board/${id}/journey`, data),
   assign:    (data)     => client.post('/owner-board/assign', data),
   team:         ()     => client.get('/owner-board/team'),
   addMember:    (id)   => client.post('/owner-board/team', { employee_id: id }),
