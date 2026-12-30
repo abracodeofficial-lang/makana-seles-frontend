@@ -173,6 +173,9 @@ function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sen
   );
 }
 
+// زر "إضافة عقار هولد" مخفي بطلب الإدارة. true بترجّعه، وكل شي وراه شغال
+const SHOW_HOLD_BUTTON = false;
+
 export default function PropertiesPage() {
   const priceCategories = usePriceCategories();
   const qc = useQueryClient();
@@ -337,9 +340,9 @@ export default function PropertiesPage() {
                 <FileText size={16}/> المسودات ({drafts.length})
               </Btn>
             )}
-            <Btn variant="outline" onClick={() => { setEditing(null); setHoldMode(true); setShowForm(true); }}>
+            {SHOW_HOLD_BUTTON && <Btn variant="outline" onClick={() => { setEditing(null); setHoldMode(true); setShowForm(true); }}>
               <Plus size={16}/> إضافة عقار هولد
-            </Btn>
+            </Btn>}
             <Btn onClick={() => { setEditing(null); setHoldMode(false); setShowForm(true); }}>
               <Plus size={16}/> إضافة عقار جديد
             </Btn>
