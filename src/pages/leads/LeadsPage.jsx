@@ -9,7 +9,7 @@ import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav'
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
 import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
-import { PageHeader } from '../../components/layout/Layout';
+import { PageHeader, useIsAdmin } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
   PhoneText, MoneyInput, formatMoney, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
@@ -42,6 +42,13 @@ function BadgeSelect(props) {
   return <InlineSelect {...props} />;
 }
 
+// درجة الاهتمام بتتبع رحلة العميل لحالها: التعديل للأدمن بس، والباقي عرض
+function LevelSelect({ value, onChange }) {
+  const { isAdmin } = useIsAdmin();
+  const { names, colors } = useInterestLevels();
+  return <BadgeSelect disabled={!isAdmin} value={value} options={withCurrentLevel(names, value)} colors={colors} onChange={onChange} />;
+}
+
 // "بين 4-10M" بالعربي بتنعرض "10M-4" — نعزل المقطع الرقمي كنص LTR
 export const ltrNums = (s) => String(s).replace(/[\d.]+\s*[-–]\s*[\d.]+\s*M?/g, m => `⁦${m}⁩`);
 
@@ -64,7 +71,6 @@ const waPhone = (p = '') => { const d = p.replace(/\D/g, ''); return p.trim().st
 
 // كرت المهتم على الجوال: المهم ظاهر دايماً، والباقي لما ينفتح
 function LeadMobileCard({ lead, onOpen, onEdit, onQuick }) {
-  const { names: levelNames, colors: levelColors } = useInterestLevels();
   const [open, setOpen] = useState(false);
   const closed = lead.request_status === 'مغلق';
   const codes  = (lead.properties || []).map(p => p.property_code).filter(Boolean);
@@ -117,7 +123,7 @@ function LeadMobileCard({ lead, onOpen, onEdit, onQuick }) {
               onChange={v => onQuick({ applicant_type: v })} />)}
             {row('حالة الطلب', <BadgeSelect value={lead.request_status} options={['مفتوح', 'مغلق']} colors={STATUS_COLOR}
               onChange={v => onQuick({ request_status: v })} />)}
-            {row('درجة الاهتمام', <BadgeSelect value={lead.update_status} options={withCurrentLevel(levelNames, lead.update_status)} colors={levelColors}
+            {row('درجة الاهتمام', <LevelSelect value={lead.update_status}
               onChange={v => onQuick({ update_status: v, update_date: todayISO() })} />)}
             {row('تاريخ التحديث', lead.update_date && formatDate(lead.update_date))}
           </dl>
@@ -154,7 +160,7 @@ const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'pr
 const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'update_status', 'status', 'actions'];
 
 export default function LeadsPage() {
-  const { names: levelNames, all: allLevels, colors: levelColors } = useInterestLevels();
+  const { all: allLevels } = useInterestLevels();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
@@ -392,7 +398,7 @@ export default function LeadsPage() {
                     follow_date: <Td key="follow_date" className="text-xs whitespace-nowrap">{!closed && lead.follow_up_date ? formatDate(lead.follow_up_date) : dash}</Td>,
                     follow_status: <Td key="follow_status">{!closed && lead.follow_up_date ? <FollowUpBadge date={lead.follow_up_date} /> : dash}</Td>,
                     update_status: <Td key="update_status">
-                      <BadgeSelect value={lead.update_status} options={withCurrentLevel(levelNames, lead.update_status)} colors={levelColors}
+                      <LevelSelect value={lead.update_status}
                         onChange={v => quickMut.mutateAsync({ id: lead.id, update_status: v, update_date: todayISO() })} />
                     </Td>,
                     update_date: <Td key="update_date" className="text-xs whitespace-nowrap">{lead.update_date ? formatDate(lead.update_date) : dash}</Td>,
@@ -639,14 +645,17 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
   });
   const phoneTaken = phoneToCheck && phoneToCheck === form.phone && phoneCheck?.taken ? phoneCheck.message : '';
 
+  const { isAdmin } = useIsAdmin();
+  const canLevel = !editing || isAdmin;
   const handleSave = async () => {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
     if (phoneTaken) { toast.error(phoneTaken); return; }
     if (!editing && !form.operation_employee_id) { toast.error('اختار موظف الأوبريشن'); return; }
-    if (!form.update_status) { toast.error('اختار درجة الاهتمام'); return; }
+    if (canLevel && !form.update_status) { toast.error('اختار درجة الاهتمام'); return; }
     setLoading(true);
     const { properties, requests: _r, ...rest } = form; // eslint-disable-line no-unused-vars
     const payload = { ...rest, property_ids: properties.map(p => p.id) };
+    if (!canLevel) delete payload.update_status;
     try {
       if (editing) await leadsApi.update(editing.id, payload);
       else         await leadsApi.create(payload);
@@ -689,8 +698,8 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
         )}
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
-        <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
-          options={withCurrentLevel(levelNames, form.update_status).map(v => ({ value: v, label: v }))} />
+        {canLevel && <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
+          options={withCurrentLevel(levelNames, form.update_status).map(v => ({ value: v, label: v }))} />}
         {editing ? (
           <p className="sm:col-span-2 text-xs text-gray-500 p-3 rounded-xl bg-gray-800 border border-gray-700">
             التحديثات والمتابعة وحالة الطلب وموظف الأوبريشن صاروا لكل طلب لحاله — من <b className="text-gray-300">تفاصيل المهتم ← سجل الطلب</b>، وكل تعديل باين مين عمله.
@@ -1369,7 +1378,7 @@ function LocationForm({ lead, requestId, visit, booking = false, onClose, onSent
 }
 
 export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
-  const { names: levelNames, colors: levelColors } = useInterestLevels();
+  const { colors: levelColors } = useInterestLevels();
   const qc = useQueryClient();
   const limited = useAuthStore(s => s.limited); // الأخصائي: بيانات المهتم للعرض بس
   const [showVisitForm, setShowVisitForm]   = useState(false);
@@ -1440,7 +1449,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
-          <BadgeSelect disabled={limited} value={l.update_status} options={withCurrentLevel(levelNames, l.update_status)} colors={levelColors}
+          <LevelSelect value={l.update_status}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       {l.visits?.length > 0 && (
