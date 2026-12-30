@@ -117,6 +117,7 @@ export const leadsApi = {
   export:                (params)   => client.get('/leads/export', { params }),
   phoneCheck:            (phone, except) => client.get('/leads/phone-check', { params: { phone, except } }),
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
+  propertyNextCode:      (params)   => client.get('/leads/property-next-code', { params }),
   propertyStore:         (data)     => client.post('/leads/property', data),
   propertySuggest:       (q)        => client.get('/leads/property-suggest', { params: { q } }),
 };
