@@ -5,20 +5,21 @@ import { usePriceCategories } from '../../lib/usePriceCategories';
 import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { isUrl } from '../properties/PropertySections';
 import { STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import OwnerForm, { TYPE_COLOR, OWNER_TYPES, toOptions } from './OwnerForm';
 import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useOpenParam } from '../../lib/useOpenParam';
 import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
-import { ownersApi, ownerBoardApi, lookupApi } from '../../api/services';
+import { ownersApi, ownerBoardApi } from '../../api/services';
 import useAuthStore from '../../store/authStore';
 import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
-  Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, FilterPanel, BreakdownPanel, CountBars,
+  SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, FilterPanel, BreakdownPanel, CountBars,
   InlineSelect,
 } from '../../components/ui';
 import { Plus, Pencil, Trash2, Building2, Users, MessageCircle, X, Download, Route, FileSignature, ClipboardCheck, FolderOpen, ExternalLink, ChevronDown, Phone } from 'lucide-react';
@@ -26,9 +27,6 @@ import { Plus, Pencil, Trash2, Building2, Users, MessageCircle, X, Download, Rou
 const waPhone = (p = '') => { const d = p.replace(/\D/g,''); return d.startsWith('966') ? d : d.startsWith('0') ? '966'+d.slice(1) : '966'+d; };
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-const TYPE_COLOR   = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
-const OWNER_TYPES  = Object.keys(TYPE_COLOR);
-const AD_SOURCES   = ['تطبيق عقار', 'بيوت', 'حراج', 'لوحة على العقار', 'سوشال ميديا', 'معرفة شخصية'];
 const factPlace = (o) => [o.facts?.neighborhood, o.facts?.city].filter(Boolean).join('، ');
 const areaText  = (o) => (o.facts?.area ? `${Number(o.facts.area).toLocaleString('en-US')} م²` : null);
 const OutLink = ({ href, children }) => (isUrl(href)
@@ -396,130 +394,7 @@ export default function OwnersPage() {
 }
 
 
-// كود المالك بيتولّد بالسيرفر من آخر 4 أرقام بالواتساب — هون بس للمعاينة
-const waCodePreview = (n = '') => {
-  const d = String(n).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, '');
-  return d.length >= 4 ? d.slice(-4) : '';
-};
-
 const Dash = () => <span className="text-gray-600">—</span>;
-const toOptions = (list) => list.map(v => ({ value: v, label: v }));
-const OWNER_DEFAULTS = {
-  name: '', type: 'مالك', phone: '', property_type_id: '', area: '', city_id: '', neighborhood_id: '',
-  map_url: '', ad_url: '', ad_source: '', marketing_type_id: '', location_category: '', price_category: '',
-  request_status: 'مفتوح', stage: 'تواصل', sales_employee_owners_id: '', notes: '',
-};
-
-// كل الحقول إلزامية، ما عدا الاسم والملاحظات. [الحقل، اسمه، اسمه ببيانات عقار المالك]
-const REQUIRED_FIELDS = [
-  ['phone', 'رقم التواصل'], ['type', 'صفة المعلن'], ['property_type_id', 'نوع العقار', 'property_type'],
-  ['area', 'المساحة', 'area'], ['city_id', 'المدينة', 'city'], ['neighborhood_id', 'الحي', 'neighborhood'], ['map_url', 'لوكيشن', 'map_url'],
-  ['ad_url', 'رابط الإعلان'], ['ad_source', 'مصدر الإعلان'], ['marketing_type_id', 'فئة العقار', 'marketing_type'],
-  ['location_category', 'فئة الموقع', 'location_category'], ['price_category', 'فئة السعر', 'price_category'],
-  ['request_status', 'حالة الطلب'], ['stage', 'رحلة البيع'], ['sales_employee_owners_id', 'الأوبريشن'],
-];
-
-function OwnerForm({ open, onClose, editing, operationOptions, typeOptions }) {
-  const qc = useQueryClient();
-  const [form, setForm] = useState(OWNER_DEFAULTS);
-  const [loading, setLoading] = useState(false);
-  const [tried, setTried] = useState(false);
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const directions = useDirections(form.location_category);
-  const prices     = usePriceCategories();
-  const { data: cities } = useQuery({ queryKey: ['lookup-cities'], queryFn: () => lookupApi.cities().then(r => r.data), staleTime: 300_000, enabled: open });
-  const { data: neighborhoods } = useQuery({
-    queryKey: ['lookup-neighborhoods', String(form.city_id || '')],
-    queryFn: () => lookupApi.neighborhoods(form.city_id).then(r => r.data),
-    enabled: open && !!form.city_id,
-  });
-  const named = (list) => (list || []).map(x => ({ value: String(x.id), label: x.name }));
-
-  // الفاضي عند المالك وموجود بعقاره المضاف بينعرض من العقار، فما بنطلبه مرة تانية
-  const fromProperty = ([k, , fact]) => (fact && !editing?.[k] ? editing?.facts?.[fact] : null);
-  const hasNoChoices = (k) => (k === 'neighborhood_id' && form.city_id && neighborhoods && !neighborhoods.length)
-    || (k === 'sales_employee_owners_id' && !operationOptions.length);
-  const isMissing = (f) => !String(form[f[0]] ?? '').trim() && !fromProperty(f) && !hasNoChoices(f[0]);
-  const field = (k) => {
-    const f = REQUIRED_FIELDS.find(x => x[0] === k);
-    const props = { value: form[k] ?? '', onChange: e => set(k, e.target.value) };
-    if (!f) return props;
-    const known = !form[k] && fromProperty(f);
-    return { ...props, label: `${f[1]}${k === 'area' ? ' (م²)' : ''} *${known ? ` — من العقار: ${k === 'map_url' ? 'موجود' : known}` : ''}`, error: tried && isMissing(f) ? 'مطلوب' : undefined };
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    setTried(false);
-    if (!editing) { setForm(OWNER_DEFAULTS); return; }
-    // حقول الفورم بس، حتى ما ينبعت شي تاني من بيانات المالك
-    const own = Object.fromEntries(Object.keys(OWNER_DEFAULTS).map(k => [k, editing[k] ?? OWNER_DEFAULTS[k]]));
-    setForm({ ...own, stage: stageValue(editing) });
-  }, [open, editing]);
-
-  const handleSave = async () => {
-    setTried(true);
-    const missing = REQUIRED_FIELDS.filter(isMissing).map(f => f[1]);
-    if (missing.length) { toast.error(`عبّي الحقول المطلوبة: ${missing.join('، ')}`); return; }
-    if (!waCodePreview(form.phone)) { toast.error('رقم التواصل لازم يكون فيه 4 أرقام على الأقل'); return; }
-    setLoading(true);
-    try {
-      const { stage, ...rest } = form;
-      const payload = { ...rest, ...stagePatch(stage || 'تواصل'), request_status: rest.request_status || 'مفتوح' };
-      // الواتساب بيتبع رقم التواصل، إلا إذا كان محفوظ رقم مختلف من قبل
-      if (editing && editing.whatsapp === editing.phone) payload.whatsapp = null;
-      if (editing) await ownersApi.update(editing.id, payload);
-      else         await ownersApi.create(payload);
-      toast.success(editing ? 'تم التحديث' : 'تم إضافة المالك');
-      ['owners', 'owner', 'owner-board'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
-      onClose();
-    } catch (err) {
-      const errors = err.response?.data?.errors;
-      if (errors) Object.values(errors).flat().slice(1).forEach(e => toast.error(e));
-    } finally { setLoading(false); }
-  };
-
-  const code = waCodePreview(form.phone);
-
-  return (
-    <Modal open={open} onClose={onClose}
-      title={editing ? 'تعديل بيانات المالك' : 'إضافة مالك جديد'}
-      width="max-w-2xl"
-      footer={
-        <>
-          <Btn onClick={handleSave} loading={loading}>💾 {editing ? 'حفظ التعديلات' : 'إضافة المالك'}</Btn>
-          <Btn variant="outline" onClick={onClose}>إلغاء</Btn>
-        </>
-      }>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input label="اسم المعلن" {...field('name')} placeholder="الاسم الكامل" />
-        <div className="space-y-1">
-          <Input dir="ltr" {...field('phone')} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
-          {!editing && <p className="text-xs text-gray-500">كود المالك: {code ? <b className="text-blue-300 font-mono">{code}</b> : 'بيتولّد تلقائياً من آخر 4 أرقام'}</p>}
-        </div>
-        <Select clearable={false} {...field('type')} options={toOptions(OWNER_TYPES)} />
-        <Select {...field('property_type_id')} options={typeOptions} />
-        <Input type="number" min="0" step="any" dir="ltr" {...field('area')} />
-        <Select {...field('city_id')} onChange={e => setForm(f => ({ ...f, city_id: e.target.value, neighborhood_id: '' }))} options={named(cities)} />
-        <Select {...field('neighborhood_id')} options={form.city_id ? named(neighborhoods) : []} disabled={!form.city_id} />
-        <Input dir="ltr" {...field('map_url')} placeholder="https://maps.app.goo.gl/..." />
-        <Input dir="ltr" {...field('ad_url')} placeholder="https://" />
-        <div>
-          <Input {...field('ad_source')} list="ad-sources" placeholder="اختار أو اكتب" />
-          <datalist id="ad-sources">{AD_SOURCES.map(v => <option key={v} value={v} />)}</datalist>
-        </div>
-        <Select {...field('marketing_type_id')} options={MARKETING_TYPES} />
-        <Select {...field('location_category')} options={directions} />
-        <Select {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
-        <Select clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
-        <Select {...field('sales_employee_owners_id')} options={operationOptions} />
-        <div className="sm:col-span-2"><OwnerStageSteps label="رحلة البيع *" value={form.stage} onChange={v => set('stage', v)} /></div>
-        <div className="sm:col-span-2"><Textarea label="ملاحظات" {...field('notes')} /></div>
-      </div>
-    </Modal>
-  );
-}
-
 function OwnerDetail({ id, onClose, nav, onDelete, deleting, canEdit, onStage }) {
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['owner', id],

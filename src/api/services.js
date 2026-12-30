@@ -27,6 +27,7 @@ export const ownersApi = {
   list:       (params)     => client.get('/owners', { params }),
   show:       (id)         => client.get(`/owners/${id}`),
   create:     (data)       => client.post('/owners', data),
+  phoneCheck: (phone, except) => client.get('/owners/phone-check', { params: { phone, except } }),
   update:     (id, data)   => client.put(`/owners/${id}`, data),
   delete:     (id)         => client.delete(`/owners/${id}`),
   properties: (id)         => client.get(`/owners/${id}/properties`),

@@ -11,15 +11,15 @@ import { ownerBoardApi, propertiesApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
-import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
-import { ChevronDown, FileSignature, FolderOpen, MessageCircle, Phone, Route, Search, UserCheck, Users, X } from 'lucide-react';
+import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
+import { ChevronDown, ClipboardCheck, FileSignature, FolderOpen, MessageCircle, Phone, Plus, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
+import OwnerForm, { TYPE_COLOR } from './OwnerForm';
 import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
 import { OWNER_STAGES, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
 import { FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
-const TYPE_COLOR = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
 const NO_AGREEMENT = 'غير محدد';
 const AGREEMENTS   = ['عقد وساطة', 'اتفاق مرن', NO_AGREEMENT];
 const AGREEMENT_COLOR = { 'عقد وساطة': 'green', 'اتفاق مرن': 'amber', [NO_AGREEMENT]: 'gray' };
@@ -305,6 +305,30 @@ function OwnerFile({ id, onClose, onSaved }) {
   );
 }
 
+// بوكس بالداش بورد: العنوان والعدد، وتحته تفاصيله. الصفر بيضل ظاهر، والضغط بيفلتر الجدول
+function StatCard({ icon, title, count, active, onClick, rows = [], className = '' }) {
+  const tone = (on) => (on ? 'bg-blue-600 text-white' : 'text-gray-200 hover:bg-gray-700/60');
+  const head = (
+    <>
+      <span className={`flex items-center gap-1.5 text-xs font-bold ${active ? '' : 'text-gray-300'}`}><span className={active ? '' : 'text-blue-400'}>{icon}</span> {title}</span>
+      {count !== undefined && <span className={`block mt-1 text-2xl leading-8 font-black tabular-nums ${active ? '' : 'text-blue-400'}`}>{count}</span>}
+    </>
+  );
+  return (
+    <div className={`bg-gray-800 border border-gray-700 rounded-xl p-1.5 min-w-0 ${className}`}>
+      {onClick
+        ? <button type="button" aria-pressed={active} onClick={onClick} className={`block w-full rounded-lg px-2.5 py-2 text-start transition-colors ${tone(active)}`}>{head}</button>
+        : <div className="px-2.5 py-2">{head}</div>}
+      {rows.map(r => (
+        <button key={r.label} type="button" aria-pressed={r.active} onClick={r.onClick}
+          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${tone(r.active)}`}>
+          <span className="truncate">{r.label}</span><b className="tabular-nums">{r.count}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const SECTIONS_KEY = 'my-owners-sections';
 function useSections() {
   const [state, setState] = useState(() => {
@@ -328,6 +352,8 @@ export default function MyOwnersPage() {
   const [search, setSearch]       = useState('');
   const [openId, setOpenId]       = useState(null);
   const [showTeam, setShowTeam]   = useState(false);
+  const [adding, setAdding]       = useState(false);
+  const me = useAuthStore(s => s.employee?.id);
   useOpenParam(setOpenId);
   const [sections, setSection]    = useSections();
   const tableRef = useRef(null);
@@ -342,7 +368,6 @@ export default function MyOwnersPage() {
 
   const owners     = data?.data || [];
   const manager    = !!data?.manager;
-  const stageItems = (list) => list.map(([value, label]) => ({ value, label, count: owners.filter(o => atStage(o, value)).length }));
   const rows       = owners.filter(o => passes(o, filters) && matches(o, search));
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined }));
   // الضغط على رقم بالداش بورد بيفلتر الجدول وبينزل عليه
@@ -358,12 +383,14 @@ export default function MyOwnersPage() {
     filters.stage && { key: 'stage', group: 'رحلة البيع', label: filters.stage === STAGE_NONE ? 'إضافة · غير محدد' : filters.stage.replace(':', ' · ') },
     filters.request_status && { key: 'request_status', group: 'حالة الطلب', label: filters.request_status },
   ].filter(Boolean).map(c => ({ ...c, onClear: () => setF(c.key, '') }));
-  const stageBars = { isActive: i => filters.stage === i.value, onPick: i => pick('stage', i.value) };
+  const stage = (v) => ({ count: owners.filter(o => atStage(o, v)).length, active: filters.stage === v, onClick: () => pick('stage', v) });
 
   return (
     <div>
       <PageHeader title="لوحتي (الملاك)" subtitle={manager ? 'الملاك ومتابعاتهم حسب موظف الأوبريشن' : 'الملاك المحددين إلك وعقاراتهم ومتابعاتهم'}
-        actions={manager && (<>
+        actions={<>
+          {data && <Btn onClick={() => setAdding(true)}><Plus size={16} /> إضافة مالك جديد</Btn>}
+          {manager && (<>
           <Btn variant="outline" onClick={() => setShowTeam(true)}><Users size={14} /> فريق أوبريشن الملاك</Btn>
           <select value={employeeId} aria-label="الموظف" onChange={e => { setEmployee(e.target.value); setFilters({}); }}
             className="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-200">
@@ -371,27 +398,24 @@ export default function MyOwnersPage() {
             <option value="none">بدون موظف</option>
             {(data?.employees || []).map(e => <option key={e.id} value={e.id}>{shortName(e.full_name)}</option>)}
           </select>
-        </>)} />
+          </>)}
+        </>} />
 
       <div className="p-4 sm:p-6 space-y-5">
         {isError ? <ErrorMsg /> : isLoading ? <Loading /> : (
           <>
             <BreakdownPanel title="داش بورد" storageKey="my-owners-dashboard-open" defaultOpen active={chips}
               onClearAll={() => setFilters(f => ({ ...f, stage: undefined, request_status: undefined }))}>
-              <div className="space-y-3 py-3">
-                <div className="flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
-                  <Users size={18} className="text-blue-400 shrink-0" />
-                  <span className="text-sm font-bold text-gray-300">عدد الملاك</span>
-                  <span className="text-2xl font-black tabular-nums text-blue-400">{owners.length}</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <CountBars icon={<Route size={14} />} title="رحلة البيع" items={stageItems(Object.keys(OWNER_STAGES).map(s => [s, s]))} {...stageBars} />
-                  <CountBars icon={<FileSignature size={14} />} title="الإضافة" emptyText="ما في عقارات مضافة"
-                    items={stageItems([...OWNER_STAGES['إضافة'].map(d => [`إضافة:${d}`, d]), [STAGE_NONE, 'غير محدد']])} {...stageBars} />
-                  <CountBars icon={<FolderOpen size={14} />} title="حالة الطلب"
-                    items={REQUEST_STATUSES.map(s => ({ label: s, count: owners.filter(o => o.request_status === s).length }))}
-                    isActive={i => filters.request_status === i.label} onPick={i => pick('request_status', i.label)} />
-                </div>
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 py-3">
+                <StatCard icon={<Users size={15} />} title="عدد الملاك" count={owners.length} />
+                <StatCard icon={<Phone size={15} />} title="تواصل" {...stage('تواصل')} />
+                <StatCard icon={<ClipboardCheck size={15} />} title="موافقة" {...stage('موافقة')} />
+                <StatCard icon={<FileSignature size={15} />} title="إضافة" {...stage('إضافة')}
+                  rows={[...OWNER_STAGES['إضافة'].map(d => ({ label: d, ...stage(`إضافة:${d}`) })), { label: NO_AGREEMENT, ...stage(STAGE_NONE) }]
+                    .filter(r => r.label !== NO_AGREEMENT || r.count > 0 || r.active)} />
+                <StatCard icon={<FolderOpen size={15} />} title="حالة الطلب" className="col-span-2 lg:col-span-1"
+                  rows={REQUEST_STATUSES.map(v => ({ label: v, count: owners.filter(o => o.request_status === v).length,
+                    active: filters.request_status === v, onClick: () => pick('request_status', v) }))} />
               </div>
             </BreakdownPanel>
 
@@ -426,7 +450,7 @@ export default function MyOwnersPage() {
                     </p>
                   )}
                   <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} showEmployee={manager} onOpen={setOpenId}
-                    empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما تحددلك ملاك — المدير بيحددهم من صفحة الملاك'} />
+                    empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما عندك ملاك — ضيف مالك جديد من الزر فوق'} />
                 </div>
               </SectionTab>
             </div>
@@ -434,6 +458,9 @@ export default function MyOwnersPage() {
         )}
       </div>
 
+      <OwnerForm open={adding} onClose={() => setAdding(false)} self={manager ? undefined : String(me)}
+        operationOptions={(data?.employees || []).map(e => ({ value: String(e.id), label: shortName(e.full_name) }))}
+        typeOptions={types.map(t => ({ value: String(t.id), label: t.name }))} />
       {showTeam && <TeamModal onClose={() => setShowTeam(false)} onChanged={refresh} />}
       {openId && <OwnerFile key={openId} id={openId} onClose={() => setOpenId(null)} onSaved={refresh} />}
     </div>
