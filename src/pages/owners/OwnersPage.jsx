@@ -34,7 +34,7 @@ const OutLink = ({ href, children }) => (isUrl(href)
   ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-400 hover:underline">{children} <ExternalLink size={12} /></a> : null);
 
 // كرت المالك على الجوال — نفس كرت المهتم: المهم ظاهر دايماً، والباقي لما ينفتح
-function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, onOpen, onEdit, onProps, onQuick }) {
+function OwnerMobileCard({ owner, canEdit, operationOptions, onOpen, onEdit, onProps, onQuick }) {
   const [open, setOpen] = useState(false);
   const wa     = owner.whatsapp || owner.phone;
   const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
@@ -79,8 +79,6 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, 
           <dl className="divide-y divide-gray-800">
             {row('الأوبريشن', <InlineSelect label="الأوبريشن" value={owner.sales_employee_owners_id} options={operationOptions} disabled={!canEdit}
               allowEmpty emptyLabel="غير محدد" onChange={v => onQuick({ sales_employee_owners_id: v })} />)}
-            {row('أخصائي البيع', <InlineSelect label="أخصائي البيع" value={owner.sales_specialist_id} options={specialistOptions} disabled={!canEdit}
-              allowEmpty emptyLabel="غير محدد" onChange={v => onQuick({ sales_specialist_id: v })} />)}
             {row('صفة المعلن', <InlineSelect label="صفة المعلن" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
               onChange={v => onQuick({ type: v })} />)}
             {row('حالة الطلب', <InlineSelect label="حالة الطلب" value={owner.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} disabled={!canEdit}
@@ -110,11 +108,6 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, 
   );
 }
 
-const withCurrentSpecialist = (options, owner) => {
-  const id = owner?.sales_specialist_id;
-  if (!id || options.some(o => o.value === String(id))) return options;
-  return [...options, { value: String(id), label: shortName(owner.sales_specialist?.full_name) || `#${id}` }];
-};
 // الموظف المحدد حالياً لازم يضل ظاهر بالقائمة حتى لو انشال من الفريق
 const withCurrent = (options, owner) => {
   const id = owner?.sales_employee_owners_id;
@@ -174,7 +167,6 @@ export default function OwnersPage() {
   });
 
   const stats       = data?.stats || {};
-  const specialists = (data?.specialists || []).map(e => ({ value: String(e.id), label: shortName(e.full_name) }));
   const typeOptions = (typesData || []).map(t => ({ value: String(t.id), label: t.name }));
 
   // الفلاتر اللي بتتحكم فيها أرقام الداش بورد
@@ -212,7 +204,6 @@ export default function OwnersPage() {
         'فئة العقار':       o.facts?.marketing_type,
         'فئة الموقع':       o.facts?.location_category,
         'فئة السعر':        o.facts?.price_category,
-        'أخصائي البيع':     o.sales_specialist?.full_name,
         'الأوبريشن':        o.sales_employee_owners?.full_name,
         'رحلة البيع':       o.sale_stage,
         'تفاصيل المرحلة':   o.sale_stage_detail,
@@ -312,7 +303,7 @@ export default function OwnersPage() {
           {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
           <div className="sm:hidden p-2.5 space-y-2.5">
             {data?.data?.data?.map(owner => (
-              <OwnerMobileCard key={owner.id} owner={owner} canEdit={canEdit} operationOptions={withCurrent(operationEmployees, owner)} specialistOptions={withCurrentSpecialist(specialists, owner)}
+              <OwnerMobileCard key={owner.id} owner={owner} canEdit={canEdit} operationOptions={withCurrent(operationEmployees, owner)}
                 onOpen={() => detail.open(owner.id)}
                 onProps={() => setShowProps(owner.id)}
                 onEdit={() => { setEditing(owner); setShowForm(true); }}
@@ -320,7 +311,7 @@ export default function OwnersPage() {
             ))}
           </div>
           <div className="hidden sm:block">
-          <Table headers={['اسم المعلن','رقم التواصل','صفة المعلن','نوع العقار','الموقع','فئة السعر','أخصائي البيع','الأوبريشن','رحلة البيع','حالة الطلب','العقارات','']}>
+          <Table headers={['اسم المعلن','رقم التواصل','صفة المعلن','نوع العقار','الموقع','فئة السعر','الأوبريشن','رحلة البيع','حالة الطلب','العقارات','']}>
             {data?.data?.data?.map(owner => (
               <Tr key={owner.id} onClick={() => detail.open(owner.id)}>
                 <Td>
@@ -343,10 +334,6 @@ export default function OwnersPage() {
                 <Td className="text-xs">{owner.facts?.property_type || <Dash />}{areaText(owner) && <span className="block text-gray-500">{areaText(owner)}</span>}</Td>
                 <Td className="text-xs">{factPlace(owner) || <Dash />}{owner.facts?.location_category && <span className="block text-gray-500">{owner.facts.location_category}</span>}</Td>
                 <Td className="text-xs whitespace-nowrap">{owner.facts?.price_category || <Dash />}</Td>
-                <Td>
-                  <InlineSelect label="أخصائي البيع" value={owner.sales_specialist_id} options={withCurrentSpecialist(specialists, owner)} disabled={!canEdit}
-                    allowEmpty emptyLabel="غير محدد" onChange={v => quickMut.mutateAsync({ id: owner.id, sales_specialist_id: v })} />
-                </Td>
                 <Td>
                   <InlineSelect label="الأوبريشن" value={owner.sales_employee_owners_id} options={withCurrent(operationEmployees, owner)} disabled={!canEdit}
                     allowEmpty emptyLabel="غير محدد" onChange={v => quickMut.mutateAsync({ id: owner.id, sales_employee_owners_id: v })} />
@@ -398,7 +385,7 @@ export default function OwnersPage() {
       </div>
 
       <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)}
-        specialistOptions={withCurrentSpecialist(specialists, editing)} typeOptions={typeOptions} />
+        typeOptions={typeOptions} />
       {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending} canEdit={canEdit}
         onStage={v => quickMut.mutateAsync({ id: showDetail, ...stagePatch(v) })}
         onDelete={() => confirm('حذف المالك؟') && deleteMut.mutate(showDetail)} />}
@@ -426,19 +413,19 @@ const usePropertyTypes = () => useQuery({
 const OWNER_DEFAULTS = {
   name: '', type: 'مالك', phone: '', property_type_id: '', area: '', city_id: '', neighborhood_id: '',
   map_url: '', ad_url: '', ad_source: '', marketing_type_id: '', location_category: '', price_category: '',
-  sales_specialist_id: '', request_status: 'مفتوح', stage: 'تواصل', sales_employee_owners_id: '', notes: '',
+  request_status: 'مفتوح', stage: 'تواصل', sales_employee_owners_id: '', notes: '',
 };
 
-// كل الحقول إلزامية، ما عدا الملاحظات. [الحقل، اسمه، اسمه ببيانات عقار المالك]
+// كل الحقول إلزامية، ما عدا الاسم والملاحظات. [الحقل، اسمه، اسمه ببيانات عقار المالك]
 const REQUIRED_FIELDS = [
-  ['name', 'اسم المعلن'], ['phone', 'رقم التواصل'], ['type', 'صفة المعلن'], ['property_type_id', 'نوع العقار', 'property_type'],
+  ['phone', 'رقم التواصل'], ['type', 'صفة المعلن'], ['property_type_id', 'نوع العقار', 'property_type'],
   ['area', 'المساحة', 'area'], ['city_id', 'المدينة', 'city'], ['neighborhood_id', 'الحي', 'neighborhood'], ['map_url', 'لوكيشن', 'map_url'],
   ['ad_url', 'رابط الإعلان'], ['ad_source', 'مصدر الإعلان'], ['marketing_type_id', 'فئة العقار', 'marketing_type'],
   ['location_category', 'فئة الموقع', 'location_category'], ['price_category', 'فئة السعر', 'price_category'],
-  ['sales_specialist_id', 'أخصائي البيع'], ['request_status', 'حالة الطلب'], ['stage', 'رحلة البيع'], ['sales_employee_owners_id', 'الأوبريشن'],
+  ['request_status', 'حالة الطلب'], ['stage', 'رحلة البيع'], ['sales_employee_owners_id', 'الأوبريشن'],
 ];
 
-function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions, typeOptions }) {
+function OwnerForm({ open, onClose, editing, operationOptions, typeOptions }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(OWNER_DEFAULTS);
   const [loading, setLoading] = useState(false);
@@ -511,7 +498,7 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
         </>
       }>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input {...field('name')} placeholder="الاسم الكامل" />
+        <Input label="اسم المعلن" {...field('name')} placeholder="الاسم الكامل" />
         <div className="space-y-1">
           <Input dir="ltr" {...field('phone')} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} placeholder="05xxxxxxxx" />
           {!editing && <p className="text-xs text-gray-500">كود المالك: {code ? <b className="text-blue-300 font-mono">{code}</b> : 'بيتولّد تلقائياً من آخر 4 أرقام'}</p>}
@@ -530,7 +517,6 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
         <Select {...field('marketing_type_id')} options={MARKETING_TYPES} />
         <Select {...field('location_category')} options={directions} />
         <Select {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
-        <Select {...field('sales_specialist_id')} options={specialistOptions} />
         <Select clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
         <Select {...field('sales_employee_owners_id')} options={operationOptions} />
         <div className="sm:col-span-2"><OwnerStageSteps label="رحلة البيع *" value={form.stage} onChange={v => set('stage', v)} /></div>
@@ -599,7 +585,6 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting, canEdit, onStage })
       <InfoRow label="فئة العقار"      value={o.facts.marketing_type} />
       <InfoRow label="فئة الموقع"      value={o.facts.location_category} />
       <InfoRow label="فئة السعر"       value={o.facts.price_category} />
-      <InfoRow label="أخصائي البيع"    value={shortName(o.sales_specialist?.full_name)} />
       <InfoRow label="الأوبريشن"       value={shortName(o.sales_employee_owners?.full_name)} />
       <InfoRow label="ملاحظات"        value={o.notes} />
       </div>
