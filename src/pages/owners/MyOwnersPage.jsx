@@ -12,7 +12,7 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
-import { CalendarClock, ChevronDown, FileSignature, FolderOpen, MessageCircle, PenLine, Phone, Route, Search, UserCheck, Users, X } from 'lucide-react';
+import { ChevronDown, FileSignature, FolderOpen, MessageCircle, Phone, Route, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import { OwnerStageSteps } from './OwnerStageSteps';
 import { OWNER_STAGES, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
@@ -58,43 +58,6 @@ const WhatsApp = ({ number }) => (
 
 function UpdateForm({ ownerId, onSaved }) {
   return <AddUpdateForm save={data => ownerBoardApi.addUpdate(ownerId, data)} followOptional placeholder="اكتب شو صار مع المالك" onSaved={onSaved} />;
-}
-
-// متابعات اليوم والمتأخرة — واتساب مباشر وتحديث سريع
-function FollowUps({ items, onOpen, onSaved }) {
-  const [quick, setQuick] = useState(null);
-  const [all, setAll]     = useState(false);
-  const LIMIT = 5;
-  if (!items.length) return <p className="text-sm text-gray-500 py-4 text-center">ما في متابعات مستحقة اليوم 👌</p>;
-  return (
-    <div className="divide-y divide-gray-800">
-      {(all ? items : items.slice(0, LIMIT)).map(o => (
-        <div key={o.id} className="py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge label={o.follow_up_state === 'متأخر' ? `متأخر · ${fmtDay(o.follow_up_date)}` : 'اليوم'} color={FOLLOW_COLOR[o.follow_up_state]} />
-            <button type="button" onClick={() => onOpen(o.id)} className="text-right min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-100 truncate">{o.name || 'بدون اسم'} <span className="text-xs font-normal text-gray-500">· {o.properties.length} عقار</span></p>
-              {o.last_update && <p className="text-xs text-gray-500 truncate">آخر شي: {o.last_update.body}</p>}
-            </button>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {contactOf(o) && <WhatsApp number={contactOf(o)} />}
-              <button type="button" onClick={() => setQuick(q => q === o.id ? null : o.id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold
-                  ${quick === o.id ? 'border-blue-500 text-blue-300 bg-blue-500/10' : 'border-gray-700 text-gray-300 hover:border-gray-600'}`}>
-                <PenLine size={13} /> تحديث سريع
-              </button>
-            </div>
-          </div>
-          {quick === o.id && <div className="mt-3"><UpdateForm ownerId={o.id} onSaved={() => { setQuick(null); onSaved(); }} /></div>}
-        </div>
-      ))}
-      {items.length > LIMIT && (
-        <button type="button" onClick={() => setAll(a => !a)} className="w-full pt-3 text-xs font-semibold text-blue-300 hover:text-blue-200">
-          {all ? 'عرض أقل' : `عرض الكل (${items.length})`}
-        </button>
-      )}
-    </div>
-  );
 }
 
 function AgreementBadges({ properties }) {
@@ -218,29 +181,6 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
         </button>
       )}
     </>
-  );
-}
-
-// للمدير: تحديد الأوبريشن لكل الملاك المعروضين بالجدول (بعد الفلترة)
-function AssignBar({ rows, employees, onDone }) {
-  const [to, setTo] = useState('');
-  const name = shortName(employees.find(e => String(e.id) === to)?.full_name);
-  const run = useMutation({
-    mutationFn: () => ownerBoardApi.assign({ owner_ids: rows.map(o => o.id), employee_id: Number(to) }),
-    onSuccess: (res) => { toast.success(res.data?.message || 'تم'); setTo(''); onDone(); },
-  });
-  return (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-gray-600 p-3">
-      <div className="w-full sm:w-56">
-        <Select label={`حدد الأوبريشن للملاك المعروضين (${rows.length})`} value={to} onChange={e => setTo(e.target.value)}
-          options={employees.map(e => ({ value: String(e.id), label: shortName(e.full_name) }))} />
-      </div>
-      <Btn className="h-[42px]" disabled={!to || !rows.length} loading={run.isPending}
-        onClick={() => confirm(`تحديد ${rows.length} مالك لـ ${name}؟ اللي عندهم موظف تاني رح ينتقلوا إله.`) && run.mutate()}>
-        <UserCheck size={14} /> تحديد
-      </Btn>
-      <p className="text-xs text-gray-500 pb-2.5">فلتر الجدول أول، وبعدها حدد الموظف لكل اللي طلعوا مع بعض.</p>
-    </div>
   );
 }
 
@@ -368,7 +308,7 @@ function OwnerFile({ id, onClose, onSaved }) {
 const SECTIONS_KEY = 'my-owners-sections';
 function useSections() {
   const [state, setState] = useState(() => {
-    try { return { follow: true, owners: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; } catch { return { follow: true, owners: true }; }
+    try { return { owners: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; } catch { return { owners: true }; }
   });
   const set = (k, v) => {
     const next = { ...state, [k]: v };
@@ -404,10 +344,6 @@ export default function MyOwnersPage() {
   const manager    = !!data?.manager;
   const stageItems = (list) => list.map(([value, label]) => ({ value, label, count: owners.filter(o => atStage(o, value)).length }));
   const rows       = owners.filter(o => passes(o, filters) && matches(o, search));
-  const due        = owners.filter(o => ['اليوم', 'متأخر'].includes(o.follow_up_state) && matches(o, search))
-    .sort((a, b) => a.follow_up_date.localeCompare(b.follow_up_date));
-  const late       = due.filter(o => o.follow_up_state === 'متأخر').length;
-
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined }));
   // الضغط على رقم بالداش بورد بيفلتر الجدول وبينزل عليه
   const pick = (k, v) => {
@@ -469,11 +405,6 @@ export default function MyOwnersPage() {
               )}
             </div>
 
-            <SectionTab icon={<CalendarClock size={16} />} title={`متابعة اليوم (${due.length})`} badge={late > 0 && <Badge label={`${late} متأخر`} color="red" />}
-              open={sections.follow} onToggle={() => setSection('follow', !sections.follow)}>
-              <FollowUps items={due} onOpen={setOpenId} onSaved={refresh} />
-            </SectionTab>
-
             <div ref={tableRef} className="scroll-mt-20">
               <SectionTab icon={<Users size={16} />} title={`${manager ? 'الملاك' : 'ملاكي'} (${rows.length})`} open={sections.owners} onToggle={() => setSection('owners', !sections.owners)}>
                 <div className="space-y-3">
@@ -491,12 +422,11 @@ export default function MyOwnersPage() {
                   </FilterPanel>
                   {manager && !data.employees.length && (
                     <p className="rounded-xl bg-amber-500/10 text-amber-400 text-sm p-3">
-                      لسا ما حددت فريق أوبريشن الملاك. <button type="button" className="underline font-bold" onClick={() => setShowTeam(true)}>حددهم هون</button>، وبعدها وزّع الملاك عليهم.
+                      لسا ما حددت فريق أوبريشن الملاك. <button type="button" className="underline font-bold" onClick={() => setShowTeam(true)}>حددهم هون</button>، وبعدها حدد أوبريشن كل مالك من صفحة الملاك.
                     </p>
                   )}
-                  {data?.can_assign && data.employees.length > 0 && <AssignBar rows={rows} employees={data.employees} onDone={refresh} />}
                   <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} showEmployee={manager} onOpen={setOpenId}
-                    empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما تحددلك ملاك — المدير بيحددهم من هاي الصفحة أو من صفحة الملاك'} />
+                    empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما تحددلك ملاك — المدير بيحددهم من صفحة الملاك'} />
                 </div>
               </SectionTab>
             </div>
