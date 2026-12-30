@@ -1241,7 +1241,7 @@ const VISIT_BADGE = { مجدولة: 'blue', مؤكدة: 'green', تمت: 'teal',
 function VisitSteps({ lead, visit: v, onLocation, onChanged }) {
   const mut = useMutation({
     mutationFn: (data) => leadRequestsApi.visitStatus(v.id, data),
-    onSuccess: () => { toast.success('تم الحفظ'); return onChanged(); },
+    onSuccess: (res) => { toast.success(res.data?.message || 'تم الحفظ'); return onChanged(); },
     onError: (err) => { if (!err.response) toast.error('ما انحفظ، جرّب مرة تانية'); },
   });
   const day = isoDay(v.visit_date);
@@ -1278,6 +1278,9 @@ function VisitSteps({ lead, visit: v, onLocation, onChanged }) {
         </div>
         {(!confirmed || !lead.phone || !lead.name?.trim()) && (
           <p className="text-xs text-gray-500">{!confirmed ? 'أكّد الحجز حتى تقدر ترسله للمهتم.' : !lead.phone ? 'المهتم ما عليه رقم جوال.' : 'اكتب اسم المهتم فوق حتى تقدر ترسله الحجز.'}</p>
+        )}
+        {request && confirmed && !(v.booking_sent_at && v.location_sent_at) && (
+          <p className="text-xs text-gray-500">لما ترسل الحجز واللوكيشن، العميل بينتقل لمرحلة الزيارة لحاله.</p>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-700">
           <span className="text-xs font-semibold text-gray-300">هل تمت الزيارة؟</span>
