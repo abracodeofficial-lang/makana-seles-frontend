@@ -18,14 +18,14 @@ import { Tour, useTour } from '../../components/ui/Tour';
 const TOUR_STEPS = [
   { title: 'أهلاً بشاشة لوحتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
   { target: 'roles', title: 'أخصائي ولا أوبريشن؟', body: 'إذا إنت أوبريشن افتح تبويب "الأوبريشن"، وإذا أخصائي افتح "الأخصائي".\nإذا ما لقيت طلب، غالباً هو بالتبويب التاني.' },
+  { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
+  { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق، وفوقه الفلاتر. اكبس على أي سطر لتفتح تفاصيله.' },
   { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
   { target: 'add-lead', title: 'إضافة مهتم جديد', body: 'أي عميل جديد بتضيفه من هون. وللتعديل اكبس القلم بجدول "عملائي"، وللحذف افتح تفاصيل المهتم.' },
-  { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
   { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
   { target: 'visits', title: 'الزيارات المجدولة', body: 'زيارات اليوم والقادمة لعملائك. بعد الزيارة حدد إذا "تمت" أو "لم تتم"، وإلا بتصير متأخرة لما يعدّي موعدها.' },
   { target: 'board', title: 'رحلة العملاء', body: 'كل عمود مرحلة، وكل كرت طلب. اكبس على الكرت لتشوف تفاصيله وسجله كامل.' },
   { target: 'move', title: 'نقل الطلب لمرحلة تانية', body: 'من قائمة "نقل لـ…" تحت الكرت اختار المرحلة الجديدة (أو اسحب الكرت على الكمبيوتر).\nلما يوصل "حجز" بتكتب المبلغ وبيوصل إشعار للمالية.\nإذا إنت أوبريشن، زر "تسليم لأخصائي" على نفس الكرت.' },
-  { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق، وفوقه الفلاتر. اكبس على أي سطر لتفتح تفاصيله.' },
   { target: 'transfer', title: 'للمدير: نقل جماعي', body: 'إذا موظف استقال أو بدك توزّع الشغل، انقل كل طلباته لموظف تاني بكبسة وحدة.' },
   { target: 'tour-btn', title: 'خلصنا ✅', body: 'إذا نسيت شي، اكبس "جولة" هون بأي وقت وبتعيدها.' },
 ];
@@ -590,6 +590,45 @@ export default function MyRequestsPage() {
           <>
             <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
 
+            <div className="flex flex-wrap items-center gap-3">
+              <div data-tour="search" className="relative flex-1 min-w-[240px] max-w-xl">
+                <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
+                <input value={search} onChange={e => setSearch(e.target.value)}
+                  placeholder="ابحث باسم المهتم أو كود العقار أو رقم الجوال..."
+                  className="w-full pr-9 pl-9 py-2.5 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-100 outline-none focus:border-blue-500 placeholder:text-gray-500" />
+                {search && (
+                  <button type="button" onClick={() => setSearch('')} title="مسح البحث"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-red-400"><X size={15} /></button>
+                )}
+              </div>
+              {search && (
+                <span className="text-xs text-gray-400">
+                  {items.length ? `${items.length} طلب` : limited ? 'ما في نتيجة' : `ما في نتيجة هون — جرّب تبويب ${role === 'specialist' ? 'الأوبريشن' : 'الأخصائي'}${manager && employeeId ? ' أو "الكل"' : ''}`}
+                </span>
+              )}
+            </div>
+
+            <div data-tour="clients" ref={clientsRef} className="scroll-mt-20">
+              <SectionTab icon={<Users size={16} />} title={`عملائي (${clientRows.length})`} open={sections.clients} onToggle={() => setSection('clients', !sections.clients)}>
+                {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب العملاء — حدّث الصفحة</p>
+                  : !clientsData ? <Loading /> : (
+                    <div className="space-y-3">
+                      <ClientFilters limited={limited} rows={allClients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
+                      {(activeKpi || filters.follow) && (
+                        <div className="flex flex-wrap gap-2">
+                          {[activeKpi && [activeKpi.label, () => setKpi('')], filters.follow && [`المتابعة: ${filters.follow}`, () => setFilter('follow', '')]].filter(Boolean).map(([label, clear]) => (
+                            <button key={label} type="button" onClick={clear} title="شيل هالفلتر"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 text-blue-400 px-3 py-1 text-xs font-semibold hover:bg-blue-500/25">{label} <X size={12} /></button>
+                          ))}
+                        </div>
+                      )}
+                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters, from, to])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)}
+                        onEdit={allowed('edit') ? r => editMut.mutate(r.lead.id) : undefined} editingId={editMut.isPending ? editMut.variables : null} />
+                    </div>
+                  )}
+              </SectionTab>
+            </div>
+
             <div data-tour="stats">
               <BreakdownPanel title="داش بورد" storageKey="my-dashboard-open" defaultOpen
                 active={[
@@ -614,24 +653,6 @@ export default function MyRequestsPage() {
                     </div>
                   )}
               </BreakdownPanel>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div data-tour="search" className="relative flex-1 min-w-[240px] max-w-xl">
-                <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
-                <input value={search} onChange={e => setSearch(e.target.value)}
-                  placeholder="ابحث باسم المهتم أو كود العقار أو رقم الجوال..."
-                  className="w-full pr-9 pl-9 py-2.5 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-100 outline-none focus:border-blue-500 placeholder:text-gray-500" />
-                {search && (
-                  <button type="button" onClick={() => setSearch('')} title="مسح البحث"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-red-400"><X size={15} /></button>
-                )}
-              </div>
-              {search && (
-                <span className="text-xs text-gray-400">
-                  {items.length ? `${items.length} طلب` : limited ? 'ما في نتيجة' : `ما في نتيجة هون — جرّب تبويب ${role === 'specialist' ? 'الأوبريشن' : 'الأخصائي'}${manager && employeeId ? ' أو "الكل"' : ''}`}
-                </span>
-              )}
             </div>
 
             <div data-tour="followups">
@@ -672,26 +693,6 @@ export default function MyRequestsPage() {
               </SectionTab>
             </div>
 
-            <div data-tour="clients" ref={clientsRef} className="scroll-mt-20">
-              <SectionTab icon={<Users size={16} />} title={`عملائي (${clientRows.length})`} open={sections.clients} onToggle={() => setSection('clients', !sections.clients)}>
-                {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب العملاء — حدّث الصفحة</p>
-                  : !clientsData ? <Loading /> : (
-                    <div className="space-y-3">
-                      <ClientFilters limited={limited} rows={allClients} value={filters} onChange={setFilter} onClear={() => setFilters({})} />
-                      {(activeKpi || filters.follow) && (
-                        <div className="flex flex-wrap gap-2">
-                          {[activeKpi && [activeKpi.label, () => setKpi('')], filters.follow && [`المتابعة: ${filters.follow}`, () => setFilter('follow', '')]].filter(Boolean).map(([label, clear]) => (
-                            <button key={label} type="button" onClick={clear} title="شيل هالفلتر"
-                              className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 text-blue-400 px-3 py-1 text-xs font-semibold hover:bg-blue-500/25">{label} <X size={12} /></button>
-                          ))}
-                        </div>
-                      )}
-                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters, from, to])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)}
-                        onEdit={allowed('edit') ? r => editMut.mutate(r.lead.id) : undefined} editingId={editMut.isPending ? editMut.variables : null} />
-                    </div>
-                  )}
-              </SectionTab>
-            </div>
           </>
         )}
       </div>
