@@ -117,7 +117,6 @@ export const leadsApi = {
   export:                (params)   => client.get('/leads/export', { params }),
   phoneCheck:            (phone, except) => client.get('/leads/phone-check', { params: { phone, except } }),
   propertyLookup:        (code)     => client.get('/leads/property-lookup', { params: { code } }),
-  propertyNextCode:      (params)   => client.get('/leads/property-next-code', { params }),
   propertyStore:         (data)     => client.post('/leads/property', data),
   propertySuggest:       (q)        => client.get('/leads/property-suggest', { params: { q } }),
 };
@@ -249,6 +248,7 @@ export const lookupApi = {
   directions:          ()        => client.get('/lookup/directions'),
   priceCategories:     ()        => client.get('/lookup/price-categories'),
   neighborhoods:       (city_id) => client.get('/lookup/neighborhoods', { params: { city_id } }),
+  allNeighborhoods:    ()        => client.get('/lookup/neighborhoods', { params: { all: 1 } }),
   hr:                  ()        => client.get('/lookup/hr'),
   leaveTypes:          ()        => client.get('/lookups/leave-types'),
   permissionDurations: ()        => client.get('/lookups/permission-durations'),

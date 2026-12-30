@@ -934,14 +934,16 @@ function PropertyForm({ open, onClose, editing, holdMode, draft, draftOwner, dra
 
   // الكود بيعطيه النظام: حسب فئة العقارات، وF لما يكون نوع التسويق "اتفاق مرن"
   // عقار لسا على الكود القديم (RE-) بياخد كود جديد لما تنحط فئته
-  const savedCode = /^F?[1-7]\d{3}$/.test(editing?.property_code || '') ? editing.property_code : '';
+  // والمضاف من فورم المهتم كوده القديم بيضل زي ما انكتب
+  const typedCode = !!editing?.manual_code;
+  const savedCode = typedCode || /^F?[1-7]\d{3}$/.test(editing?.property_code || '') ? editing.property_code : '';
   const { data: nextCode } = useQuery({
     queryKey: ['property-next-code', form.marketing_type_id, form.marketing_agreement || ''],
     queryFn: () => propertiesApi.nextCode({ marketing_type_id: form.marketing_type_id, marketing_agreement: form.marketing_agreement || undefined }).then(r => r.data.data.code),
     enabled: open && !hold && !savedCode && !!form.marketing_type_id,
     staleTime: 0,
   });
-  const shownCode = hold ? String(form.property_code || '').trim() : !savedCode ? ((form.marketing_type_id && nextCode) || '')
+  const shownCode = hold ? String(form.property_code || '').trim() : typedCode ? savedCode : !savedCode ? ((form.marketing_type_id && nextCode) || '')
     : (form.marketing_agreement || '') === (editing.marketing_agreement || '') ? savedCode
     : savedCode.replace(/^F?\s*([1-7]\d{3})$/i, (_, n) => (form.marketing_agreement === 'اتفاق مرن' ? 'F' : '') + n);
 
@@ -1197,7 +1199,7 @@ function PropertyForm({ open, onClose, editing, holdMode, draft, draftOwner, dra
           {hold ? (<>
             <Input error={errors.property_code} label="الكود *" value={form.property_code || ''} maxLength={30} placeholder="اكتب كود العقار" dir={form.property_code ? 'ltr' : 'rtl'} autoComplete="off" onChange={e => set('property_code', e.target.value)} />
             <Input error={errors.created_date} label="تاريخ الإضافة *" type="date" max={localToday()} value={form.created_date || ''} onChange={e => set('created_date', e.target.value)} />
-          </>) : <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />}
+          </>) : <Input label={typedCode ? 'الكود' : 'الكود (تلقائي)'} disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />}
           <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={MARKETING_TYPES} />
           <Select error={errors.price_category} label="فئة السعر *" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}

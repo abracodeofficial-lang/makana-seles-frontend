@@ -536,42 +536,40 @@ function PropertySuggest({ q, onPick, onNew, paused, excludeIds = [], children }
 // عقار مش موجود بالنظام: الموظف بيختار النوع والكود بيعطيه النظام، وباقي بياناته بتتكمل من صفحة العقارات
 function NewPropertyBox({ missing, onAdded, onCancel }) {
   const qc = useQueryClient();
-  const [typeId, setTypeId]       = useState('');
-  const [agreement, setAgreement] = useState('');
+  const [form, setForm]     = useState({ property_type_id: '', neighborhood_id: '', property_code: missing || '' });
+  const [errors, setErrors] = useState({});
+  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
   const { data: types = [] } = useQuery({ queryKey: ['property-types-list'], queryFn: () => lookupApi.propertyTypes().then(r => r.data.data || []), staleTime: 300_000 });
-  const payload = { property_type_id: Number(typeId), marketing_agreement: agreement || null };
-  const { data: next, isFetching } = useQuery({
-    queryKey: ['lead-property-next-code', typeId, agreement],
-    queryFn:  () => leadsApi.propertyNextCode(payload).then(r => r.data.data.code),
-    enabled:  !!typeId,
-    gcTime:   0,
-  });
+  const { data: hoods = [] } = useQuery({ queryKey: ['lookup-all-neighborhoods'], queryFn: () => lookupApi.allNeighborhoods().then(r => r.data || []), staleTime: 300_000 });
   const mut = useMutation({
-    mutationFn: () => leadsApi.propertyStore(payload),
+    mutationFn: () => leadsApi.propertyStore({ property_type_id: Number(form.property_type_id), neighborhood_id: Number(form.neighborhood_id), property_code: form.property_code.trim() }),
     onSuccess: (res) => {
       toast.success(res.data?.message || 'انضاف العقار', { duration: 6000 });
       ['properties', 'property-suggest'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
       onAdded(res.data.data);
     },
-    onError: (err) => { if (!err.response) toast.error('ما انضاف العقار، جرّب مرة تانية'); },
+    onError: (err) => {
+      if (!err.response) toast.error('ما انضاف العقار، جرّب مرة تانية');
+      setErrors(Object.fromEntries(Object.entries(err.response?.data?.errors || {}).map(([k, v]) => [k, [].concat(v)[0]])));
+    },
   });
+  const ready = form.property_type_id && form.neighborhood_id && form.property_code.trim();
   return (
     <div className="p-3 rounded-xl border border-dashed border-gray-600 space-y-3" data-new-property>
       <p className="text-sm font-semibold text-gray-200">إضافة عقار جديد</p>
-      {missing && <p className="text-xs text-gray-400">الكود <bdi dir="ltr">{missing}</bdi> مش موجود. إذا العقار جديد، النظام بيعطيه كود لحاله.</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Select label="نوع العقار *" value={typeId} onChange={e => setTypeId(e.target.value)} options={types.map(t => ({ value: String(t.id), label: t.name }))} />
-        <Select label="نوع التسويق (اختياري)" value={agreement} onChange={e => setAgreement(e.target.value)} options={['عقد وساطة', 'اتفاق مرن'].map(v => ({ value: v, label: v }))} />
-      </div>
-      <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-blue-500/10 border border-blue-500/40">
-        <span className="text-xs text-gray-400">كود العقار</span>
-        {typeId ? <bdi dir="ltr" className={`text-lg font-bold tabular-nums text-blue-300 ${isFetching ? 'opacity-50' : ''}`} data-next-code>{next || '…'}</bdi>
-          : <span className="text-xs text-gray-500">بيظهر لما تختار نوع العقار</span>}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Select label="نوع العقار *" error={errors.property_type_id} value={form.property_type_id} onChange={e => set('property_type_id', e.target.value)}
+          options={types.map(t => ({ value: String(t.id), label: t.name }))} />
+        <Select label="الحي *" error={errors.neighborhood_id} value={form.neighborhood_id} onChange={e => set('neighborhood_id', e.target.value)}
+          options={hoods.map(n => ({ value: String(n.id), label: n.city?.name ? `${n.name} (${n.city.name})` : n.name }))} />
+        <Input label="الكود *" error={errors.property_code} value={form.property_code} maxLength={30} autoComplete="off" placeholder="اكتب كود العقار"
+          dir={form.property_code ? 'ltr' : 'rtl'} onChange={e => set('property_code', e.target.value)}
+          onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (ready && !mut.isPending) mut.mutate(); }} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn size="sm" disabled={!typeId || isFetching} loading={mut.isPending} onClick={() => mut.mutate()}><Plus size={13} /> إضافة العقار</Btn>
+        <Btn size="sm" disabled={!ready} loading={mut.isPending} onClick={() => mut.mutate()}><Plus size={13} /> إضافة العقار</Btn>
         <Btn size="sm" variant="ghost" onClick={onCancel}>إلغاء</Btn>
-        <span className="text-xs text-gray-500">بينحفظ بقسم العقارات، وباقي بياناته بتتكمل من هناك.</span>
+        <span className="text-xs text-gray-500">أي كود مقبول إذا مش موجود بالنظام. بينحفظ بقسم العقارات، وباقي بياناته بتتكمل من هناك.</span>
       </div>
     </div>
   );
