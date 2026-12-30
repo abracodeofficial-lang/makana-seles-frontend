@@ -1,3 +1,4 @@
+import { seesLeadsPage } from './lib/leadsAccess';
 import { shortName } from './lib/shortName';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -67,7 +68,7 @@ function Dashboard() {
           { emoji: '🌴', label: 'الإجازات',          path: '/leaves',     color: 'rose' },
           { emoji: '📋', label: 'لوحتي',             path: '/my-requests', color: 'blue', perm: 'my_board' },
           { emoji: '🤝', label: 'لوحتي (الملاك)',    path: '/my-owners',  color: 'green', perm: 'owners_board' },
-        ].filter(item => (!item.perm || can(item.perm)) && !(limited && item.path === '/leads')).map(item => (
+        ].filter(item => (!item.perm || can(item.perm)) && (item.path !== '/leads' || seesLeadsPage({ isAdmin, can, limited }))).map(item => (
           <a key={item.path} href={item.path}
             className="bg-gray-800 border border-gray-700 rounded-xl p-6 hover:border-gray-600 transition-all cursor-pointer group">
             <div className="text-4xl mb-3">{item.emoji}</div>
@@ -81,9 +82,9 @@ function Dashboard() {
 
 // الأخصائي المحدود: روابط المهتمين (والإشعارات القديمة) بتفتحله لوحتي
 function LeadsGate({ children }) {
-  const limited = useAuthStore(s => s.limited);
+  const open = useAuthStore(s => seesLeadsPage(s) || !s.can('leads'));
   const { search } = useLocation();
-  return limited ? <Navigate to={`/my-requests${search}`} replace /> : children;
+  return !open ? <Navigate to={`/my-requests${search}`} replace /> : children;
 }
 
 function Placeholder({ title, emoji }) {

@@ -5,12 +5,13 @@ import { shortName } from '../../lib/shortName';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { leadRequestsApi, lookupApi } from '../../api/services';
+import { leadRequestsApi, leadsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, DateField } from '../../components/ui';
-import { ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
+import { Plus, Pencil, ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
 import { useInterestLevels } from '../../lib/useInterestLevels';
-import { LeadDetail, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
+import useAuthStore from '../../store/authStore';
+import { LeadDetail, LeadForm, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
 
 // الجولة التعريفية — بتطلع أول مرة، وبتنعاد من زر "جولة"
@@ -18,6 +19,7 @@ const TOUR_STEPS = [
   { title: 'أهلاً بشاشة لوحتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
   { target: 'roles', title: 'أخصائي ولا أوبريشن؟', body: 'إذا إنت أوبريشن افتح تبويب "الأوبريشن"، وإذا أخصائي افتح "الأخصائي".\nإذا ما لقيت طلب، غالباً هو بالتبويب التاني.' },
   { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
+  { target: 'add-lead', title: 'إضافة مهتم جديد', body: 'أي عميل جديد بتضيفه من هون. وللتعديل اكبس القلم بجدول "عملائي"، وللحذف افتح تفاصيل المهتم.' },
   { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
   { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
   { target: 'visits', title: 'الزيارات المجدولة', body: 'زيارات اليوم والقادمة لعملائك. بعد الزيارة حدد إذا "تمت" أو "لم تتم"، وإلا بتصير متأخرة لما يعدّي موعدها.' },
@@ -356,18 +358,22 @@ function useSections() {
 
 // جدول "عملائي": كل طلبات الموظف، المفتوح والمغلق
 const CLIENTS_STEP = 15;
-function ClientsTable({ rows, onOpen }) {
+function ClientsTable({ rows, onOpen, onEdit, editingId }) {
   const { colors: levelColors } = useInterestLevels();
   const [limit, setLimit] = useState(CLIENTS_STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">ما في عملاء هون</p>;
   return (
     <>
-      <Table headers={CLIENT_HEADERS}
+      <Table headers={onEdit ? [...CLIENT_HEADERS, 'إجراءات'] : CLIENT_HEADERS}
               card={{ title: 'اسم المهتم', line: 'رقم التواصل', badges: ['حالة الطلب', 'صفة المتقدم'], grid: ['الأوبريشن', 'كود العقار'], openLabel: 'فتح صفحة المهتم', flush: true }}>
         {rows.slice(0, limit).map(r => {
           return (
             <Tr key={r.id} onClick={() => onOpen(r)} contact={r.lead?.phone}>
               {clientCells(r, levelColors)}
+              {onEdit && <Td>
+                <Btn size="sm" variant="ghost" className="max-sm:border max-sm:border-gray-700" title="تعديل المهتم" aria-label={`تعديل ${r.lead?.name || 'المهتم'}`} loading={editingId === r.lead?.id}
+                  onClick={e => { e.stopPropagation(); onEdit(r); }}><Pencil size={13} /> <span className="sm:hidden">تعديل</span></Btn>
+              </Td>}
             </Tr>
           );
         })}
@@ -501,6 +507,23 @@ export default function MyRequestsPage() {
   const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
+  // إضافة وتعديل وحذف المهتم من هون (الأوبريشن والإدارة، مش الأخصائي)
+  const can = useAuthStore(s => s.can);
+  const allowed = (action) => !limited && can('leads', action);
+  const [leadForm, setLeadForm] = useState(null); // {} جديد، أو { lead } تعديل
+  const editMut = useMutation({
+    mutationFn: (id) => leadsApi.show(id).then(r => r.data.data),
+    onSuccess: (lead) => setLeadForm({ lead }),
+  });
+  const deleteMut = useMutation({
+    mutationFn: leadsApi.delete,
+    onSuccess: () => { toast.success('تم حذف المهتم'); setOpenLead(null); refresh(); },
+  });
+  const leadSaved = () => {
+    if (!leadForm?.lead) { setRole('operation'); setEmployee(''); setKpi(''); setFilters({}); } // الجديد بيطلع عند الأوبريشن
+    refresh();
+  };
+
   const move = useMutation({
     mutationFn: ({ fn, id, payload }) => fn(id, payload),
     onSuccess: (res) => { toast.success(res.data?.message || 'تم'); refresh(); },
@@ -533,6 +556,7 @@ export default function MyRequestsPage() {
       <PageHeader title="لوحتي" subtitle={readonly ? 'عملاؤك اللي سلّمتهم للأخصائيين — للمتابعة' : role === 'specialist' ? 'أرقامك ومتابعاتك وكل العملاء المسلّمين إلك' : 'أرقامك ومتابعاتك وكل العملاء اللي معك'}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {allowed('add') && <span data-tour="add-lead"><Btn onClick={() => setLeadForm({})}><Plus size={16} /> إضافة مهتم جديد</Btn></span>}
             <button type="button" data-tour="tour-btn" onClick={tour.start} title="جولة تعريفية بالشاشة"
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700 text-gray-300 hover:border-blue-500">
               <HelpCircle size={14} /> جولة
@@ -662,7 +686,8 @@ export default function MyRequestsPage() {
                           ))}
                         </div>
                       )}
-                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters, from, to])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)} />
+                      <ClientsTable key={JSON.stringify([role, employeeId, kpi, search, filters, from, to])} rows={clientRows} onOpen={r => setOpenLead(r.lead.id)}
+                        onEdit={allowed('edit') ? r => editMut.mutate(r.lead.id) : undefined} editingId={editMut.isPending ? editMut.variables : null} />
                     </div>
                   )}
               </SectionTab>
@@ -671,7 +696,9 @@ export default function MyRequestsPage() {
         )}
       </div>
 
-      {openLead && <LeadDetail id={openLead} nav={null} onClose={() => { setOpenLead(null); refresh(); }} />}
+      {openLead && <LeadDetail id={openLead} nav={null} onClose={() => { setOpenLead(null); refresh(); }} deleting={deleteMut.isPending}
+        onDelete={allowed('delete') ? () => confirm('حذف المهتم؟') && deleteMut.mutate(openLead) : undefined} />}
+      <LeadForm open={!!leadForm} editing={leadForm?.lead || null} ownOnly={!manager} onClose={() => setLeadForm(null)} onSaved={leadSaved} />
       {handover && (
         <AssignSpecialistModal requestId={handover.id} propertyTypeId={handover.property?.property_type_id}
           propertyTypeName={handover.property?.property_type?.name} currentId={null}

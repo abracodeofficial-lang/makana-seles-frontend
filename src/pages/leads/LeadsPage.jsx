@@ -23,6 +23,7 @@ export const formatDate = (str) => {
   return isNaN(d) ? str : d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
 };
 
+const isoLocal = (d) => (d ? new Date(d) : new Date()).toLocaleDateString('en-CA');
 const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 
 export const STATUS_COLOR = { مفتوح: 'green', مغلق: 'gray' };
@@ -623,7 +624,7 @@ function InterestedProperties({ value = [], onChange, onPending, required, error
   );
 }
 
-function LeadForm({ open, onClose, editing, ownOnly }) {
+export function LeadForm({ open, onClose, editing, ownOnly, onSaved }) {
   const myId = useAuthStore(s => s.employee?.id);
   const { names: levelNames } = useInterestLevels();
   const qc = useQueryClient();
@@ -685,7 +686,8 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
         follow_up_date: toDateInput(editing.follow_up_date),
         update_date:    toDateInput(editing.update_date),
         properties: editing.properties || [],
-      } : { ...LEAD_DEFAULTS, first_channel: 'اتصال', follow_up_date: daysFromNow(2),
+        added_date: isoLocal(editing.created_at),
+      } : { ...LEAD_DEFAULTS, first_channel: 'اتصال', follow_up_date: daysFromNow(2), added_date: isoLocal(),
         operation_employee_id: ownOnly && myId ? String(myId) : '' }); // اللي بيشوف مهتمينه بس: الجديد باسمه
     }
   }, [open, editing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -727,6 +729,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
       else         await leadsApi.create(payload);
       toast.success(editing ? 'تم التحديث' : 'تم إضافة المهتم');
       qc.invalidateQueries(['leads']);
+      onSaved?.();
       onClose();
     } catch (err) {
       const errors = err.response?.data?.errors;
@@ -762,6 +765,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
           <Select label="موظف الأوبريشن *"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
         )}
+        <Input label="تاريخ الإضافة" type="date" max={isoLocal()} value={form.added_date || ''} onChange={e => set('added_date', e.target.value)} />
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
         {canLevel && <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
