@@ -18,9 +18,9 @@ import { Tour, useTour } from '../../components/ui/Tour';
 const TOUR_STEPS = [
   { title: 'أهلاً بشاشة لوحتي 👋', body: 'هون كل الطلبات اللي إنت مسؤول عنها، وكل شغلك اليومي بيصير من هالشاشة.\nخلينا نشوفها بدقيقة.' },
   { target: 'roles', title: 'أخصائي ولا أوبريشن؟', body: 'إذا إنت أوبريشن افتح تبويب "الأوبريشن"، وإذا أخصائي افتح "الأخصائي".\nإذا ما لقيت طلب، غالباً هو بالتبويب التاني.' },
+  { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
   { target: 'search', title: 'دوّر على أي طلب', body: 'اكتب اسم المهتم، أو كود العقار، أو رقم الجوال، والقائمة بتتصفّى فوراً.' },
   { target: 'clients', title: 'عملائي', body: 'جدول بكل العملاء التابعين إلك، المفتوح والمغلق، وفوقه الفلاتر. اكبس على أي سطر لتفتح تفاصيله.' },
-  { target: 'stats', title: 'أرقامك', body: 'كم طلب عندك، وكم منهم مهتم، وكم تحوّل للمبيعات، وكم انباع — بالعدد والنسبة.\nاكبس على أي بطاقة وبيطلعولك عملاءها بجدول "عملائي" تحت.' },
   { target: 'add-lead', title: 'إضافة مهتم جديد', body: 'أي عميل جديد بتضيفه من هون. وللتعديل اكبس القلم بجدول "عملائي"، وللحذف افتح تفاصيل المهتم.' },
   { target: 'followups', title: 'متابعة اليوم — ابدأ من هون كل يوم', body: '1. اكبس "واتساب" وكلّم العميل.\n2. اكبس "تحديث سريع" واكتب شو صار مع العميل.\n3. اكبس "حفظ التحديث".\nبس هيك — الطلب بيطلع من القائمة وبيرجع بموعد المتابعة الجاية.' },
   { target: 'visits', title: 'الزيارات المجدولة', body: 'زيارات اليوم والقادمة لعملائك. بعد الزيارة حدد إذا "تمت" أو "لم تتم"، وإلا بتصير متأخرة لما يعدّي موعدها.' },
@@ -590,6 +590,32 @@ export default function MyRequestsPage() {
           <>
             <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
 
+            <div data-tour="stats">
+              <BreakdownPanel title="داش بورد" storageKey="my-dashboard-open" defaultOpen
+                active={[
+                  activeKpi && { key: kpi, group: 'عملائي', label: activeKpi.label, onClear: () => setKpi('') },
+                  filters.follow && { key: 'follow', group: 'المتابعة', label: filters.follow, onClear: () => setFilter('follow', '') },
+                  visitState && { key: 'visit', group: 'الزيارات', label: visitState, onClear: () => setVisitState('') },
+                ].filter(Boolean)} onClearAll={() => { setKpi(''); setFilter('follow', ''); setVisitState(''); }}>
+                {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الأرقام — حدّث الصفحة</p>
+                  : !clientsData ? <Loading /> : (
+                    <div className={`grid grid-cols-2 md:grid-cols-4 gap-3 py-3 ${role === 'operation' ? 'min-[1400px]:grid-cols-7' : 'min-[1400px]:grid-cols-6'}`}>
+                      {KPIS.map(k => (
+                        <KpiCard key={k.key} kpi={k} count={clients.filter(k.test).length} total={clients.length} active={kpi === k.key} onPick={() => pickKpi(k.key)}
+                          measure={k.key === 'total' ? clients.length - closedCount : undefined}
+                          note={k.key === 'total' ? `مفتوح ${clients.length - closedCount} (${pct(clients.length - closedCount, clients.length)}) · مغلق ${closedCount} (${pct(closedCount, clients.length)})` : `من ${clients.length} طلب`} />
+                      ))}
+                      <CountBars icon={<CalendarClock size={14} />} title="حسب المتابعة" total={openCount} emptyText="ما في متابعات"
+                        items={FOLLOW_STATES.map(label => ({ label, count: clients.filter(r => r.follow_up_state === label).length }))}
+                        isActive={i => filters.follow === i.label} onPick={i => pickFollow(i.label)} />
+                      <CountBars icon={<MapPin size={14} />} title="متابعة الزيارات" total={visits.length} emptyText={visitsError ? 'ما قدرنا نجيب الزيارات' : visitsData ? 'ما في زيارات' : '…'}
+                        items={VISIT_STATES.map(label => ({ label, count: visits.filter(v => v.state === label).length }))}
+                        isActive={i => visitState === i.label} onPick={i => pickVisit(i.label)} />
+                    </div>
+                  )}
+              </BreakdownPanel>
+            </div>
+
             <div className="flex flex-wrap items-center gap-3">
               <div data-tour="search" className="relative flex-1 min-w-[240px] max-w-xl">
                 <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
@@ -627,32 +653,6 @@ export default function MyRequestsPage() {
                     </div>
                   )}
               </SectionTab>
-            </div>
-
-            <div data-tour="stats">
-              <BreakdownPanel title="داش بورد" storageKey="my-dashboard-open" defaultOpen
-                active={[
-                  activeKpi && { key: kpi, group: 'عملائي', label: activeKpi.label, onClear: () => setKpi('') },
-                  filters.follow && { key: 'follow', group: 'المتابعة', label: filters.follow, onClear: () => setFilter('follow', '') },
-                  visitState && { key: 'visit', group: 'الزيارات', label: visitState, onClear: () => setVisitState('') },
-                ].filter(Boolean)} onClearAll={() => { setKpi(''); setFilter('follow', ''); setVisitState(''); }}>
-                {clientsError ? <p className="py-4 text-sm text-red-400">ما قدرنا نجيب الأرقام — حدّث الصفحة</p>
-                  : !clientsData ? <Loading /> : (
-                    <div className={`grid grid-cols-2 md:grid-cols-4 gap-3 py-3 ${role === 'operation' ? 'min-[1400px]:grid-cols-7' : 'min-[1400px]:grid-cols-6'}`}>
-                      {KPIS.map(k => (
-                        <KpiCard key={k.key} kpi={k} count={clients.filter(k.test).length} total={clients.length} active={kpi === k.key} onPick={() => pickKpi(k.key)}
-                          measure={k.key === 'total' ? clients.length - closedCount : undefined}
-                          note={k.key === 'total' ? `مفتوح ${clients.length - closedCount} (${pct(clients.length - closedCount, clients.length)}) · مغلق ${closedCount} (${pct(closedCount, clients.length)})` : `من ${clients.length} طلب`} />
-                      ))}
-                      <CountBars icon={<CalendarClock size={14} />} title="حسب المتابعة" total={openCount} emptyText="ما في متابعات"
-                        items={FOLLOW_STATES.map(label => ({ label, count: clients.filter(r => r.follow_up_state === label).length }))}
-                        isActive={i => filters.follow === i.label} onPick={i => pickFollow(i.label)} />
-                      <CountBars icon={<MapPin size={14} />} title="متابعة الزيارات" total={visits.length} emptyText={visitsError ? 'ما قدرنا نجيب الزيارات' : visitsData ? 'ما في زيارات' : '…'}
-                        items={VISIT_STATES.map(label => ({ label, count: visits.filter(v => v.state === label).length }))}
-                        isActive={i => visitState === i.label} onPick={i => pickVisit(i.label)} />
-                    </div>
-                  )}
-              </BreakdownPanel>
             </div>
 
             <div data-tour="followups">
