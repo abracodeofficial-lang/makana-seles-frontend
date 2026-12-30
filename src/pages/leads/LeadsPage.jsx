@@ -8,7 +8,7 @@ import { useOpenParam } from '../../lib/useOpenParam';
 import { useDetailNav, useNavKeys, navSlideClass } from '../../lib/useDetailNav';
 import { DetailNav, NavLoadingBar } from '../../components/ui/DetailNav';
 import * as XLSX from 'xlsx';
-import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignmentsApi, specialistAssignmentsApi } from '../../api/services';
+import { leadsApi, leadRequestsApi, visitsApi, employeesApi, operationAssignmentsApi, specialistAssignmentsApi, lookupApi } from '../../api/services';
 import { PageHeader, useIsAdmin } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import {
@@ -478,7 +478,7 @@ function PropertyChip({ p, onRemove, bare }) {
 }
 
 // اقتراحات كود العقار أثناء الكتابة: بتلف أي حقل كود، وبتعرض العقارات المطابقة تحته (أسهم + Enter أو كبسة)
-function PropertySuggest({ q, onPick, excludeIds = [], children }) {
+function PropertySuggest({ q, onPick, onNew, paused, excludeIds = [], children }) {
   const [focused, setFocused] = useState(false);
   const [debounced, setDebounced] = useState('');
   const [hi, setHi] = useState(0);
@@ -493,7 +493,7 @@ function PropertySuggest({ q, onPick, excludeIds = [], children }) {
     placeholderData: keepPreviousData,
   });
   const items = (data || []).filter(p => !excludeIds.includes(p.id));
-  const show = focused && debounced.length > 0 && (items.length > 0 || !isFetching);
+  const show = !paused && focused && debounced.length > 0 && (items.length > 0 || !isFetching);
 
   const pick = (p) => { onPick(p); setFocused(false); };
   // بيرجع true إذا الكبسة انمسكت هون (حتى الحقل ما يعمل Enter تبعه)
@@ -512,7 +512,13 @@ function PropertySuggest({ q, onPick, excludeIds = [], children }) {
       {show && (
         <div className="absolute z-50 top-full mt-1 inset-x-0 min-w-[240px] max-h-64 overflow-y-auto rounded-xl border border-gray-700 bg-gray-900 shadow-xl text-xs">
           {items.length === 0 ? (
-            <p className="px-3 py-2 text-gray-500">ما في عقار بيطابق "{debounced}"</p>
+            <div className="px-3 py-2 space-y-1.5">
+              <p className="text-gray-500">ما في عقار بيطابق "{debounced}"</p>
+              {onNew && !isFetching && (
+                <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { setFocused(false); onNew(debounced); }}
+                  className="font-semibold text-blue-300 hover:text-blue-200 inline-flex items-center gap-1"><Plus size={13} /> إضافة كود جديد</button>
+              )}
+            </div>
           ) : items.map((p, i) => (
             <button key={p.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(p)} onMouseEnter={() => setHi(i)}
               className={`w-full text-right px-3 py-2 flex items-center gap-2 border-b border-gray-800 last:border-0 ${i === hi ? 'bg-blue-500/15' : ''}`}>
@@ -527,10 +533,43 @@ function PropertySuggest({ q, onPick, excludeIds = [], children }) {
   );
 }
 
+// كود مش موجود بالنظام: بينضاف كعقار جديد بالكود والنوع، وباقي بياناته بتتكمل من صفحة العقارات
+function NewPropertyBox({ code, onAdded, onCancel }) {
+  const qc = useQueryClient();
+  const [typeId, setTypeId] = useState('');
+  const { data: types = [] } = useQuery({ queryKey: ['property-types-list'], queryFn: () => lookupApi.propertyTypes().then(r => r.data.data || []), staleTime: 300_000 });
+  const clean = code.replace(/\s+/g, '').toUpperCase();
+  const valid = /^F?[1-7]\d{3}$/.test(clean);
+  const mut = useMutation({
+    mutationFn: () => leadsApi.propertyStore({ code: clean, property_type_id: Number(typeId) }),
+    onSuccess: (res) => {
+      toast.success(res.data?.message || 'انضاف العقار');
+      ['properties', 'property-suggest'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+      onAdded(res.data.data);
+    },
+    onError: (err) => { if (!err.response) toast.error('ما انضاف العقار، جرّب مرة تانية'); },
+  });
+  return (
+    <div className="p-3 rounded-xl border border-dashed border-gray-600 space-y-3" data-new-property>
+      <p className="text-sm font-semibold text-gray-200">الكود <bdi dir="ltr">{clean}</bdi> مش موجود بالعقارات</p>
+      {!valid ? <p className="text-xs text-red-400">حتى تضيفه كعقار جديد، الكود لازم يكون 4 أرقام (مثلاً 7190)، وقبلها F إذا اتفاق مرن.</p> : (<>
+        <Select label="نوع العقار *" value={typeId} onChange={e => setTypeId(e.target.value)} options={types.map(t => ({ value: String(t.id), label: t.name }))} />
+        <p className="text-xs text-gray-500">بينحفظ بقسم العقارات بالكود والنوع، وباقي بياناته بتتكمل من هناك.</p>
+      </>)}
+      <div className="flex gap-2">
+        {valid && <Btn size="sm" disabled={!typeId} loading={mut.isPending} onClick={() => mut.mutate()}><Plus size={13} /> إضافة العقار</Btn>}
+        <Btn size="sm" variant="ghost" onClick={onCancel}>{valid ? 'إلغاء' : 'إغلاق'}</Btn>
+      </div>
+    </div>
+  );
+}
+
 // العقارات اللي المهتم مهتم فيها — بيكتب الكود وبتنجاب بيانات العقار تلقائياً
-function InterestedProperties({ value = [], onChange }) {
+function InterestedProperties({ value = [], onChange, onPending }) {
   const [code, setCode]       = useState('');
   const [looking, setLooking] = useState(false);
+  const [missing, setMissing] = useState('');   // كود مش موجود: منعرض إضافته كعقار جديد
+  useEffect(() => { onPending(missing); return () => onPending(''); }, [missing, onPending]);
 
   const add = async () => {
     const c = code.trim();
@@ -541,7 +580,8 @@ function InterestedProperties({ value = [], onChange }) {
       if (value.some(x => x.id === p.id)) toast.error('العقار مضاف من قبل');
       else { onChange([...value, p]); setCode(''); }
     } catch (err) {
-      if (!err.response?.data?.message) toast.error('ما في عقار بهاد الكود');   // غير هيك الرسالة بتطلع من client.js
+      if (err.response?.status === 404) setMissing(c);
+      else if (!err.response?.data?.message) toast.error('ما في عقار بهاد الكود');   // غير هيك الرسالة بتطلع من client.js
     } finally { setLooking(false); }
   };
 
@@ -549,17 +589,19 @@ function InterestedProperties({ value = [], onChange }) {
     <div className="space-y-2">
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <PropertySuggest q={code} excludeIds={value.map(x => x.id)}
+          <PropertySuggest q={code} excludeIds={value.map(x => x.id)} onNew={setMissing} paused={!!missing}
             onPick={p => { onChange([...value, p]); setCode(''); }}>
             {(suggestKey) => (
               <Input dir="ltr" label="كود العقار المهتم فيه" value={code} placeholder="اكتب أول الكود… مثلاً 7" autoComplete="off"
-                onChange={e => setCode(e.target.value)}
+                onChange={e => { setCode(e.target.value); setMissing(''); }}
                 onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
             )}
           </PropertySuggest>
         </div>
         <Btn variant="outline" onClick={add} loading={looking}><Plus size={14} /> إضافة</Btn>
       </div>
+      {missing && <NewPropertyBox key={missing} code={missing} onCancel={() => setMissing('')}
+        onAdded={p => { onChange([...value, p]); setCode(''); setMissing(''); }} />}
       {value.map(p => (
         <PropertyChip key={p.id} p={p} onRemove={() => onChange(value.filter(x => x.id !== p.id))} />
       ))}
@@ -572,6 +614,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
   const { names: levelNames } = useInterestLevels();
   const qc = useQueryClient();
   const [form, setForm] = useState(LEAD_DEFAULTS);
+  const [pendingCode, setPendingCode] = useState('');   // كود جديد لسا ما انضاف
   const [loading, setLoading] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -651,6 +694,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
     if (phoneTaken) { toast.error(phoneTaken); return; }
     if (!editing && !form.operation_employee_id) { toast.error('اختار موظف الأوبريشن'); return; }
+    if (pendingCode) { toast.error(`الكود ${pendingCode} لسا ما انضاف: اضغط «إضافة العقار» أو الغيه`); return; }
     if (canLevel && !form.update_status) { toast.error('اختار درجة الاهتمام'); return; }
     setLoading(true);
     const { properties, requests: _r, ...rest } = form; // eslint-disable-line no-unused-vars
@@ -682,7 +726,7 @@ function LeadForm({ open, onClose, editing, ownOnly }) {
         <Input  label="الاسم الكامل"  value={form.name}  onChange={e => set('name', e.target.value)} />
         <Input dir="ltr"  label="رقم التواصل *" error={phoneTaken}  value={form.phone} onChange={e => set('phone', e.target.value.replace(/\s+/g, ''))} />
         <div className="sm:col-span-2">
-          <InterestedProperties value={form.properties} onChange={v => {
+          <InterestedProperties onPending={setPendingCode} value={form.properties} onChange={v => {
             set('properties', v);
             const t = v[0]?.property_type_id;
             if (t != null && String(t) !== String(form.property_type_id)) handlePropertyTypeChange(String(t));
@@ -1158,6 +1202,7 @@ function LeadRequests({ lead, onChanged, onActive }) {
   const [activeId, setActiveId] = useState(firstOpen?.id);
   const [adding, setAdding]     = useState(false);
   const [code, setCode]         = useState('');
+  const [missing, setMissing]   = useState('');   // كود مش موجود: منعرض إضافته كعقار جديد
   const active = requests.find(r => r.id === activeId) || firstOpen;
   useEffect(() => { onActive?.(active?.id); }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cancelling, setCancelling] = useState(null); // الطلب اللي رح ينلغى
@@ -1180,7 +1225,7 @@ function LeadRequests({ lead, onChanged, onActive }) {
       return leadRequestsApi.create(lead.id, { property_id });
     },
     onSuccess: (res) => { toast.success('تم فتح طلب جديد'); setAdding(false); setCode(''); setActiveId(res.data.data.id); onChanged(); },
-    onError: showErrors,
+    onError: (err) => { if (err.response?.status === 404 && err.config?.url?.includes('property-lookup')) setMissing(code.trim()); else showErrors(err); },
   });
 
   return (
@@ -1216,19 +1261,21 @@ function LeadRequests({ lead, onChanged, onActive }) {
           </button>
         ) : (
           <div className="flex items-center gap-2 p-1.5 rounded-xl border border-gray-600">
-            <PropertySuggest q={code} excludeIds={requests.map(r => r.property_id).filter(Boolean)}
+            <PropertySuggest q={code} excludeIds={requests.map(r => r.property_id).filter(Boolean)} onNew={setMissing} paused={!!missing}
               onPick={p => { setCode(p.property_code); createMut.mutate(p.property_code); }}>
               {(suggestKey) => (
-                <input autoFocus dir="ltr" value={code} onChange={e => setCode(e.target.value)} placeholder="كود العقار" autoComplete="off"
-                  onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') createMut.mutate(); if (e.key === 'Escape') setAdding(false); }}
+                <input autoFocus dir="ltr" value={code} onChange={e => { setCode(e.target.value); setMissing(''); }} placeholder="كود العقار" autoComplete="off"
+                  onKeyDown={e => { if (suggestKey(e)) return; if (e.key === 'Enter') createMut.mutate(); if (e.key === 'Escape') { setAdding(false); setMissing(''); } }}
                   className="w-32 px-2 py-1 rounded-lg text-xs bg-gray-800 border border-gray-700 text-gray-100" />
               )}
             </PropertySuggest>
             <Btn size="sm" loading={createMut.isPending} onClick={() => createMut.mutate()}>فتح</Btn>
-            <button type="button" className="text-gray-500 hover:text-gray-200" onClick={() => setAdding(false)}><X size={14} /></button>
+            <button type="button" className="text-gray-500 hover:text-gray-200" onClick={() => { setAdding(false); setMissing(''); }}><X size={14} /></button>
           </div>
         )}
       </div>
+      {adding && missing && <div className="mb-3"><NewPropertyBox key={missing} code={missing} onCancel={() => setMissing('')}
+        onAdded={p => { setMissing(''); setCode(p.property_code); createMut.mutate(p.property_code); }} /></div>}
       {active ? <RequestPanel lead={lead} r={active} onChanged={onChanged} />
         : <p className="text-xs text-gray-500">ما في طلبات</p>}
 
