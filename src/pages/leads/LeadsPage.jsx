@@ -927,7 +927,6 @@ function RequestProperty({ r }) {
 
 function RequestPanel({ lead, r, onChanged }) {
   const [showHandover, setShowHandover] = useState(false);
-  const [showAmount, setShowAmount]     = useState(false);
   const [changingOp, setChangingOp]     = useState(false);
   const closed = r.request_status === 'مغلق';
   const limited = useAuthStore(s => s.limited);
@@ -1054,22 +1053,10 @@ function RequestPanel({ lead, r, onChanged }) {
         </div>
       </div>
 
-      {/* مرحلة الأخصائي — بعد التسليم بس */}
-      {r.broker_employee_id && (
-        <div className="p-3 bg-gray-800 rounded-xl space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-gray-400">مرحلة الأخصائي</p>
-            <p className="text-[11px] text-gray-500">
-              سلّمه {shortName(r.handover_employee?.full_name) || '—'}{r.handed_over_at ? ` · ${formatDateTime(r.handed_over_at)}` : ''}
-            </p>
-          </div>
-          <SpecialistStepper current={r.specialist_stage || SPECIALIST_STAGES[0]}
-            onSelect={(stage) => stage === 'حجز' ? setShowAmount(true) : run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: stage } })} />
-          {['حجز', 'بيع'].includes(r.specialist_stage) && r.agreed_amount && (
-            <div className="p-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-300 font-semibold">
-              المبلغ المتفق عليه: {Number(r.agreed_amount).toLocaleString('en-US')} ريال
-            </div>
-          )}
+      {/* المرحلة بتتغير من رحلة العملاء بلوحتي بس */}
+      {['حجز', 'بيع'].includes(r.specialist_stage) && r.agreed_amount && (
+        <div className="p-2.5 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-300 font-semibold">
+          المبلغ المتفق عليه: {Number(r.agreed_amount).toLocaleString('en-US')} ريال
         </div>
       )}
 
@@ -1088,11 +1075,6 @@ function RequestPanel({ lead, r, onChanged }) {
         <AssignSpecialistModal requestId={r.id} propertyTypeId={typeId} propertyTypeName={typeName}
           currentId={r.broker_employee_id} onClose={() => setShowHandover(false)}
           onAssigned={() => { setShowHandover(false); onChanged(); }} />
-      )}
-      {showAmount && (
-        <AgreedAmountModal defaultValue={r.agreed_amount} loading={run.isPending} onClose={() => setShowAmount(false)}
-          onConfirm={(amount) => run.mutate({ fn: leadRequestsApi.stage, data: { specialist_stage: 'حجز', agreed_amount: amount } },
-            { onSuccess: () => setShowAmount(false) })} />
       )}
     </div>
   );
@@ -1472,25 +1454,6 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
         onSent={() => visitsChanged().then(() => setTimeout(() => document.getElementById('lead-visits')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100))} />}
 
     </Modal>
-  );
-}
-
-function SpecialistStepper({ current, onSelect }) {
-  const currentIndex = SPECIALIST_STAGES.indexOf(current);
-  return (
-    <div className="flex flex-wrap gap-2">
-      {SPECIALIST_STAGES.map((stage, i) => (
-        <button key={stage} onClick={() => onSelect(stage)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors
-            ${stage === current
-              ? 'bg-blue-500/15 border-blue-500 text-blue-300'
-              : i < currentIndex
-                ? 'border-gray-700 text-gray-500 hover:border-gray-600'
-                : 'border-gray-700 text-gray-400 hover:border-gray-600'}`}>
-          {stage}
-        </button>
-      ))}
-    </div>
   );
 }
 
