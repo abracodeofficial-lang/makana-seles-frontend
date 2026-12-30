@@ -131,7 +131,8 @@ function PropertyMobileCard({ p, seesOwners, canWrite, canStatus, canReview, sen
             <span className="mt-2 flex flex-wrap items-center gap-1.5">
               <bdi dir="ltr" className="rounded-md bg-gray-800 border border-gray-700 px-1.5 py-0.5 text-xs font-bold text-gray-100">{p.property_code}</bdi>
               {p.status && <Badge label={p.status} color={STATUS_COLOR[p.status]} />}
-              {p.is_opportunity && <OpportunityBadge />}
+              {p.is_hold && <HoldBadge />}
+                          {p.is_opportunity && <OpportunityBadge />}
             </span>
           </span>
         </span>
@@ -186,6 +187,7 @@ export default function PropertiesPage() {
   const canApprove = canAuth('publishing', 'approve');
   const seesOwners = canAuth('owners', 'view') || canWrite;
   const [editing, setEditing]       = useState(null);
+  const [holdMode, setHoldMode]     = useState(false); // إضافة عقار هولد: الكود وتاريخ الإضافة بالإيد
   const [exporting, setExporting]   = useState(false);
 
   // المسودات المحفوظة بالسيرفر
@@ -228,7 +230,7 @@ export default function PropertiesPage() {
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined, page: undefined }));
   const toggleF = (k, v) => setFilters(f => ({ ...f, [k]: String(f[k]) === String(v) ? undefined : v, page: undefined }));
   const hasDate    = !!(filters.date_from || filters.date_to);
-  const activeFilters = ['status', 'publish_state', 'property_type_id', 'direction', 'price_range', 'code'].filter(k => filters[k]).length;
+  const activeFilters = ['status', 'publish_state', 'property_type_id', 'direction', 'price_range', 'code', 'is_hold'].filter(k => filters[k]).length;
   const hasFilters = activeFilters > 0 || !!filters.advertiser_role || !!filters.created_by;
   const clearFilters = () => setFilters(f => ({ date_from: f.date_from, date_to: f.date_to }));
 
@@ -298,6 +300,7 @@ export default function PropertiesPage() {
         'التقييم العام (من 5)': isEmpty(p.rating_overall) ? '—' : Number(p.rating_overall),
         'الحالة':         p.status,
         'تصنيف النشر':    p.publish_state?.note || p.publish_state?.label || '—',
+        'هولد':           p.is_hold ? 'نعم' : 'لا',
         'منشئ العقار':    p.created_by?.full_name || '—',
         'سعر البيع':      p.listed_price,
         'سعر المتر':      Number(p.price_per_meter) || '—',
@@ -334,7 +337,10 @@ export default function PropertiesPage() {
                 <FileText size={16}/> المسودات ({drafts.length})
               </Btn>
             )}
-            <Btn onClick={() => { setEditing(null); setShowForm(true); }}>
+            <Btn variant="outline" onClick={() => { setEditing(null); setHoldMode(true); setShowForm(true); }}>
+              <Plus size={16}/> إضافة عقار هولد
+            </Btn>
+            <Btn onClick={() => { setEditing(null); setHoldMode(false); setShowForm(true); }}>
               <Plus size={16}/> إضافة عقار جديد
             </Btn>
           </div>
@@ -397,7 +403,7 @@ export default function PropertiesPage() {
 
         {/* ③ الفلاتر */}
         <FilterPanel activeCount={activeFilters} onClear={clearFilters}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
             <Select label="الحالة" value={filters.status || ''} onChange={e => setF('status', e.target.value)}
               options={PROPERTY_STATUSES.map(v => ({ value: v, label: v }))} />
             <Select label="تصنيف النشر" value={filters.publish_state || ''} onChange={e => setF('publish_state', e.target.value)}
@@ -408,6 +414,8 @@ export default function PropertiesPage() {
               options={byDirection.map(d => ({ value: d.label, label: d.label }))} />
             <Select label="سعر العقار" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)}
               options={priceCategories} />
+            <Select label="الهولد" value={filters.is_hold ?? ''} onChange={e => setF('is_hold', e.target.value)}
+              options={[{ value: '1', label: 'هولد بس' }, { value: '0', label: 'بدون الهولد' }]} />
             <Input label="بحث بالكود" placeholder="مثال: 7145 أو F1285" value={filters.code || ''}
               onChange={e => setF('code', e.target.value)} />
           </div>
@@ -436,6 +444,7 @@ export default function PropertiesPage() {
                         <span className="block max-w-[190px] truncate font-bold text-gray-100" title={p.name || undefined}>{p.name}</span>
                         <span className="mt-1 flex items-center gap-1.5">
                           <bdi dir="ltr" className="rounded-md bg-gray-900 border border-gray-700 px-1.5 py-0.5 text-xs font-bold text-gray-100">{p.property_code}</bdi>
+                          {p.is_hold && <HoldBadge />}
                           {p.is_opportunity && <OpportunityBadge />}
                           {p.is_verified && <Badge label="محقق" color="green" />}
                         </span>
@@ -521,6 +530,7 @@ export default function PropertiesPage() {
         open={showForm}
         onClose={() => setShowForm(false)}
         editing={editing}
+        holdMode={holdMode}
         draft={editing ? null : draftForm}
         draftOwner={editing ? null : draftOwner}
         onSaveDraft={(f, o) => { setDraftForm(f); setDraftOwner(o); }}
@@ -606,6 +616,7 @@ const overallRating = (f) => {
 // تقييم عام 4.3 وأعلى = فرصة تلقائياً (نفس الرقم بالسيرفر: Property::OPPORTUNITY_RATING)
 const OPPORTUNITY_RATING = 4.3;
 const autoOpportunity = (f) => (overallRating(f) ?? 0) >= OPPORTUNITY_RATING;
+const HoldBadge = () => <Badge color="purple" label="هولد" />;
 const OpportunityBadge = () => <Badge color="amber" label={<span className="inline-flex items-center gap-1"><Star size={11} fill="currentColor" /> فرصة</span>} />;
 const Rating = ({ value }) => (isEmpty(value)
   ? <span className="text-sm text-gray-500">—</span>
@@ -674,6 +685,10 @@ const missingBasic = (f) => Object.fromEntries(Object.entries(BASIC_REQUIRED)
   .filter(([k]) => !String(f[k] ?? '').trim() || (['total_area_text', 'listed_price'].includes(k) && Number(f[k]) === 0))
   .map(([k, label]) => [k, `${label}: حقل مطلوب`]));
 
+const localToday = () => new Date().toLocaleDateString('en-CA');
+// فورم فاضي: عقار عادي، أو هولد بكود وتاريخ بينكتبوا بالإيد
+const blankForm = (hold) => (hold ? { ...FORM_DEFAULTS, is_hold: true, property_code: '', created_date: localToday() } : FORM_DEFAULTS);
+
 const TAB_RULES = {
   basic: (f) => ({
     plan_number:  tooLong(f.plan_number, 50) && 'رقم المخطط طويل (50 حرف كحد أقصى)',
@@ -682,6 +697,8 @@ const TAB_RULES = {
     listed_price:     negative(f.listed_price) && 'السعر ما بيصير سالب',
     total_area_text:  tooLong(f.total_area_text, 50) && 'المساحة طويلة (50 حرف كحد أقصى)',
     trial_publish_date: !isEmpty(f.trial_publish_date) && !/^\d{4}-\d{2}-\d{2}$/.test(publishISO(f.trial_publish_date)) && 'اختار التاريخ من التقويم',
+    property_code: f.is_hold && (isEmpty(f.property_code) || !String(f.property_code).trim() ? 'الكود: حقل مطلوب' : tooLong(f.property_code, 30) && 'الكود طويل (30 حرف كحد أقصى)'),
+    created_date:  f.is_hold && (isEmpty(f.created_date) ? 'تاريخ الإضافة: حقل مطلوب' : f.created_date > localToday() && 'تاريخ الإضافة ما بيصير بعد اليوم'),
     ...missingBasic(f),
   }),
   owner: (f) => ({
@@ -758,7 +775,7 @@ function DraftsModal({ open, onClose, drafts, onOpen }) {
             <div key={d.id} className="flex flex-col sm:flex-row sm:items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl p-3">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-gray-100">
-                  {d.data.name || 'عقار بدون اسم'}
+                  {d.data.name || 'عقار بدون اسم'} {d.data.is_hold && <HoldBadge />}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
                   {[d.created_by && shortName(d.created_by), `آخر حفظ ${new Date(d.updated_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}`].filter(Boolean).join(' · ')}
@@ -780,7 +797,7 @@ function DraftsModal({ open, onClose, drafts, onOpen }) {
   );
 }
 
-function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSaveDraft, onClearDraft }) {
+function PropertyForm({ open, onClose, editing, holdMode, draft, draftOwner, draftId, onSaveDraft, onClearDraft }) {
   const canStatus = useAuthStore(s => s.can('property_status', 'edit'));
   const me = useAuthStore(s => s.employee);
   const canAddOwner = useAuthStore(st => st.can('owners', 'add'));
@@ -808,15 +825,16 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
       if (editing || !draft || draftId) setPendingImages({});
       setBooking(null);
       if (editing) {
-        setForm({ ...editing, total_area_text: areaNumber(editing) });
+        setForm({ ...editing, total_area_text: areaNumber(editing), created_date: editing.created_at?.slice(0, 10) || '' });
         setSelectedOwner(editing.owner || null);
         setOwnerSearch(editing.owner?.name || '');
       } else if (draft) {
-        setForm({ ...draft, total_area_text: areaNumber(draft) });
+        // فورم تسكّر وانفتح من الزر التاني: البيانات بتضل، وبيتغيّر نوع الكود بس
+        setForm({ ...(draftId || !!draft.is_hold === holdMode ? draft : { ...draft, is_hold: holdMode, property_code: '', created_date: localToday() }), total_area_text: areaNumber(draft) });
         setSelectedOwner(draftOwner || null);
         setOwnerSearch(draftOwner?.name || '');
       } else {
-        setForm(FORM_DEFAULTS);
+        setForm(blankForm(holdMode));
         setSelectedOwner(null);
         setOwnerSearch('');
       }
@@ -829,6 +847,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
     setErrors(e => (e[k] ? { ...e, [k]: undefined } : e));
   };
   const [errors, setErrors] = useState({});
+  const hold = !!form.is_hold;
 
   // نفس حسبة السيرفر عند الحفظ: سعر البيع ÷ المساحة
   const meterArea  = Number(String(form.total_area_text ?? '').replace(/,/g, ''));
@@ -880,7 +899,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   };
 
   const saveDraft = async () => {
-    if (JSON.stringify(form) === JSON.stringify(FORM_DEFAULTS)) { toast.error('عبّي حقل واحد على الأقل'); return; }
+    if (JSON.stringify(form) === JSON.stringify(blankForm(hold))) { toast.error('عبّي حقل واحد على الأقل'); return; }
     if (Object.values(pendingImages).some(Boolean) && !confirm('الصور اللي اخترتها ما بتنحفظ مع المسودة، ولازم تختارها من جديد عند إضافة العقار. تكمّل؟')) return;
     if (booking?.dirty && !confirm('بيانات المالية ما بتنحفظ مع المسودة. تكمّل؟')) return;
     setSavingDraft(true);
@@ -919,10 +938,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   const { data: nextCode } = useQuery({
     queryKey: ['property-next-code', form.marketing_type_id, form.marketing_agreement || ''],
     queryFn: () => propertiesApi.nextCode({ marketing_type_id: form.marketing_type_id, marketing_agreement: form.marketing_agreement || undefined }).then(r => r.data.data.code),
-    enabled: open && !savedCode && !!form.marketing_type_id,
+    enabled: open && !hold && !savedCode && !!form.marketing_type_id,
     staleTime: 0,
   });
-  const shownCode = !savedCode ? ((form.marketing_type_id && nextCode) || '')
+  const shownCode = hold ? String(form.property_code || '').trim() : !savedCode ? ((form.marketing_type_id && nextCode) || '')
     : (form.marketing_agreement || '') === (editing.marketing_agreement || '') ? savedCode
     : savedCode.replace(/^F?\s*([1-7]\d{3})$/i, (_, n) => (form.marketing_agreement === 'اتفاق مرن' ? 'F' : '') + n);
 
@@ -993,7 +1012,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
   // توليد الوصف: الأسطر بتنحسب من الحقول، وأي تغيير فيها بيتبدّل بالوصف المولّد مباشرة
   const typeLabel  = typeName(form.property_type_id);
   const labelOf    = (items, id) => (Array.isArray(items) ? items : []).find(x => String(x.id) === String(id))?.name || '';
-  const linesReady = !!typesData && (!form.city_id || (!!citiesData && !!neighborhoodsData)) && (!form.marketing_type_id || !!shownCode);
+  const linesReady = !!typesData && (!form.city_id || (!!citiesData && !!neighborhoodsData)) && (!form.marketing_type_id || !!shownCode || hold);
   const lines = linesReady ? descriptionLines(typeLabel, {
     ...form, features_list: hasUnits(typeLabel) ? parseFeatures(form.features) : [], code: shownCode, city: labelOf(citiesData, form.city_id), neighborhood: labelOf(neighborhoodsData, form.neighborhood_id),
     usage: USAGE_OPTIONS.find(u => u.value === String(form.usage_type_id))?.label,
@@ -1105,7 +1124,7 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
 
   return (
     <Modal open={open} onClose={handleClose}
-      title={editing ? 'تعديل بيانات العقار' : draftId ? 'متابعة مسودة عقار' : 'إضافة عقار جديد'}
+      title={editing ? (hold ? 'تعديل عقار هولد' : 'تعديل بيانات العقار') : draftId ? (hold ? 'متابعة مسودة عقار هولد' : 'متابعة مسودة عقار') : hold ? 'إضافة عقار هولد' : 'إضافة عقار جديد'}
       width="max-w-3xl"
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
@@ -1175,7 +1194,10 @@ function PropertyForm({ open, onClose, editing, draft, draftOwner, draftId, onSa
             disabled={!form.city_id} />
           <Select error={errors.usage_type_id} label="الاستخدام *"      value={form.usage_type_id} onChange={e => set('usage_type_id', e.target.value)}
             options={USAGE_OPTIONS} />
-          <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />
+          {hold ? (<>
+            <Input error={errors.property_code} label="الكود *" value={form.property_code || ''} maxLength={30} placeholder="اكتب كود العقار" dir={form.property_code ? 'ltr' : 'rtl'} autoComplete="off" onChange={e => set('property_code', e.target.value)} />
+            <Input error={errors.created_date} label="تاريخ الإضافة *" type="date" max={localToday()} value={form.created_date || ''} onChange={e => set('created_date', e.target.value)} />
+          </>) : <Input label="الكود (تلقائي)" disabled value={shownCode} placeholder="بيطلع لما تختار فئة العقارات" dir={shownCode ? 'ltr' : 'rtl'} />}
           <Select error={errors.marketing_type_id} label="فئة العقارات *"    value={form.marketing_type_id} onChange={e => set('marketing_type_id', e.target.value)}
             options={MARKETING_TYPES} />
           <Select error={errors.price_category} label="فئة السعر *" value={form.price_category || ''} onChange={e => set('price_category', e.target.value)}
@@ -1653,6 +1675,7 @@ function PropertyDetail({ id, onClose, nav }) {
               <Badge label={p.property_type?.name || '—'} color="blue" />
               <Badge label={p.status} color={STATUS_COLOR[p.status]} />
               <PublishStateBadge state={p.publish_state} />
+              {p.is_hold && <HoldBadge />}
               {p.is_verified && <Badge label="محقق" color="green" />}
               {p.usage_type?.name && <Badge label={p.usage_type.name} color="gray" />}
             </div>
