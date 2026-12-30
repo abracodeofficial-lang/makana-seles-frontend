@@ -281,7 +281,7 @@ export const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boo
 function ClientFilters({ rows, value, onChange, onClear, limited }) {
   const directions = useDirections();
   const prices = usePriceCategories();
-  const { names: levelNames } = useInterestLevels();
+  const { all: levelNames } = useInterestLevels();
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>

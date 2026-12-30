@@ -154,7 +154,7 @@ const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'pr
 const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'update_status', 'status', 'actions'];
 
 export default function LeadsPage() {
-  const { names: levelNames, colors: levelColors } = useInterestLevels();
+  const { names: levelNames, all: allLevels, colors: levelColors } = useInterestLevels();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
@@ -345,7 +345,7 @@ export default function LeadsPage() {
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
             <Select label="درجة الاهتمام" value={filters.update_status || ''} onChange={e => setF('update_status', e.target.value)}
-              options={withCurrentLevel(levelNames, filters.update_status).map(v => ({ value: v, label: v }))} />
+              options={allLevels.map(v => ({ value: v, label: v }))} />
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}
@@ -1437,7 +1437,7 @@ export function LeadDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="درجة الاهتمام"   value={
         <span className="inline-flex items-center gap-2">
           {l.update_date && <span className="text-xs text-gray-500 font-normal">آخر تحديث {formatDate(l.update_date)}</span>}
-          <BadgeSelect disabled={limited} value={l.update_status} options={levelNames} colors={levelColors}
+          <BadgeSelect disabled={limited} value={l.update_status} options={withCurrentLevel(levelNames, l.update_status)} colors={levelColors}
             onChange={update_status => editMut.mutateAsync({ update_status })} />
         </span>} />
       {l.visits?.length > 0 && (
