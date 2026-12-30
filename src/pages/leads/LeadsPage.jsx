@@ -161,7 +161,7 @@ const SALES_COLUMNS   = ['name', 'operation', 'applicant', 'phone', 'ptype', 'pr
 const MANAGER_COLUMNS = ['created', 'operation', 'applicant', 'name', 'phone', 'ptype', 'code', 'update_status', 'status', 'actions'];
 
 export default function LeadsPage() {
-  const { all: allLevels } = useInterestLevels();
+  const { names: levelNames } = useInterestLevels();
   const qc = useQueryClient();
   const [search, setSearch]         = useState('');
   // فلاتر جاية من الرابط (مثلاً من الصفحة الرئيسية: ?employee_id=5&follow_up_status=متأخر)
@@ -352,7 +352,7 @@ export default function LeadsPage() {
             <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" value={filters.phone || ''}
               onChange={e => setF('phone', e.target.value)} dir="ltr" />
             <Select label="درجة الاهتمام" value={filters.update_status || ''} onChange={e => setF('update_status', e.target.value)}
-              options={allLevels.map(v => ({ value: v, label: v }))} />
+              options={withCurrentLevel(levelNames, filters.update_status).map(v => ({ value: v, label: v }))} />
             <Select label="نوع العقار" value={filters.property_type_id || ''} onChange={e => setF('property_type_id', e.target.value)}
               options={byType.map(t => ({ value: String(t.id), label: t.label }))} />
             <Select label="الاتجاه" value={filters.direction || ''} onChange={e => setF('direction', e.target.value)}

@@ -9,7 +9,7 @@ import { leadRequestsApi, leadsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, DateField } from '../../components/ui';
 import { Plus, Pencil, ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
-import { useInterestLevels } from '../../lib/useInterestLevels';
+import { useInterestLevels, withCurrentLevel } from '../../lib/useInterestLevels';
 import useAuthStore from '../../store/authStore';
 import { LeadDetail, LeadForm, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
 import { Tour, useTour } from '../../components/ui/Tour';
@@ -283,7 +283,7 @@ export const uniq = (rows, pick, label) => [...new Map(rows.map(pick).filter(Boo
 function ClientFilters({ rows, value, onChange, onClear, limited }) {
   const directions = useDirections();
   const prices = usePriceCategories();
-  const { all: levelNames } = useInterestLevels();
+  const { names: levelNames } = useInterestLevels();
   const field = (k) => ({ value: value[k] || '', onChange: e => onChange(k, e.target.value) });
   return (
     <FilterPanel activeCount={Object.values(value).filter(Boolean).length} onClear={onClear}>
@@ -292,7 +292,7 @@ function ClientFilters({ rows, value, onChange, onClear, limited }) {
         {!limited && <Select label="الأخصائي" {...field('specialist')} options={uniq(rows, r => r.broker_employee, 'full_name')} />}
         <Select label="الصفة" {...field('applicant_type')} options={opts(APPLICANT_TYPES)} />
         <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
-        <Select label="درجة الاهتمام" {...field('update_status')} options={opts(levelNames)} />
+        <Select label="درجة الاهتمام" {...field('update_status')} options={opts(withCurrentLevel(levelNames, value.update_status))} />
         <Select label="نوع العقار" {...field('property_type')} options={uniq(rows, r => r.lead?.property_type, 'name')} />
         <Select label="الاتجاه" {...field('direction')} options={directions} />
         <Select label="السعر" {...field('price')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
