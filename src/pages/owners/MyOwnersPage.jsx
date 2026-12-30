@@ -14,8 +14,8 @@ import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/Property
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
 import { ChevronDown, FileSignature, FolderOpen, MessageCircle, Phone, Route, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
-import { OwnerStageSteps } from './OwnerStageSteps';
-import { OWNER_STAGES, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
+import { OWNER_STAGES, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
 import { FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
@@ -417,7 +417,7 @@ export default function MyOwnersPage() {
                       <Select label="فئة السعر" {...field('price_category')} options={opts(prices.map(p => p.label))} />
                       <Select label="فئة الموقع" {...field('location_category')} options={directions} />
                       <Select label="فئة العقار" {...field('marketing_type_id')} options={MARKETING_TYPES} />
-                      <Select label="مرحلة الطلب" {...field('stage')} options={[...STAGE_FILTERS, { value: STAGE_NONE, label: 'إضافة · غير محدد' }]} />
+                      <OwnerStageFilter value={filters.stage} onChange={v => setF('stage', v)} />
                     </div>
                   </FilterPanel>
                   {manager && !data.employees.length && (

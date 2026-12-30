@@ -4,8 +4,8 @@ import { usePropertyTypes } from '../../lib/usePropertyTypes';
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { isUrl } from '../properties/PropertySections';
-import { STAGE_OPTIONS, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
-import { OwnerStageSteps } from './OwnerStageSteps';
+import { STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -294,8 +294,7 @@ export default function OwnersPage() {
             <Select label="فئة السعر" value={filters.price_range || ''} onChange={e => setF('price_range', e.target.value)} options={prices} />
             <Select label="فئة الموقع" value={filters.location_category || ''} onChange={e => setF('location_category', e.target.value)} options={directions} />
             <Select label="فئة العقار" value={filters.marketing_type_id || ''} onChange={e => setF('marketing_type_id', e.target.value)} options={MARKETING_TYPES} />
-            <Select label="مرحلة الطلب" value={filters.stage || ''} onChange={e => setF('stage', e.target.value)}
-              options={filters.stage === 'إضافة:none' ? [...STAGE_FILTERS, { value: 'إضافة:none', label: 'إضافة · غير محدد' }] : STAGE_FILTERS} />
+            <OwnerStageFilter value={filters.stage} onChange={v => setF('stage', v)} />
           </div>
         </FilterPanel>
 

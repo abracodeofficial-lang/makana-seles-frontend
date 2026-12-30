@@ -9,10 +9,6 @@ export const REQUEST_COLOR = { مفتوح: 'green', مغلق: 'gray' };
 
 export const STAGE_OPTIONS = Object.entries(OWNER_STAGES).flatMap(([stage, details]) =>
   (details.length ? details.map(d => ({ value: `${stage}:${d}`, label: `${stage} · ${d}` })) : [{ value: stage, label: stage }]));
-// الفلتر: المرحلة كلها، أو تفصيل منها
-export const STAGE_FILTERS = Object.entries(OWNER_STAGES).flatMap(([stage, details]) =>
-  [{ value: stage, label: stage }, ...details.map(d => ({ value: `${stage}:${d}`, label: `${stage} · ${d}` }))]);
-
 export const STAGE_COLOR = {
   تواصل: 'blue', 'موافقة:مراجعة': 'amber', 'موافقة:مقبول': 'green', 'موافقة:مرفوض': 'red',
   إضافة: 'teal', 'إضافة:عقد وساطة': 'teal', 'إضافة:اتفاق مرن': 'purple',
