@@ -1,3 +1,5 @@
+import { usePropertyTypes } from '../../lib/usePropertyTypes';
+import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { useDirections } from '../../lib/useDirections';
 import { useOpenParam } from '../../lib/useOpenParam';
@@ -10,43 +12,37 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
-import { CalendarClock, CheckCircle, ChevronDown, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, FileSignature, FolderOpen, MessageCircle, PenLine, Phone, Route, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import { OwnerStageSteps } from './OwnerStageSteps';
-import { STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
-import { KpiCard, FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, uniq, opts } from '../leads/MyRequestsPage';
+import { OWNER_STAGES, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
 const TYPE_COLOR = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
 const NO_AGREEMENT = 'غير محدد';
 const AGREEMENTS   = ['عقد وساطة', 'اتفاق مرن', NO_AGREEMENT];
 const AGREEMENT_COLOR = { 'عقد وساطة': 'green', 'اتفاق مرن': 'amber', [NO_AGREEMENT]: 'gray' };
-const FOLLOW_STATES = ['اليوم', 'قادم', 'متأخر'];
+const STAGE_NONE = 'إضافة:none'; // إضافة بدون عقد محدد
 const STEP = 15;
 
 const agreementOf = (p) => p.marketing_agreement || NO_AGREEMENT;
 const contactOf   = (o) => o.whatsapp || o.phone;
 
-// فلاتر المالك نفسه، وفلاتر العقار (لازم عقار واحد من عقاراته يطابقهم كلهم مع بعض)
-const OWNER_FILTERS = {
+// نفس فلاتر صفحة الملاك. بيانات العقار من المالك نفسه، والفاضي منها من عقاراته المضافة
+const fact = (own, prop = own) => (o, v) => (o[own] ? String(o[own]) === v : o.properties.some(p => String(p[prop] ?? '') === v));
+const atStage = (o, v) => (v === STAGE_NONE ? o.sale_stage === 'إضافة' && !o.sale_stage_detail : v.includes(':') ? stageValue(o) === v : o.sale_stage === v);
+const FILTERS = {
   type: (o, v) => o.type === v,
   phone: (o, v) => !digits(v) || [o.phone, o.whatsapp].some(n => digits(n || '').includes(digits(v))),
-  contacted: (o, v) => (v === 'yes') === !!o.last_update,
-  follow: (o, v) => o.follow_up_state === v,
+  request_status: (o, v) => o.request_status === v,
+  property_type_id: fact('property_type_id'),
+  price_category: fact('price_category', 'price_label'),
+  location_category: fact('location_category'),
+  marketing_type_id: fact('marketing_type_id'),
+  stage: atStage,
 };
-const PROPERTY_FILTERS = {
-  property_type: (p, v) => String(p.property_type_id) === v,
-  direction: (p, v) => p.direction === v,
-  price: (p, v) => p.price_label === v,
-  agreement: (p, v) => agreementOf(p) === v,
-  accepted: (p) => p.accepted,
-};
-const passes = (o, f) => {
-  const on = Object.entries(f).filter(([, v]) => v);
-  const props = on.filter(([k]) => PROPERTY_FILTERS[k]);
-  return on.every(([k, v]) => !OWNER_FILTERS[k] || OWNER_FILTERS[k](o, v))
-    && (!props.length || o.properties.some(p => props.every(([k, v]) => PROPERTY_FILTERS[k](p, v))));
-};
+const passes = (o, f) => Object.entries(f).every(([k, v]) => !v || FILTERS[k](o, v));
 const matches = (o, q) => {
   if (!q) return true;
   if (norm([o.name, o.owner_code, ...o.properties.flatMap(p => [p.name, p.code])].join(' ')).includes(norm(q))) return true;
@@ -178,7 +174,7 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
   const [limit, setLimit] = useState(STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">{empty}</p>;
   const dash = <span className="text-gray-600">—</span>;
-  const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'نوع المالك', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'رحلة البيع', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
+  const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'صفة المعلن', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'رحلة البيع', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
   return (
     <>
       {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
@@ -386,6 +382,7 @@ export default function MyOwnersPage() {
   const qc = useQueryClient();
   const directions = useDirections();
   const prices     = usePriceCategories();
+  const { data: types = [] } = usePropertyTypes();
   const [employeeId, setEmployee] = useState('');
   const [filters, setFilters]     = useState({});
   const [search, setSearch]       = useState('');
@@ -405,10 +402,7 @@ export default function MyOwnersPage() {
 
   const owners     = data?.data || [];
   const manager    = !!data?.manager;
-  const properties = owners.flatMap(o => o.properties);
-  const contacted  = owners.filter(o => o.last_update);
-  const contactedProps = contacted.reduce((n, o) => n + o.properties.length, 0);
-  const accepted   = properties.filter(p => p.accepted).length;
+  const stageItems = (list) => list.map(([value, label]) => ({ value, label, count: owners.filter(o => atStage(o, value)).length }));
   const rows       = owners.filter(o => passes(o, filters) && matches(o, search));
   const due        = owners.filter(o => ['اليوم', 'متأخر'].includes(o.follow_up_state) && matches(o, search))
     .sort((a, b) => a.follow_up_date.localeCompare(b.follow_up_date));
@@ -425,11 +419,10 @@ export default function MyOwnersPage() {
   };
   const field = (k) => ({ value: filters[k] || '', onChange: e => setF(k, e.target.value) });
   const chips = [
-    filters.contacted && { key: 'contacted', group: 'التواصل', label: filters.contacted === 'yes' ? 'تم التواصل' : 'ما تم التواصل' },
-    filters.accepted  && { key: 'accepted', group: 'العقارات', label: 'المقبولة' },
-    filters.agreement && { key: 'agreement', group: 'نوع التسويق', label: filters.agreement },
-    filters.follow    && { key: 'follow', group: 'المتابعة', label: filters.follow },
+    filters.stage && { key: 'stage', group: 'رحلة البيع', label: filters.stage === STAGE_NONE ? 'إضافة · غير محدد' : filters.stage.replace(':', ' · ') },
+    filters.request_status && { key: 'request_status', group: 'حالة الطلب', label: filters.request_status },
   ].filter(Boolean).map(c => ({ ...c, onClear: () => setF(c.key, '') }));
+  const stageBars = { isActive: i => filters.stage === i.value, onPick: i => pick('stage', i.value) };
 
   return (
     <div>
@@ -448,18 +441,21 @@ export default function MyOwnersPage() {
         {isError ? <ErrorMsg /> : isLoading ? <Loading /> : (
           <>
             <BreakdownPanel title="داش بورد" storageKey="my-owners-dashboard-open" defaultOpen active={chips}
-              onClearAll={() => setFilters(f => ({ ...f, contacted: undefined, accepted: undefined, agreement: undefined, follow: undefined }))}>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-3">
-                <KpiCard kpi={{ label: 'عقارات تم التواصل معهم', icon: PhoneCall }} count={contactedProps} total={properties.length}
-                  active={filters.contacted === 'yes'} onPick={() => pick('contacted', 'yes')} note={`${contacted.length} من ${owners.length} مالك`} />
-                <KpiCard kpi={{ label: 'العقارات المقبولة', icon: CheckCircle }} count={accepted} total={properties.length}
-                  active={!!filters.accepted} onPick={() => pick('accepted', 'yes')} note="وافق عليها المدير بالنشر" />
-                <CountBars icon={<FileSignature size={14} />} title={`العقارات المضافة (${properties.length})`} total={properties.length} emptyText="ما في عقارات"
-                  items={AGREEMENTS.map(label => ({ label, count: properties.filter(p => agreementOf(p) === label).length }))}
-                  isActive={i => filters.agreement === i.label} onPick={i => pick('agreement', i.label)} />
-                <CountBars icon={<CalendarClock size={14} />} title="المتابعات" emptyText="ما في متابعات"
-                  items={FOLLOW_STATES.map(label => ({ label, count: owners.filter(o => o.follow_up_state === label).length }))}
-                  isActive={i => filters.follow === i.label} onPick={i => pick('follow', i.label)} />
+              onClearAll={() => setFilters(f => ({ ...f, stage: undefined, request_status: undefined }))}>
+              <div className="space-y-3 py-3">
+                <div className="flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5">
+                  <Users size={18} className="text-blue-400 shrink-0" />
+                  <span className="text-sm font-bold text-gray-300">عدد الملاك</span>
+                  <span className="text-2xl font-black tabular-nums text-blue-400">{owners.length}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <CountBars icon={<Route size={14} />} title="رحلة البيع" items={stageItems(Object.keys(OWNER_STAGES).map(s => [s, s]))} {...stageBars} />
+                  <CountBars icon={<FileSignature size={14} />} title="الإضافة" emptyText="ما في عقارات مضافة"
+                    items={stageItems([...OWNER_STAGES['إضافة'].map(d => [`إضافة:${d}`, d]), [STAGE_NONE, 'غير محدد']])} {...stageBars} />
+                  <CountBars icon={<FolderOpen size={14} />} title="حالة الطلب"
+                    items={REQUEST_STATUSES.map(s => ({ label: s, count: owners.filter(o => o.request_status === s).length }))}
+                    isActive={i => filters.request_status === i.label} onPick={i => pick('request_status', i.label)} />
+                </div>
               </div>
             </BreakdownPanel>
 
@@ -483,14 +479,14 @@ export default function MyOwnersPage() {
                 <div className="space-y-3">
                   <FilterPanel activeCount={Object.values(filters).filter(Boolean).length} onClear={() => setFilters({})}>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                      <Select label="نوع المالك" {...field('type')} options={opts(Object.keys(TYPE_COLOR))} />
+                      <Select label="صفة المعلن" {...field('type')} options={opts(Object.keys(TYPE_COLOR))} />
                       <Input label="بحث برقم الجوال" placeholder="05xxxxxxxx" dir="ltr" {...field('phone')} />
-                      <Select label="نوع العقار" {...field('property_type')} options={uniq(properties, p => p.property_type_id && { id: p.property_type_id, name: p.property_type }, 'name')} />
-                      <Select label="الاتجاه" {...field('direction')} options={directions} />
-                      <Select label="سعر العقار" {...field('price')} options={opts(prices.map(p => p.label))} />
-                      <Select label="نوع التسويق" {...field('agreement')} options={opts(AGREEMENTS)} />
-                      <Select label="التواصل" {...field('contacted')} options={[{ value: 'yes', label: 'تم التواصل' }, { value: 'no', label: 'ما تم التواصل' }]} />
-                      <Select label="المتابعة" {...field('follow')} options={opts(FOLLOW_STATES)} />
+                      <Select label="حالة الطلب" {...field('request_status')} options={opts(REQUEST_STATUSES)} />
+                      <Select label="نوع العقار" {...field('property_type_id')} options={types.map(t => ({ value: String(t.id), label: t.name }))} />
+                      <Select label="فئة السعر" {...field('price_category')} options={opts(prices.map(p => p.label))} />
+                      <Select label="فئة الموقع" {...field('location_category')} options={directions} />
+                      <Select label="فئة العقار" {...field('marketing_type_id')} options={MARKETING_TYPES} />
+                      <Select label="مرحلة الطلب" {...field('stage')} options={[...STAGE_FILTERS, { value: STAGE_NONE, label: 'إضافة · غير محدد' }]} />
                     </div>
                   </FilterPanel>
                   {manager && !data.employees.length && (

@@ -1,5 +1,6 @@
 import { useDirections } from '../../lib/useDirections';
 import { shortName } from '../../lib/shortName';
+import { usePropertyTypes } from '../../lib/usePropertyTypes';
 import { usePriceCategories } from '../../lib/usePriceCategories';
 import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { isUrl } from '../properties/PropertySections';
@@ -404,12 +405,6 @@ const waCodePreview = (n = '') => {
 
 const Dash = () => <span className="text-gray-600">—</span>;
 const toOptions = (list) => list.map(v => ({ value: v, label: v }));
-const usePropertyTypes = () => useQuery({
-  queryKey: ['lookup-property-types', 'active'],
-  queryFn: () => lookupApi.propertyTypes().then(r => (r.data?.data || []).filter(t => t.is_active !== false)),
-  staleTime: 300_000,
-});
-
 const OWNER_DEFAULTS = {
   name: '', type: 'مالك', phone: '', property_type_id: '', area: '', city_id: '', neighborhood_id: '',
   map_url: '', ad_url: '', ad_source: '', marketing_type_id: '', location_category: '', price_category: '',
