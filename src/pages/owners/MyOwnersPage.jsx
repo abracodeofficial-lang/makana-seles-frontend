@@ -17,7 +17,8 @@ import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import OwnerForm, { TYPE_COLOR } from './OwnerForm';
 import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
 import { OWNER_STAGES, STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
-import { FOLLOW_COLOR, waPhone, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
+import { PeriodPicker, usePeriod } from '../../components/PeriodPicker';
+import { waPhone, norm, digits, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
 const NO_AGREEMENT = 'غير محدد';
@@ -318,7 +319,6 @@ function OwnerFile({ id, onClose, onSaved }) {
             <InfoRow label="الأوبريشن" value={shortName(o.employee?.full_name) || null} />
             <InfoRow label="حالة الطلب" value={<InlineSelect label="حالة الطلب" value={o.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} onChange={v => saveJourney({ request_status: v })} />} />
             <InfoRow label="المدينة" value={o.city} />
-            <InfoRow label="المتابعة الجاية" value={o.follow_up_date ? <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} /> : null} />
             {o.notes && <InfoRow label="ملاحظات" value={o.notes} />}
           </div>
 
@@ -457,7 +457,9 @@ export default function MyOwnersPage() {
     saveJourney(id, stagePatch(column === 'موافقة' ? 'موافقة:مراجعة' : column)).catch(() => {}); // الرسالة بتطلع من client
   };
 
-  const owners     = data?.data || [];
+  const { inPeriod, ...picker } = usePeriod();
+  const allOwners  = data?.data || [];
+  const owners     = allOwners.filter(o => inPeriod(o.created_at)); // الفترة بتمشي عالصفحة كلها
   const manager    = !!data?.manager;
   const rows       = owners.filter(o => passes(o, filters) && matches(o, search));
   const setF = (k, v) => setFilters(f => ({ ...f, [k]: v || undefined }));
@@ -499,6 +501,8 @@ export default function MyOwnersPage() {
       <div className="p-4 sm:p-6 space-y-5">
         {isError ? <ErrorMsg /> : isLoading ? <Loading /> : (
           <>
+            <PeriodPicker {...picker} note="حسب تاريخ إضافة المالك" />
+
             <BreakdownPanel title="داش بورد" storageKey="my-owners-dashboard-open" defaultOpen active={chips}
               onClearAll={() => setFilters(f => ({ ...f, stage: undefined, reach: undefined, request_status: undefined }))}>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 py-3">
@@ -545,7 +549,7 @@ export default function MyOwnersPage() {
                     </p>
                   )}
                   <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} onOpen={setOpenId} onSave={saveJourney}
-                    empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما عندك ملاك — ضيف مالك جديد من الزر فوق'} />
+                    empty={allOwners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما عندك ملاك — ضيف مالك جديد من الزر فوق'} />
                 </div>
               </SectionTab>
             </div>
