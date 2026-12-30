@@ -4,6 +4,7 @@ import { usePriceCategories } from '../../lib/usePriceCategories';
 import { MARKETING_TYPES } from '../../lib/marketingTypes';
 import { isUrl } from '../properties/PropertySections';
 import { STAGE_OPTIONS, STAGE_FILTERS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { OwnerStageSteps } from './OwnerStageSteps';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -17,11 +18,10 @@ import { PageHeader } from '../../components/layout/Layout';
 import {
   PhoneText, Btn, Badge, Table, Tr, Td, Modal, Input, Select,
   Textarea, SearchBox, Avatar, Card, Loading, ErrorMsg, InfoRow, FilterPanel, BreakdownPanel, CountBars,
-  InlineSelect, SectionTab,
+  InlineSelect,
 } from '../../components/ui';
-import { Plus, Pencil, Trash2, Building2, Users, MessageCircle, X, Download, Route, FileSignature, ClipboardCheck, FolderOpen, Info, ExternalLink, ChevronDown, Phone } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, Users, MessageCircle, X, Download, Route, FileSignature, ClipboardCheck, FolderOpen, ExternalLink, ChevronDown, Phone } from 'lucide-react';
 
-const toDateInput = (d) => d ? String(d).slice(0, 10) : '';
 const waPhone = (p = '') => { const d = p.replace(/\D/g,''); return d.startsWith('966') ? d : d.startsWith('0') ? '966'+d.slice(1) : '966'+d; };
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -83,8 +83,6 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, 
               allowEmpty emptyLabel="غير محدد" onChange={v => onQuick({ sales_specialist_id: v })} />)}
             {row('صفة المعلن', <InlineSelect label="صفة المعلن" value={owner.type} options={OWNER_TYPES} colors={TYPE_COLOR} disabled={!canEdit}
               onChange={v => onQuick({ type: v })} />)}
-            {row('رحلة البيع', <InlineSelect label="رحلة البيع" value={stageValue(owner)} options={STAGE_OPTIONS} colors={STAGE_COLOR} disabled={!canEdit}
-              onChange={v => onQuick(stagePatch(v))} />)}
             {row('حالة الطلب', <InlineSelect label="حالة الطلب" value={owner.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} disabled={!canEdit}
               onChange={v => onQuick({ request_status: v })} />)}
             {row('المساحة', areaText(owner))}
@@ -94,6 +92,7 @@ function OwnerMobileCard({ owner, canEdit, operationOptions, specialistOptions, 
             {row('اللوكيشن', isUrl(owner.facts?.map_url) && <OutLink href={owner.facts.map_url}>فتح الموقع</OutLink>)}
             {row('الإعلان', isUrl(owner.ad_url) ? <OutLink href={owner.ad_url}>{owner.ad_source || 'فتح الإعلان'}</OutLink> : owner.ad_source)}
           </dl>
+          <OwnerStageSteps value={stageValue(owner)} disabled={!canEdit} onChange={v => onQuick(stagePatch(v))} />
           <Btn onClick={onOpen} className="w-full h-11 justify-center mt-2">فتح صفحة المالك</Btn>
           <button type="button" onClick={onProps} className={`${action} w-full mt-2`}><Building2 size={15} /> عقارات المالك ({owner.properties_count})</button>
           {wa && (
@@ -166,7 +165,7 @@ export default function OwnersPage() {
   const canEdit = useAuthStore(s => s.can)('owners', 'edit');
   const quickMut = useMutation({
     mutationFn: ({ id, ...data }) => ownersApi.update(id, data),
-    onSuccess: () => { toast.success('تم الحفظ'); return qc.invalidateQueries({ queryKey: ['owners'] }); },
+    onSuccess: () => { toast.success('تم الحفظ'); return Promise.all(['owners', 'owner', 'owner-board'].map(k => qc.invalidateQueries({ queryKey: [k] }))); },
   });
 
   const deleteMut = useMutation({
@@ -400,7 +399,8 @@ export default function OwnersPage() {
 
       <OwnerForm open={showForm} onClose={() => setShowForm(false)} editing={editing} operationOptions={withCurrent(operationEmployees, editing)}
         specialistOptions={withCurrentSpecialist(specialists, editing)} typeOptions={typeOptions} />
-      {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending}
+      {showDetail && <OwnerDetail id={showDetail} onClose={detail.close} nav={detail.nav} deleting={deleteMut.isPending} canEdit={canEdit}
+        onStage={v => quickMut.mutateAsync({ id: showDetail, ...stagePatch(v) })}
         onDelete={() => confirm('حذف المالك؟') && deleteMut.mutate(showDetail)} />}
       {showProps  && <OwnerProperties id={showProps} onClose={() => setShowProps(null)} />}
 
@@ -427,12 +427,9 @@ const OWNER_DEFAULTS = {
   name: '', type: 'مالك', phone: '', property_type_id: '', area: '', city_id: '', neighborhood_id: '',
   map_url: '', ad_url: '', ad_source: '', marketing_type_id: '', location_category: '', price_category: '',
   sales_specialist_id: '', request_status: 'مفتوح', stage: 'تواصل', sales_employee_owners_id: '', notes: '',
-  // معلومات إضافية (قديمة)
-  whatsapp: '', exclusive_status: 'لا', brokerage_status: 'لا', group: '', price_update_date: '', agreement_end_date: '', address: '',
-  photo_status: 'جديد', design_status: 'جديد', video_status: 'جديد', publishing_status: 'جديد',
 };
 
-// كل الحقول إلزامية، ما عدا الملاحظات و"معلومات إضافية". [الحقل، اسمه، اسمه ببيانات عقار المالك]
+// كل الحقول إلزامية، ما عدا الملاحظات. [الحقل، اسمه، اسمه ببيانات عقار المالك]
 const REQUIRED_FIELDS = [
   ['name', 'اسم المعلن'], ['phone', 'رقم التواصل'], ['type', 'صفة المعلن'], ['property_type_id', 'نوع العقار', 'property_type'],
   ['area', 'المساحة', 'area'], ['city_id', 'المدينة', 'city'], ['neighborhood_id', 'الحي', 'neighborhood'], ['map_url', 'لوكيشن', 'map_url'],
@@ -445,7 +442,6 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
   const qc = useQueryClient();
   const [form, setForm] = useState(OWNER_DEFAULTS);
   const [loading, setLoading] = useState(false);
-  const [more, setMore] = useState(false);
   const [tried, setTried] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const directions = useDirections(form.location_category);
@@ -473,17 +469,11 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
 
   useEffect(() => {
     if (!open) return;
-    setMore(false);
     setTried(false);
     if (!editing) { setForm(OWNER_DEFAULTS); return; }
     // حقول الفورم بس، حتى ما ينبعت شي تاني من بيانات المالك
     const own = Object.fromEntries(Object.keys(OWNER_DEFAULTS).map(k => [k, editing[k] ?? OWNER_DEFAULTS[k]]));
-    setForm({
-      ...own, stage: stageValue(editing),
-      whatsapp: editing.whatsapp === editing.phone ? '' : (editing.whatsapp || ''),
-      price_update_date:  toDateInput(editing.price_update_date),
-      agreement_end_date: toDateInput(editing.agreement_end_date),
-    });
+    setForm({ ...own, stage: stageValue(editing) });
   }, [open, editing]);
 
   const handleSave = async () => {
@@ -495,6 +485,8 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
     try {
       const { stage, ...rest } = form;
       const payload = { ...rest, ...stagePatch(stage || 'تواصل'), request_status: rest.request_status || 'مفتوح' };
+      // الواتساب بيتبع رقم التواصل، إلا إذا كان محفوظ رقم مختلف من قبل
+      if (editing && editing.whatsapp === editing.phone) payload.whatsapp = null;
       if (editing) await ownersApi.update(editing.id, payload);
       else         await ownersApi.create(payload);
       toast.success(editing ? 'تم التحديث' : 'تم إضافة المالك');
@@ -506,10 +498,7 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
     } finally { setLoading(false); }
   };
 
-  const statusOpts = toOptions(['تم','لا','جاري','ملغي']);
-  const mediaOpts  = toOptions(['جديد','تم','جاري','معلق','ملغي']);
-  const code = waCodePreview(form.whatsapp) || waCodePreview(form.phone);
-  const stageOptions = STAGE_OPTIONS.some(o => o.value === form.stage) ? STAGE_OPTIONS : [...STAGE_OPTIONS, { value: form.stage, label: form.stage }];
+  const code = waCodePreview(form.phone);
 
   return (
     <Modal open={open} onClose={onClose}
@@ -543,32 +532,15 @@ function OwnerForm({ open, onClose, editing, operationOptions, specialistOptions
         <Select {...field('price_category')} options={prices.map(p => ({ value: p.label, label: p.label }))} />
         <Select {...field('sales_specialist_id')} options={specialistOptions} />
         <Select clearable={false} {...field('request_status')} options={toOptions(REQUEST_STATUSES)} />
-        <Select clearable={false} {...field('stage')} options={stageOptions} />
         <Select {...field('sales_employee_owners_id')} options={operationOptions} />
+        <div className="sm:col-span-2"><OwnerStageSteps label="رحلة البيع *" value={form.stage} onChange={v => set('stage', v)} /></div>
         <div className="sm:col-span-2"><Textarea label="ملاحظات" {...field('notes')} /></div>
-        <div className="sm:col-span-2">
-          <SectionTab icon={<Info size={16} />} title="معلومات إضافية" open={more} onToggle={() => setMore(m => !m)}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input dir="ltr" label="رقم الواتساب (إذا غير رقم التواصل)" value={form.whatsapp || ''} onChange={e => set('whatsapp', e.target.value.replace(/\s+/g, ''))} />
-              <Input  label="العنوان" {...field('address')} />
-              <Select label="حالة الحصري" {...field('exclusive_status')} options={statusOpts} />
-              <Select label="حالة الوساطة" {...field('brokerage_status')} options={statusOpts} />
-              <Input  label="تاريخ تحديث السعر" type="date" {...field('price_update_date')} />
-              <Input  label="تاريخ انتهاء الاتفاق" type="date" {...field('agreement_end_date')} />
-              <Select label="المجموعة" {...field('group')} options={['A','B','C'].map(v => ({ value: v, label: `المجموعة ${v}` }))} />
-              <Select label="حالة التصوير" {...field('photo_status')} options={mediaOpts} />
-              <Select label="حالة التصميم" {...field('design_status')} options={mediaOpts} />
-              <Select label="حالة الفيديو" {...field('video_status')} options={mediaOpts} />
-              <Select label="حالة النشر" {...field('publishing_status')} options={mediaOpts} />
-            </div>
-          </SectionTab>
-        </div>
       </div>
     </Modal>
   );
 }
 
-function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
+function OwnerDetail({ id, onClose, nav, onDelete, deleting, canEdit, onStage }) {
   const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['owner', id],
     queryFn: () => ownersApi.show(id).then(r => r.data.data),
@@ -600,6 +572,9 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
           </span>
         </div>
       </div>
+      <div className="mb-4">
+        <OwnerStageSteps value={stageValue(o)} disabled={!canEdit || isPlaceholderData} onChange={onStage} employee={o.sales_employee_owners?.full_name} />
+      </div>
       <InfoRow label="رقم التواصل"     value={<PhoneText value={o.phone} />} />
       {o.whatsapp && (
         <div className="flex items-center justify-between py-1.5 border-b border-gray-800 text-xs">
@@ -626,10 +601,6 @@ function OwnerDetail({ id, onClose, nav, onDelete, deleting }) {
       <InfoRow label="فئة السعر"       value={o.facts.price_category} />
       <InfoRow label="أخصائي البيع"    value={shortName(o.sales_specialist?.full_name)} />
       <InfoRow label="الأوبريشن"       value={shortName(o.sales_employee_owners?.full_name)} />
-      <InfoRow label="حالة الحصري"    value={o.exclusive_status} />
-      <InfoRow label="حالة الوساطة"   value={o.brokerage_status} />
-      <InfoRow label="المجموعة"        value={o.group ? `المجموعة ${o.group}` : null} />
-      <InfoRow label="انتهاء الاتفاق" value={o.agreement_end_date} />
       <InfoRow label="ملاحظات"        value={o.notes} />
       </div>
     </Modal>

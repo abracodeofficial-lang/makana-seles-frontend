@@ -12,7 +12,8 @@ import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/Property
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
 import { CalendarClock, CheckCircle, ChevronDown, FileSignature, MessageCircle, PenLine, Phone, PhoneCall, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
-import { STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { OwnerStageSteps } from './OwnerStageSteps';
+import { STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
 import { KpiCard, FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, uniq, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
@@ -316,10 +317,10 @@ function OwnerFile({ id, onClose, onSaved }) {
             {o.phone && <a href={`tel:${o.phone}`} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-700 text-gray-200 text-xs font-bold hover:border-blue-500"><Phone size={13} /> اتصال</a>}
             {contactOf(o) && <WhatsApp number={contactOf(o)} />}
           </div>
+          <OwnerStageSteps value={stageValue(o)} onChange={v => saveJourney(stagePatch(v))} employee={o.employee?.full_name} />
           <div>
             <InfoRow label="الهاتف" value={o.phone ? <PhoneText value={o.phone} /> : null} />
             <InfoRow label="الأوبريشن" value={shortName(o.employee?.full_name) || null} />
-            <InfoRow label="رحلة البيع" value={<InlineSelect label="رحلة البيع" value={stageValue(o)} options={STAGE_OPTIONS} colors={STAGE_COLOR} onChange={v => saveJourney(stagePatch(v))} />} />
             <InfoRow label="حالة الطلب" value={<InlineSelect label="حالة الطلب" value={o.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} onChange={v => saveJourney({ request_status: v })} />} />
             <InfoRow label="المدينة" value={o.city} />
             <InfoRow label="المتابعة الجاية" value={o.follow_up_date ? <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} /> : null} />
