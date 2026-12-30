@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { leadRequestsApi, leadsApi, lookupApi } from '../../api/services';
 import { PageHeader } from '../../components/layout/Layout';
 import { Loading, Badge, Modal, Btn, Select, Input, BreakdownPanel, CountBars, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, DateField } from '../../components/ui';
-import { Plus, Pencil, ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Home, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
+import { Plus, Pencil, ClipboardList, CalendarClock, Trophy, MessageCircle, PenLine, Send, GripVertical, ArrowLeftRight, Search, X, HelpCircle, Star, SearchCheck, KanbanSquare, Users, Check, MapPin, UserCheck } from 'lucide-react';
 import { useInterestLevels, withCurrentLevel } from '../../lib/useInterestLevels';
 import useAuthStore from '../../store/authStore';
 import { LeadDetail, LeadForm, AddUpdateForm, AssignSpecialistModal, AgreedAmountModal, STATUS_COLOR, APPLICANT_COLOR, formatDate, SPECIALIST_STAGES, APPLICANT_TYPES } from './LeadsPage';
@@ -44,7 +44,6 @@ export const ago = (str) => {
   return d === 1 ? 'مبارح' : `قبل ${d} يوم`;
 };
 export const fmtDay = (s) => s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' }) : '';
-const itemLabel = (it) => it.property ? [it.property.name, it.property.property_code].filter(Boolean).join(' · ') : 'طلب عام';
 // بحث وحدة بكل شي: اسم المهتم، كوده، جواله، كود العقار أو اسمه
 export const norm = (s = '') => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
 export const digits = (s = '') => String(s).replace(/\D/g, '').replace(/^(966|0)/, '');
@@ -62,7 +61,18 @@ const stageOf = (it) => it.specialist_stage || SPECIALIST_STAGES[0];
 const HANDED = 'سُلّمت للأخصائي';
 const columnOf = (it, role) => role === 'operation' && it.handed_over ? HANDED : stageOf(it);
 
-function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
+// الكرت بيعرض نفس بيانات أعمدة "عملائي"
+function RequestCard({ it, role, onOpen, onMove, onHandover }) {
+  const { colors: levelColors } = useInterestLevels();
+  const l = it.lead || {};
+  const facts = [
+    ['تاريخ الإضافة', l.created_at && formatDate(l.created_at)],
+    ['رقم التواصل', l.phone && <PhoneText value={l.phone} />],
+    ['الأوبريشن', shortName(it.operation_employee?.full_name)],
+    ['الأخصائي', shortName(it.broker_employee?.full_name)],
+    ['فئة العقار', l.property_type?.name],
+    ['كود العقار', it.property && (it.property.property_code || it.property.name)],
+  ];
   const late = it.follow_up_state === 'متأخر';
   const current = stageOf(it);
   // بدل السحب (صعب عالجوال): قائمة "نقل لـ…" بكل كرت
@@ -80,19 +90,26 @@ function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
         </div>
         <GripVertical size={14} className="text-gray-600 opacity-0 group-hover:opacity-100 shrink-0 mt-0.5" />
       </div>
-      <p className="mt-1.5 text-xs text-gray-300 flex items-center gap-1 truncate"><Home size={11} className="text-blue-400 shrink-0" /> {itemLabel(it)}</p>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {l.applicant_type && <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} />}
+        {l.update_status && <Badge label={l.update_status} color={levelColors[l.update_status] || 'gray'} />}
+        <Badge label={it.request_status} color={STATUS_COLOR[it.request_status]} />
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {facts.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[10px] text-gray-500">{label}</dt>
+            <dd className="text-xs text-gray-200 truncate">{value || <span className="text-gray-600">—</span>}</dd>
+          </div>
+        ))}
+      </dl>
       {it.last_note && (
-        <p className="mt-1.5 text-[11px] text-gray-400 leading-relaxed line-clamp-2">{it.last_note.body}</p>
+        <p className="mt-2 pt-2 border-t border-gray-800 text-[11px] text-gray-400 leading-relaxed line-clamp-2">{it.last_note.body}</p>
       )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[10px] text-gray-500">
         <span>{it.last_note ? `${it.last_note.by || ''} · ${ago(it.last_note.at)}` : 'بدون تحديثات'}</span>
         {it.follow_up_date && <Badge label={`${it.follow_up_state} · ${fmtDay(it.follow_up_date)}`} color={FOLLOW_COLOR[it.follow_up_state]} />}
       </div>
-      {showOwner && (
-        <p className="mt-1.5 pt-1.5 border-t border-gray-800 text-[10px] text-gray-500">
-          {role === 'specialist' ? `الأخصائي: ${shortName(it.broker_employee?.full_name) || '—'}` : `الأوبريشن: ${shortName(it.operation_employee?.full_name) || '—'}`}
-        </p>
-      )}
       {locked && (
         <p className="mt-1.5 text-[11px] font-semibold text-purple-300 flex items-center gap-1"><UserCheck size={12} className="shrink-0" /> عند الأخصائي {shortName(it.broker_employee?.full_name) || '—'} · {current}</p>
       )}
@@ -118,7 +135,7 @@ function RequestCard({ it, role, onOpen, showOwner, onMove, onHandover }) {
   );
 }
 
-function Column({ title, items, role, onDrop, onOpen, onHandover, showOwner, accent, readonly }) {
+function Column({ title, items, role, onDrop, onOpen, onHandover, accent, readonly }) {
   const [over, setOver] = useState(false);
   return (
     <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -132,7 +149,7 @@ function Column({ title, items, role, onDrop, onOpen, onHandover, showOwner, acc
       <div className="p-2 space-y-2 overflow-y-auto flex-1">
         {items.length === 0
           ? <p className="text-[11px] text-gray-600 text-center py-6">{readonly ? 'ما في طلبات' : 'اسحب طلب لهون'}</p>
-          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} showOwner={showOwner} onMove={readonly ? undefined : onDrop} onHandover={onHandover} />)}
+          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} onMove={readonly ? undefined : onDrop} onHandover={onHandover} />)}
       </div>
     </div>
   );
@@ -547,9 +564,9 @@ export default function MyRequestsPage() {
     && (it.follow_up_state === 'اليوم' || it.follow_up_state === 'متأخر'));
   // بيانات العميل الكاملة من "عملائي"، والموعد وآخر تحديث من اللوحة
   const clientById = new Map(allClients.map(r => [r.id, r]));
-  const followRows = mineForFollow.map(it => ({ request_status: 'مفتوح', ...clientById.get(it.id), ...it, lead: clientById.get(it.id)?.lead || it.lead }));
+  const withClient = (it) => ({ request_status: 'مفتوح', ...clientById.get(it.id), ...it, lead: clientById.get(it.id)?.lead || it.lead });
+  const followRows = mineForFollow.map(withClient);
   const lateCount = mineForFollow.filter(it => it.follow_up_state === 'متأخر').length;
-  const showOwner = (manager && !employeeId) || readonly;
 
   return (
     <div>
@@ -684,9 +701,9 @@ export default function MyRequestsPage() {
               <SectionTab icon={<KanbanSquare size={16} />} title="رحلة العملاء" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
             <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {(role === 'operation' ? [...SPECIALIST_STAGES, HANDED] : SPECIALIST_STAGES).map(col => (
-                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} showOwner={showOwner} onHandover={setHandover}
+                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} onHandover={setHandover}
                   accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === HANDED ? 'text-purple-300' : undefined}
-                  items={journey.filter(it => columnOf(it, role) === col)}
+                  items={journey.filter(it => columnOf(it, role) === col).map(withClient)}
                   onOpen={it => setOpenLead(it.lead.id)} />
               ))}
             </div>
