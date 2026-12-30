@@ -12,16 +12,15 @@ import { PageHeader } from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
 import { PROPERTY_STATUSES, PROPERTY_STATUS_COLOR } from '../properties/PropertySections';
 import { Loading, ErrorMsg, InlineSelect, Badge, Modal, Btn, Select, Input, BreakdownPanel, FilterPanel, SectionTab, Table, Tr, Td, PhoneText, InfoRow, Avatar, formatMoney } from '../../components/ui';
-import { ChevronDown, ClipboardCheck, FileSignature, FolderOpen, MessageCircle, Phone, Plus, Search, UserCheck, Users, X } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, FileSignature, FolderOpen, GripVertical, KanbanSquare, MessageCircle, Phone, Plus, Search, UserCheck, Users, X } from 'lucide-react';
 import { AddUpdateForm, formatDate } from '../leads/LeadsPage';
 import OwnerForm, { TYPE_COLOR } from './OwnerForm';
 import { OwnerStageSteps, OwnerStageFilter } from './OwnerStageSteps';
-import { OWNER_STAGES, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
-import { FOLLOW_COLOR, waPhone, ago, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
+import { OWNER_STAGES, STAGE_OPTIONS, STAGE_COLOR, REQUEST_STATUSES, REQUEST_COLOR, stageValue, stagePatch } from './ownerJourney';
+import { FOLLOW_COLOR, waPhone, fmtDay, norm, digits, opts } from '../leads/MyRequestsPage';
 
 // "لوحتي (الملاك)": داش بورد ← متابعات ← جدول الملاك مع الفلاتر — لكل موظف الملاك المحددين إله
 const NO_AGREEMENT = 'غير محدد';
-const AGREEMENTS   = ['عقد وساطة', 'اتفاق مرن', NO_AGREEMENT];
 const AGREEMENT_COLOR = { 'عقد وساطة': 'green', 'اتفاق مرن': 'amber', [NO_AGREEMENT]: 'gray' };
 const STAGE_NONE = 'إضافة:none'; // إضافة بدون عقد محدد
 const STEP = 15;
@@ -60,18 +59,14 @@ function UpdateForm({ ownerId, onSaved }) {
   return <AddUpdateForm save={data => ownerBoardApi.addUpdate(ownerId, data)} followOptional placeholder="اكتب شو صار مع المالك" onSaved={onSaved} />;
 }
 
-function AgreementBadges({ properties }) {
-  const counts = AGREEMENTS.map(a => [a, properties.filter(p => agreementOf(p) === a).length]).filter(([, n]) => n);
-  if (!counts.length) return <span className="text-gray-600">—</span>;
-  return <span className="inline-flex flex-wrap gap-1">{counts.map(([a, n]) => <Badge key={a} label={n > 1 ? `${a} × ${n}` : a} color={AGREEMENT_COLOR[a]} />)}</span>;
-}
-
-const FollowBadge = ({ o }) => <Badge label={`${o.follow_up_state} · ${fmtDay(o.follow_up_date)}`} color={FOLLOW_COLOR[o.follow_up_state]} />;
-const StageBadge  = ({ o }) => <Badge label={stageValue(o).replace(':', ' · ')} color={STAGE_COLOR[stageValue(o)] || 'gray'} />;
-const lastTouch   = (o) => (o.last_update ? `${o.last_update.channel} · ${ago(o.last_update.at)}` : null);
+// البيانات العشرة نفسها بالجدول وبكرت الجوال وبكرت الرحلة
+const HEADERS = ['تاريخ الإضافة', 'الأوبريشن', 'اسم المالك', 'رقم الجوال', 'صفة المعلن', 'نوع العقار', 'الحي', 'فئة السعر', 'حالة الطلب', 'رحلة البيع'];
+const StatusSelect = ({ o, onSave }) => <InlineSelect label="حالة الطلب" value={o.request_status} options={REQUEST_STATUSES} colors={REQUEST_COLOR} onChange={v => onSave(o.id, { request_status: v })} />;
+const StageSelect  = ({ o, onSave }) => <InlineSelect label="رحلة البيع" value={stageValue(o)} options={STAGE_OPTIONS} colors={STAGE_COLOR} onChange={v => onSave(o.id, stagePatch(v))} />;
+const TypeBadge    = ({ o }) => <Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} />;
 
 // كرت المالك على الجوال — نفس كرت صفحة الملاك والعقارات: المهم ظاهر دايماً، والباقي لما ينفتح
-function OwnerCard({ o, showEmployee, onOpen }) {
+function OwnerCard({ o, onOpen, onSave }) {
   const [open, setOpen] = useState(false);
   const action = 'h-11 flex items-center justify-center gap-1.5 rounded-lg border border-gray-700 text-sm font-semibold text-gray-200 active:bg-gray-800';
   const row = (label, value) => (
@@ -79,6 +74,12 @@ function OwnerCard({ o, showEmployee, onOpen }) {
       <dt className="text-xs text-gray-500 shrink-0">{label}</dt>
       <dd className="text-sm text-gray-200 text-left min-w-0 break-words">{value || '—'}</dd>
     </div>
+  );
+  const cell = (label, value) => (
+    <span className="min-w-0">
+      <span className="block text-gray-500">{label}</span>
+      <span className="block truncate text-gray-200">{value || '—'}</span>
+    </span>
   );
   return (
     <div className="rounded-xl border border-gray-700 bg-gray-900 overflow-hidden">
@@ -90,35 +91,25 @@ function OwnerCard({ o, showEmployee, onOpen }) {
         <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-300">
           {contactOf(o) ? <PhoneText value={o.phone || o.whatsapp} /> : <span className="text-gray-500">بدون رقم</span>}
           <span className="ms-auto flex flex-wrap items-center gap-1.5">
-            {o.follow_up_date && <FollowBadge o={o} />}
-            {o.type && <Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} />}
+            <Badge label={stageValue(o).replace(':', ' · ')} color={STAGE_COLOR[stageValue(o)] || 'gray'} />
+            {o.request_status === 'مغلق' && <Badge label="مغلق" color="gray" />}
           </span>
         </span>
         <span className="mt-2 grid grid-cols-3 gap-3 text-xs">
-          <span className="min-w-0">
-            <span className="block text-gray-500">الكود</span>
-            <span className="block truncate font-semibold text-blue-400"><bdi dir="ltr">{o.owner_code}</bdi></span>
-          </span>
-          <span className="min-w-0">
-            <span className="block text-gray-500">العقارات</span>
-            <span className="block font-semibold text-gray-200 tabular-nums">{o.properties.length}</span>
-          </span>
-          <span className="min-w-0">
-            <span className="block text-gray-500">آخر تواصل</span>
-            <span className="block truncate text-gray-200">{lastTouch(o) || 'ما تم'}</span>
-          </span>
+          {cell('نوع العقار', o.facts?.property_type)}
+          {cell('الحي', o.facts?.neighborhood)}
+          {cell('فئة السعر', o.facts?.price_category)}
         </span>
       </button>
 
       {open && (
         <div className="border-t border-gray-700 px-3 pb-3">
           <dl className="divide-y divide-gray-800">
-            {showEmployee && row('الأوبريشن', shortName(o.employee?.full_name) || 'غير محدد')}
-            {row('نوع التسويق', o.properties.length > 0 && <AgreementBadges properties={o.properties} />)}
-            {row('رحلة البيع', <StageBadge o={o} />)}
-            {row('حالة الطلب', <Badge label={o.request_status} color={REQUEST_COLOR[o.request_status]} />)}
-            {row('آخر تواصل', lastTouch(o) || 'ما تم التواصل')}
-            {row('المتابعة', o.follow_up_date && <FollowBadge o={o} />)}
+            {row('تاريخ الإضافة', formatDate(o.created_at))}
+            {row('الأوبريشن', shortName(o.employee?.full_name) || 'غير محدد')}
+            {row('صفة المعلن', <TypeBadge o={o} />)}
+            {row('حالة الطلب', <StatusSelect o={o} onSave={onSave} />)}
+            {row('رحلة البيع', <StageSelect o={o} onSave={onSave} />)}
           </dl>
           <Btn onClick={onOpen} className="w-full h-11 justify-center mt-2">فتح ملف المالك</Btn>
           {contactOf(o) && (
@@ -133,30 +124,87 @@ function OwnerCard({ o, showEmployee, onOpen }) {
   );
 }
 
-function OwnersTable({ rows, showEmployee, onOpen, empty }) {
+// كرت المالك برحلة الملاك: بينسحب بين الخانات، أو بتتغيّر مرحلته من القائمة
+function JourneyCard({ o, onOpen, onSave }) {
+  const facts = [
+    ['تاريخ الإضافة', formatDate(o.created_at)],
+    ['الأوبريشن', shortName(o.employee?.full_name)],
+    ['رقم الجوال', contactOf(o) && <PhoneText value={o.phone || o.whatsapp} />],
+    ['صفة المعلن', o.type],
+    ['نوع العقار', o.facts?.property_type],
+    ['الحي', o.facts?.neighborhood],
+    ['فئة السعر', o.facts?.price_category],
+    ['حالة الطلب', <StatusSelect o={o} onSave={onSave} />],
+  ];
+  return (
+    <div draggable onDragStart={e => { e.dataTransfer.setData('text/plain', String(o.id)); e.dataTransfer.effectAllowed = 'move'; }} onClick={() => onOpen(o.id)}
+      className="group p-3 rounded-xl bg-gray-900 border border-gray-700 cursor-pointer select-none transition-all hover:-translate-y-0.5 hover:border-blue-500/60">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-gray-100 truncate">{o.name || 'بدون اسم'}</p>
+          <p className="text-[11px] text-gray-500 font-mono" dir="ltr">{o.owner_code}</p>
+        </div>
+        <GripVertical size={14} className="text-gray-600 opacity-0 group-hover:opacity-100 shrink-0 mt-0.5" />
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {facts.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[10px] text-gray-500">{label}</dt>
+            <dd className="text-xs text-gray-200 truncate">{value || <span className="text-gray-600">—</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-2 pt-2 border-t border-gray-800 flex items-center justify-between gap-2">
+        <span className="text-[10px] text-gray-500">رحلة البيع</span>
+        <StageSelect o={o} onSave={onSave} />
+      </div>
+    </div>
+  );
+}
+
+function JourneyColumn({ title, items, onDrop, onOpen, onSave }) {
+  const [over, setOver]   = useState(false);
+  const [limit, setLimit] = useState(STEP);
+  return (
+    <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={e => { e.preventDefault(); setOver(false); const id = Number(e.dataTransfer.getData('text/plain')); if (id) onDrop(id, title); }}
+      className={`w-[78vw] sm:w-64 sm:flex-1 snap-start shrink-0 flex flex-col rounded-2xl border transition-colors max-h-[70vh]
+        ${over ? 'border-blue-500 bg-blue-500/5' : 'border-gray-800 bg-gray-800/40'}`}>
+      <div className="flex items-center justify-between px-3 py-2.5 border-b border-gray-800">
+        <p className={`text-xs font-bold ${title === 'إضافة' ? 'text-green-300' : 'text-gray-200'}`}>{title}</p>
+        <span className="text-[11px] min-w-[22px] text-center px-1.5 py-0.5 rounded-full bg-gray-900 text-gray-400">{items.length}</span>
+      </div>
+      <div className="p-2 space-y-2 overflow-y-auto flex-1">
+        {items.length === 0 && <p className="text-[11px] text-gray-600 text-center py-6">اسحب مالك لهون</p>}
+        {items.slice(0, limit).map(o => <JourneyCard key={o.id} o={o} onOpen={onOpen} onSave={onSave} />)}
+        {items.length > limit && (
+          <button type="button" onClick={() => setLimit(l => l + STEP)} className="w-full py-2 text-xs font-semibold text-blue-400 hover:underline">عرض المزيد ({items.length - limit} باقي)</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OwnersTable({ rows, onOpen, onSave, empty }) {
   const [limit, setLimit] = useState(STEP);
   if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">{empty}</p>;
   const dash = <span className="text-gray-600">—</span>;
-  const headers = ['الكود', 'اسم المالك', 'الأوبريشن', 'صفة المعلن', 'رقم التواصل', 'العقارات', 'نوع التسويق', 'رحلة البيع', 'آخر تواصل', 'المتابعة'].filter(h => showEmployee || h !== 'الأوبريشن');
   return (
     <>
       {/* الجوال: كروت مختصرة بتفتح بالضغط — الشاشات الأكبر: الجدول */}
       <div className="sm:hidden space-y-2.5">
-        {rows.slice(0, limit).map(o => <OwnerCard key={o.id} o={o} showEmployee={showEmployee} onOpen={() => onOpen(o.id)} />)}
+        {rows.slice(0, limit).map(o => <OwnerCard key={o.id} o={o} onOpen={() => onOpen(o.id)} onSave={onSave} />)}
       </div>
       <div className="hidden sm:block">
-      <Table headers={headers}>
+      <Table headers={HEADERS}>
         {rows.slice(0, limit).map(o => (
           <Tr key={o.id} onClick={() => onOpen(o.id)}>
-            <Td className="text-xs font-semibold whitespace-nowrap"><bdi dir="ltr">{o.owner_code}</bdi></Td>
+            <Td className="text-xs whitespace-nowrap">{formatDate(o.created_at)}</Td>
+            <Td className="text-xs">{shortName(o.employee?.full_name) || <span className="text-gray-500">غير محدد</span>}</Td>
             <Td>
-              <span className="flex items-center gap-2">
-                <Avatar name={o.name} size="sm" />
-                <span className="block max-w-[220px] truncate font-semibold text-gray-100" title={o.name || undefined}>{o.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
-              </span>
+              <span className="block max-w-[200px] truncate font-semibold text-gray-100" title={o.name || undefined}>{o.name || <span className="text-gray-500 font-normal">بدون اسم</span>}</span>
+              <bdi dir="ltr" className="text-xs text-gray-500">{o.owner_code}</bdi>
             </Td>
-            {showEmployee && <Td className="text-xs">{shortName(o.employee?.full_name) || <span className="text-gray-500">غير محدد</span>}</Td>}
-            <Td><Badge label={o.type} color={TYPE_COLOR[o.type] || 'gray'} /></Td>
             <Td className="text-xs">
               {contactOf(o) ? (
                 <span className="flex items-center gap-2">
@@ -166,11 +214,12 @@ function OwnersTable({ rows, showEmployee, onOpen, empty }) {
                 </span>
               ) : dash}
             </Td>
-            <Td className="text-xs tabular-nums">{o.properties.length}</Td>
-            <Td><AgreementBadges properties={o.properties} /></Td>
-            <Td><StageBadge o={o} />{o.request_status === 'مغلق' && <span className="block mt-1"><Badge label="مغلق" color="gray" /></span>}</Td>
-            <Td className="text-xs">{lastTouch(o) || <span className="text-gray-500">ما تم التواصل</span>}</Td>
-            <Td>{o.follow_up_date ? <FollowBadge o={o} /> : dash}</Td>
+            <Td><TypeBadge o={o} /></Td>
+            <Td className="text-xs">{o.facts?.property_type || dash}</Td>
+            <Td className="text-xs">{o.facts?.neighborhood || dash}</Td>
+            <Td className="text-xs whitespace-nowrap">{o.facts?.price_category || dash}</Td>
+            <Td><StatusSelect o={o} onSave={onSave} /></Td>
+            <Td><StageSelect o={o} onSave={onSave} /></Td>
           </Tr>
         ))}
       </Table>
@@ -332,7 +381,7 @@ function StatCard({ icon, title, count, active, onClick, rows = [], className = 
 const SECTIONS_KEY = 'my-owners-sections';
 function useSections() {
   const [state, setState] = useState(() => {
-    try { return { owners: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; } catch { return { owners: true }; }
+    try { return { owners: true, journey: true, ...JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') }; } catch { return { owners: true, journey: true }; }
   });
   const set = (k, v) => {
     const next = { ...state, [k]: v };
@@ -364,7 +413,15 @@ export default function MyOwnersPage() {
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['owner-board'] }); qc.invalidateQueries({ queryKey: ['owners'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['owners'] }); return qc.invalidateQueries({ queryKey: ['owner-board'] }); };
+
+  // حالة الطلب ورحلة البيع من الجدول أو من كرت الرحلة
+  const saveJourney = async (id, patch) => { await ownerBoardApi.journey(id, patch); toast.success('تم الحفظ'); await refresh(); qc.invalidateQueries({ queryKey: ['owner-board-file', id] }); };
+  const moveTo = (id, column) => {
+    const o = owners.find(x => x.id === id);
+    if (!o || o.sale_stage === column) return;
+    saveJourney(id, stagePatch(column === 'موافقة' ? 'موافقة:مراجعة' : column)).catch(() => {}); // الرسالة بتطلع من client
+  };
 
   const owners     = data?.data || [];
   const manager    = !!data?.manager;
@@ -449,11 +506,20 @@ export default function MyOwnersPage() {
                       لسا ما حددت فريق أوبريشن الملاك. <button type="button" className="underline font-bold" onClick={() => setShowTeam(true)}>حددهم هون</button>، وبعدها حدد أوبريشن كل مالك من صفحة الملاك.
                     </p>
                   )}
-                  <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} showEmployee={manager} onOpen={setOpenId}
+                  <OwnersTable key={JSON.stringify([employeeId, search, filters])} rows={rows} onOpen={setOpenId} onSave={saveJourney}
                     empty={owners.length ? 'ما في ملاك مطابقين' : manager ? 'ما في ملاك هون' : 'لسا ما عندك ملاك — ضيف مالك جديد من الزر فوق'} />
                 </div>
               </SectionTab>
             </div>
+
+            <SectionTab icon={<KanbanSquare size={16} />} title="رحلة الملاك" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
+              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3">
+                {Object.keys(OWNER_STAGES).map(col => (
+                  <JourneyColumn key={col} title={col} items={owners.filter(o => o.sale_stage === col && matches(o, search))}
+                    onDrop={moveTo} onOpen={setOpenId} onSave={saveJourney} />
+                ))}
+              </div>
+            </SectionTab>
           </>
         )}
       </div>
