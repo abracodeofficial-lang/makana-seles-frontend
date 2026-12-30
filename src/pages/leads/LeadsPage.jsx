@@ -713,6 +713,9 @@ export function LeadForm({ open, onClose, editing, ownOnly, onSaved }) {
   const handleSave = async () => {
     if (!form.phone?.trim()) { toast.error('رقم التواصل مطلوب'); return; }
     if (phoneTaken) { toast.error(phoneTaken); return; }
+    if (!form.applicant_type) { toast.error('اختار صفة المتقدم'); return; }
+    if (!form.source) { toast.error('اختار مصدر الطلب'); return; }
+    if (!form.added_date) { toast.error('تاريخ الإضافة مطلوب'); return; }
     if (!editing && !form.operation_employee_id) { toast.error('اختار موظف الأوبريشن'); return; }
     if (pendingCode) { toast.error('العقار الجديد لسا ما انضاف: اضغط «إضافة العقار» أو «إلغاء»'); return; }
     if (needsProperty && !form.properties?.length) {
@@ -757,15 +760,15 @@ export function LeadForm({ open, onClose, editing, ownOnly, onSaved }) {
             if (t != null && String(t) !== String(form.property_type_id)) handlePropertyTypeChange(String(t));
           }} />
         </div>
-        <Select label="صفة المتقدم"     value={form.applicant_type}    onChange={e => set('applicant_type', e.target.value)}
+        <Select label="صفة المتقدم *" clearable={false} value={form.applicant_type}    onChange={e => set('applicant_type', e.target.value)}
           options={['مهتم','مشتري','مستأجر','وسيط','وكيل','مطور'].map(v => ({ value: v, label: v }))} />
-        <Select label="مصدر الطلب"      value={form.source}            onChange={e => set('source', e.target.value)}
+        <Select label="مصدر الطلب *" clearable={false} value={form.source}            onChange={e => set('source', e.target.value)}
           options={SOURCES.map(v => ({ value: v, label: v }))} />
         {!editing && (
-          <Select label="موظف الأوبريشن *"  value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
+          <Select label="موظف الأوبريشن *" clearable={false} value={form.operation_employee_id} onChange={e => set('operation_employee_id', e.target.value)}
             options={operationEmployeeOptions} />
         )}
-        <Input label="تاريخ الإضافة" type="date" max={isoLocal()} value={form.added_date || ''} onChange={e => set('added_date', e.target.value)} />
+        <Input label="تاريخ الإضافة *" type="date" max={isoLocal()} value={form.added_date || ''} onChange={e => set('added_date', e.target.value)} />
         <Select label="هدف الشراء"       value={form.purchase_goal || ''} onChange={e => set('purchase_goal', e.target.value)}
           options={['استثمار','سكن','سكن واستثمار'].map(v => ({ value: v, label: v }))} />
         {canLevel && <Select label="درجة الاهتمام *"     value={form.update_status || ''} onChange={e => set('update_status', e.target.value)}
