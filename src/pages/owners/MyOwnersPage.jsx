@@ -39,6 +39,7 @@ const REACH = {
   contact:  { label: 'تم التواصل',     test: contacted },
   waiting:  { label: 'ما تم التواصل',  test: o => !contacted(o) },
   approval: { label: 'وصل للموافقة',   test: o => o.sale_stage !== 'تواصل' },
+  accepted: { label: 'مقبول',          test: o => o.sale_stage === 'إضافة' || stageValue(o) === 'موافقة:مقبول' }, // اللي وصل للإضافة انقبل
   added:    { label: 'وصل للإضافة',    test: o => o.sale_stage === 'إضافة' },
 };
 const FILTERS = {
@@ -371,26 +372,28 @@ const GOAL_TONES = {
   below: { text: 'text-red-400',   bar: 'bg-red-500',   card: 'bg-red-500/10 border-red-500/50' },
   none:  { text: 'text-blue-400',  bar: 'bg-blue-500',  card: 'bg-gray-800 border-gray-700' },
 };
-function StatCard({ icon, title, count, active, onClick, goal, rows = [], className = '' }) {
-  const rate  = goal?.total ? Math.round((count / goal.total) * 1000) / 10 : 0;
+const share = (n, total) => (total ? Math.round((n / total) * 1000) / 10 : 0);
+function StatCard({ icon, title, count, active, onClick, goal, rows = [], rowsTotal = count, className = '' }) {
+  const rate  = goal ? share(count, goal.total) : 0;
   const aimed = !!goal?.target && goal.total > 0;
   const met   = aimed && rate >= goal.target;
   const g     = GOAL_TONES[!aimed ? 'none' : met ? 'met' : 'below'];
-  const tone = (on) => (on ? 'bg-blue-600 text-white' : 'text-gray-200 hover:bg-gray-700/60');
+  const tone  = (on) => (on ? 'bg-blue-600 text-white' : 'text-gray-200 hover:bg-gray-700/60');
+  const bar   = (on, width, color) => (
+    <span className={`block h-1.5 rounded-full overflow-hidden ${on ? 'bg-white/30' : 'bg-gray-700'}`}>
+      <span className={`block h-full rounded-full ${on ? 'bg-white' : color}`} style={{ width: `${width ? Math.max(2, width) : 0}%` }} />
+    </span>
+  );
   const head = (
     <>
-      <span className={`flex items-center gap-1.5 text-xs font-bold ${active ? '' : 'text-gray-300'}`}><span className={active ? '' : g.text}>{icon}</span> {title}</span>
-      {count !== undefined && (
-        <span className="mt-1 flex items-baseline justify-between gap-2">
-          <span className={`text-2xl leading-8 font-black tabular-nums ${active ? '' : g.text}`}>{count}</span>
-          {goal && <bdi className={`text-sm font-bold tabular-nums ${active ? '' : g.text}`}>{rate}%</bdi>}
-        </span>
-      )}
+      <span className="flex items-center gap-1.5 text-xs font-bold"><span className={active ? '' : g.text}>{icon}</span> {title}</span>
       {goal && (<>
-        <span className={`mt-1 block h-1.5 rounded-full overflow-hidden ${active ? 'bg-white/30' : 'bg-gray-700'}`}>
-          <span className={`block h-full rounded-full ${active ? 'bg-white' : g.bar}`} style={{ width: `${rate}%` }} />
+        <span className="mt-2 mb-1.5 flex items-baseline justify-between gap-2">
+          <span className="text-2xl font-bold tabular-nums">{count}</span>
+          <bdi className={`text-sm font-bold tabular-nums ${active ? '' : g.text}`}>{rate}%</bdi>
         </span>
-        <span className={`mt-1.5 block text-[11px] ${active ? 'text-white/80' : 'text-gray-500'}`}>من {goal.total} مالك</span>
+        {bar(active, rate, g.bar)}
+        {goal.note && <span className={`mt-1.5 block text-[11px] ${active ? 'text-white/80' : 'text-gray-500'}`}>{goal.note}</span>}
         {aimed && <span className={`mt-0.5 block text-[11px] font-bold ${active ? '' : g.text}`}>الهدف {goal.target}% · {met ? 'تحقق' : 'أقل من الهدف'}</span>}
       </>)}
     </>
@@ -398,12 +401,16 @@ function StatCard({ icon, title, count, active, onClick, goal, rows = [], classN
   return (
     <div className={`border rounded-xl p-1.5 min-w-0 ${g.card} ${className}`}>
       {onClick
-        ? <button type="button" aria-pressed={active} onClick={onClick} className={`block w-full rounded-lg px-2.5 py-2 text-start transition-colors ${tone(active)}`}>{head}</button>
-        : <div className="px-2.5 py-2">{head}</div>}
+        ? <button type="button" aria-pressed={active} onClick={onClick} className={`block w-full rounded-lg px-1.5 py-1.5 text-start transition-colors ${tone(active)}`}>{head}</button>
+        : <div className="px-1.5 py-1.5 text-gray-200">{head}</div>}
       {rows.map(r => (
         <button key={r.label} type="button" aria-pressed={r.active} onClick={r.onClick}
-          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${tone(r.active)}`}>
-          <span className="truncate">{r.label}</span><b className="tabular-nums">{r.count}</b>
+          className={`block w-full rounded-lg px-1.5 py-1 text-start transition-colors ${tone(r.active)}`}>
+          <span className="mb-1 flex items-center justify-between gap-2 text-xs">
+            <span className="truncate">{r.label}</span>
+            <span className="flex items-center gap-2 font-bold tabular-nums whitespace-nowrap"><bdi>{r.count}</bdi><bdi className={`font-semibold ${r.active ? '' : 'text-blue-400'}`}>{share(r.count, rowsTotal)}%</bdi></span>
+          </span>
+          {bar(r.active, share(r.count, rowsTotal), 'bg-blue-500')}
         </button>
       ))}
     </div>
@@ -478,7 +485,7 @@ export default function MyOwnersPage() {
     filters.request_status && { key: 'request_status', group: 'حالة الطلب', label: filters.request_status },
   ].filter(Boolean).map(c => ({ ...c, onClear: () => setF(c.key, '') }));
   const reach   = (v) => ({ count: owners.filter(REACH[v].test).length, active: filters.reach === v, onClick: () => pick('reach', v) });
-  const goal    = (v) => ({ ...reach(v), goal: { total: owners.length, target: targets[`owner_${v}`] } });
+  const goal    = (v) => ({ ...reach(v), goal: { total: owners.length, target: targets[`owner_${v}`], note: `من ${owners.length} مالك` } });
   const waiting = { label: REACH.waiting.label, ...reach('waiting') };
   const stage = (v) => ({ count: owners.filter(o => atStage(o, v)).length, active: filters.stage === v, onClick: () => pick('stage', v) });
 
@@ -506,13 +513,14 @@ export default function MyOwnersPage() {
             <BreakdownPanel title="داش بورد" storageKey="my-owners-dashboard-open" defaultOpen active={chips}
               onClearAll={() => setFilters(f => ({ ...f, stage: undefined, reach: undefined, request_status: undefined }))}>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 py-3">
-                <StatCard icon={<Users size={15} />} title="عدد الملاك" count={owners.length} />
-                <StatCard icon={<Phone size={15} />} title="تواصل" {...goal('contact')} rows={waiting.count > 0 || waiting.active ? [waiting] : []} />
-                <StatCard icon={<ClipboardCheck size={15} />} title="موافقة" {...goal('approval')} />
+                <StatCard icon={<Users size={15} />} title="عدد الملاك" count={owners.length} goal={{ total: owners.length }} />
+                <StatCard icon={<Phone size={15} />} title="تواصل" {...goal('contact')} rowsTotal={owners.length} rows={waiting.count > 0 || waiting.active ? [waiting] : []} />
+                <StatCard icon={<ClipboardCheck size={15} />} title="موافقة" {...goal('approval')}
+                  rows={[{ label: 'مراجعة', ...stage('موافقة:مراجعة') }, { label: 'مقبول', ...reach('accepted') }, { label: 'مرفوض', ...stage('موافقة:مرفوض') }]} />
                 <StatCard icon={<FileSignature size={15} />} title="إضافة" {...goal('added')}
                   rows={[...OWNER_STAGES['إضافة'].map(d => ({ label: d, ...stage(`إضافة:${d}`) })), { label: NO_AGREEMENT, ...stage(STAGE_NONE) }]
                     .filter(r => r.label !== NO_AGREEMENT || r.count > 0 || r.active)} />
-                <StatCard icon={<FolderOpen size={15} />} title="حالة الطلب" className="col-span-2 lg:col-span-1"
+                <StatCard icon={<FolderOpen size={15} />} title="حالة الطلب" rowsTotal={owners.length} className="col-span-2 lg:col-span-1"
                   rows={REQUEST_STATUSES.map(v => ({ label: v, count: owners.filter(o => o.request_status === v).length,
                     active: filters.request_status === v, onClick: () => pick('request_status', v) }))} />
               </div>
