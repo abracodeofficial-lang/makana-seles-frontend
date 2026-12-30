@@ -507,9 +507,9 @@ export default function MyRequestsPage() {
   const tour    = useTour('my-requests-v1', !isLoading);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lead-board'] }); qc.invalidateQueries({ queryKey: ['lead-clients'] }); qc.invalidateQueries({ queryKey: ['visits'] }); qc.invalidateQueries({ queryKey: ['leads'] }); };
 
-  // إضافة وتعديل وحذف المهتم من هون (الأوبريشن والإدارة، مش الأخصائي)
+  // إضافة وتعديل وحذف المهتم: بتبويب الأوبريشن بس، ومش للأخصائي
   const can = useAuthStore(s => s.can);
-  const allowed = (action) => !limited && can('leads', action);
+  const allowed = (action) => role === 'operation' && !limited && can('leads', action);
   const [leadForm, setLeadForm] = useState(null); // {} جديد، أو { lead } تعديل
   const editMut = useMutation({
     mutationFn: (id) => leadsApi.show(id).then(r => r.data.data),
@@ -520,7 +520,7 @@ export default function MyRequestsPage() {
     onSuccess: () => { toast.success('تم حذف المهتم'); setOpenLead(null); refresh(); },
   });
   const leadSaved = () => {
-    if (!leadForm?.lead) { setRole('operation'); setEmployee(''); setKpi(''); setFilters({}); } // الجديد بيطلع عند الأوبريشن
+    if (!leadForm?.lead) { setKpi(''); setFilters({}); } // حتى الجديد ما يختفي ورا فلتر
     refresh();
   };
 
