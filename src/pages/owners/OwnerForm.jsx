@@ -13,7 +13,7 @@ import { REQUEST_STATUSES, stageValue, stagePatch } from './ownerJourney';
 export const TYPE_COLOR  = { مالك: 'blue', وكيل: 'teal', وسيط: 'purple', مكتب: 'amber', مطور: 'green', مشروع: 'blue' };
 export const OWNER_TYPES = Object.keys(TYPE_COLOR);
 export const toOptions   = (list) => list.map(v => ({ value: v, label: v }));
-const AD_SOURCES = ['تطبيق عقار', 'بيوت', 'حراج', 'لوحة على العقار', 'سوشال ميديا', 'معرفة شخصية'];
+const AD_SOURCES = ['واتس اب مكانة', 'تطبيق عقار', 'بيوت', 'حراج', 'لوحة على العقار', 'سوشال ميديا', 'معرفة شخصية'];
 
 // كود المالك بيتولّد بالسيرفر من آخر 4 أرقام بالواتساب — هون بس للمعاينة
 const waCodePreview = (n = '') => {
