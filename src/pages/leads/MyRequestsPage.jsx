@@ -78,7 +78,7 @@ function RequestCard({ it, role, onOpen, onMove, onHandover }) {
   const current = stageOf(it);
   // بدل السحب (صعب عالجوال): قائمة "نقل لـ…" بكل كرت
   const targets = SPECIALIST_STAGES.filter(c => c !== current);
-  const locked = role === 'operation' && it.handed_over;
+  const locked = role === 'operation' && it.handed_over; // المسلّم بيضل بعموده: بتتغير مرحلته من القائمة، بدون سحب
   return (
     <div draggable={!!onMove && !locked} onDragStart={e => { e.dataTransfer.setData('text/plain', String(it.id)); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => onOpen(it)}
@@ -89,7 +89,7 @@ function RequestCard({ it, role, onOpen, onMove, onHandover }) {
           <p className="text-sm font-bold text-gray-100 truncate">{it.lead?.name || 'بدون اسم'}</p>
           <p className="text-[11px] text-gray-500 font-mono" dir="ltr">{it.lead?.lead_code}</p>
         </div>
-        <GripVertical size={14} className="text-gray-600 opacity-0 group-hover:opacity-100 shrink-0 mt-0.5" />
+        <GripVertical size={14} className={locked ? 'hidden' : "text-gray-600 opacity-0 group-hover:opacity-100 shrink-0 mt-0.5"} />
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
         {l.applicant_type && <Badge label={l.applicant_type} color={APPLICANT_COLOR[l.applicant_type]} />}
@@ -117,14 +117,14 @@ function RequestCard({ it, role, onOpen, onMove, onHandover }) {
       {['حجز', 'بيع'].includes(it.specialist_stage) && it.agreed_amount && (
         <p className="mt-1.5 text-[11px] font-semibold text-green-300">{Number(it.agreed_amount).toLocaleString('en-US')} ريال</p>
       )}
-      {onMove && !locked && (
+      {onMove && (
         <div className="mt-2 relative" data-tour="move" onClick={e => e.stopPropagation()}>
           <select value="" onChange={e => { if (e.target.value) onMove(it.id, e.target.value); }}
             className="w-full appearance-none text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-blue-300 text-center cursor-pointer hover:border-blue-500">
             <option value="">نقل لـ… ⇠</option>
             {targets.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
-          {role === 'operation' && (
+          {role === 'operation' && !locked && (
             <button type="button" onClick={() => onHandover(it)}
               className="mt-1.5 w-full flex items-center justify-center gap-1 text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-purple-500/40 text-purple-300 hover:bg-purple-500/10">
               <UserCheck size={12} /> تسليم لأخصائي
@@ -136,7 +136,7 @@ function RequestCard({ it, role, onOpen, onMove, onHandover }) {
   );
 }
 
-function Column({ title, items, role, onDrop, onOpen, onHandover, accent, readonly }) {
+function Column({ title, items, role, onDrop, onOpen, onHandover, accent }) {
   const [over, setOver] = useState(false);
   return (
     <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -149,8 +149,8 @@ function Column({ title, items, role, onDrop, onOpen, onHandover, accent, readon
       </div>
       <div className="p-2 space-y-2 overflow-y-auto flex-1">
         {items.length === 0
-          ? <p className="text-[11px] text-gray-600 text-center py-6">{readonly ? 'ما في طلبات' : 'اسحب طلب لهون'}</p>
-          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} onMove={readonly ? undefined : onDrop} onHandover={onHandover} />)}
+          ? <p className="text-[11px] text-gray-600 text-center py-6">اسحب طلب لهون</p>
+          : items.map(it => <RequestCard key={it.id} it={it} role={role} onOpen={onOpen} onMove={onDrop} onHandover={onHandover} />)}
       </div>
     </div>
   );
@@ -514,10 +514,8 @@ export default function MyRequestsPage() {
   });
 
   const onDrop = (id, column) => {
-    if (readonly) return;
     const it = items.find(x => x.id === id);
     if (!it || columnOf(it, role) === column) return;
-    if (role === 'operation' && it.handed_over) return toast.error('الطلب مسلّم للأخصائي — مرحلته بتتغيّر من شاشة الأخصائي');
     if (column === HANDED) return setHandover(it);
     if (column === 'حجز') return setBooking(it);
     move.mutate({ fn: leadRequestsApi.stage, id, payload: { specialist_stage: column } });
@@ -664,7 +662,7 @@ export default function MyRequestsPage() {
               <SectionTab icon={<KanbanSquare size={16} />} title="رحلة العملاء" open={sections.journey} onToggle={() => setSection('journey', !sections.journey)}>
             <div className={`flex gap-3 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-3 transition-opacity ${isFetching || move.isPending ? 'opacity-70' : ''}`}>
               {(role === 'operation' ? [...SPECIALIST_STAGES, HANDED] : SPECIALIST_STAGES).map(col => (
-                <Column key={col} title={col} role={role} readonly={readonly} onDrop={onDrop} onHandover={setHandover}
+                <Column key={col} title={col} role={role} onDrop={onDrop} onHandover={setHandover}
                   accent={col === 'حجز' || col === 'بيع' ? 'text-green-300' : col === HANDED ? 'text-purple-300' : undefined}
                   items={journey.filter(it => columnOf(it, role) === col).map(withClient)}
                   onOpen={it => setOpenLead(it.lead.id)} />
